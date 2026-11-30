@@ -1,7 +1,7 @@
 <script lang="ts">
   import { requestText } from "$shared/lib/text-prompt.svelte";
   import TextSizeControl from "$shared/ui/text-size-control.svelte";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import { get } from "svelte/store";
   import { dispatchShortcut, SHORTCUTS } from "../lib/keyboard-shortcuts";
   import { toast } from "svelte-sonner";
@@ -108,6 +108,7 @@
   import { clusterStates, clusterHealthChecks } from "$features/check-health/";
   import ConnectClusterWizard from "./connect-cluster-wizard.svelte";
   import FleetHealthOverview from "./fleet-health-overview.svelte";
+  import FirstScreen from "./first-screen.svelte";
 
   type DetectedCluster = {
     name: string;
@@ -881,6 +882,59 @@
     Object.values(selectedDetectedClusters).filter(Boolean).length,
   );
 
+  // First screen (0 clusters added): the contexts not yet added, every one ticked by
+  // default, opened with one click. Nothing is probed until the person clicks Check.
+  const firstScreenRows = $derived(
+    detectedClusters
+      .filter((cluster) => !cluster.alreadyAdded)
+      .map((cluster) => ({
+        name: cluster.name,
+        displayName: cluster.displayName,
+        provider: cluster.provider,
+        region: cluster.region,
+        contextName: cluster.contextName,
+        status: cluster.status,
+        statusLabel: cluster.statusLabel,
+        statusReason: cluster.statusReason,
+        statusDetail: cluster.statusDetail,
+      })),
+  );
+  let firstScreenMoreOpen = $state(false);
+
+  $effect(() => {
+    if (clustersCount !== 0) return;
+    // A row the person has not touched starts ticked; an untick stays an untick.
+    const current = untrack(() => selectedDetectedClusters);
+    const missing = firstScreenRows.filter((row) => current[row.name] === undefined);
+    if (missing.length === 0) return;
+    const next = { ...current };
+    for (const row of missing) next[row.name] = true;
+    selectedDetectedClusters = next;
+  });
+
+  async function openSelectedClusters() {
+    await handleAddSelectedClusters();
+    if (!errors && !$clustersConfigError) await openDashboard();
+  }
+
+  async function showPasteYaml() {
+    firstScreenMoreOpen = true;
+    await tick();
+    const field = document.getElementById("paste-kubeconfig-yaml");
+    field?.scrollIntoView({ block: "center" });
+    field?.focus();
+  }
+
+  async function findCloudClusters() {
+    firstScreenMoreOpen = true;
+    await handleProvidersRefresh();
+  }
+
+  async function findLocalClusters() {
+    firstScreenMoreOpen = true;
+    if (hasLocalScanConsent()) await runLocalDiscoveryScan();
+  }
+
   const detectedSelectionSummary = $derived.by(() =>
     detectedClusters.filter((cluster) => selectedDetectedClusters[cluster.name]),
   );
@@ -1315,1139 +1369,299 @@
         </div>
       {/if}
 
-      <!-- Cloud Providers panel -->
-      {#if providersScanAt === null && $detectedClis.length === 0 && $detectedCloudConfigs.length === 0}
-        <div
-          class="mb-6 flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700/60 bg-white/50 dark:bg-slate-800/40 px-5 py-6 text-center"
-        >
-          <p class="text-sm font-medium text-slate-700 dark:text-slate-200">
-            Detect Cloud Providers
-          </p>
-          <p class="max-w-md text-xs text-slate-500 dark:text-slate-400">
-            Scan for bundled / system CLIs (kubectl, helm, aws, gcloud, ...) and cloud credential
-            files so the rest of this page can validate cluster access.
-          </p>
-          <button
-            type="button"
-            class="mt-1 inline-flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-70"
-            onclick={() => void handleProvidersRefresh()}
-            disabled={providersRefreshing}
+      {#snippet cloudProvidersPanel()}
+        <!-- Cloud Providers panel -->
+        {#if providersScanAt === null && $detectedClis.length === 0 && $detectedCloudConfigs.length === 0}
+          <div
+            class="mb-6 flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700/60 bg-white/50 dark:bg-slate-800/40 px-5 py-6 text-center"
           >
-            {#if providersRefreshing}
-              Scanning<LoadingDots />
-            {:else}
-              Scan cloud providers
-            {/if}
-          </button>
-        </div>
-      {:else if $detectedClis.length > 0 || $detectedCloudConfigs.length > 0}
-        <details
-          class="mb-6 group rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-800/60 shadow-sm"
-        >
-          <summary
-            class="flex items-center gap-2.5 cursor-pointer select-none px-5 py-3.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-          >
-            <span class="text-xs transition-transform group-open:rotate-90">▶</span>
-            Cloud Providers
-            <span
-              class="ml-auto flex items-center gap-3 text-xs font-normal text-slate-400 dark:text-slate-500"
+            <p class="text-sm font-medium text-slate-700 dark:text-slate-200">
+              Detect Cloud Providers
+            </p>
+            <p class="max-w-md text-xs text-slate-500 dark:text-slate-400">
+              Scan for bundled / system CLIs (kubectl, helm, aws, gcloud, ...) and cloud credential
+              files so the rest of this page can validate cluster access.
+            </p>
+            <button
+              type="button"
+              class="mt-1 inline-flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-70"
+              onclick={() => void handleProvidersRefresh()}
+              disabled={providersRefreshing}
             >
-              <span>{$detectedClis.filter((c) => c.available).length} bundled</span>
-              <span class="w-px h-3 bg-slate-300 dark:bg-slate-600"></span>
-              <span>{$detectedOsTools.filter((o) => o.available).length} OS</span>
-              <span class="w-px h-3 bg-slate-300 dark:bg-slate-600"></span>
-              <span>{$detectedCloudConfigs.length} configs</span>
-              {#if providersScanAt !== null}
-                <span class="w-px h-3 bg-slate-300 dark:bg-slate-600"></span>
-                <span title="Last user-initiated Cloud Providers scan"
-                  >Scanned {providersScanLabel}</span
-                >
+              {#if providersRefreshing}
+                Scanning<LoadingDots />
+              {:else}
+                Scan cloud providers
               {/if}
-              <span class="w-px h-3 bg-slate-300 dark:bg-slate-600"></span>
-              <button
-                type="button"
-                class="inline-flex items-center gap-1 rounded border border-slate-300 dark:border-slate-600 px-1.5 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300 transition hover:bg-slate-100 dark:hover:bg-slate-700 disabled:cursor-wait disabled:opacity-70"
-                onclick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  void handleProvidersRefresh();
-                }}
-                disabled={providersRefreshing}
-                title="Re-scan bundled CLIs, OS-path CLIs, and cloud credential files"
+            </button>
+          </div>
+        {:else if $detectedClis.length > 0 || $detectedCloudConfigs.length > 0}
+          <details
+            class="mb-6 group rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-800/60 shadow-sm"
+          >
+            <summary
+              class="flex items-center gap-2.5 cursor-pointer select-none px-5 py-3.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+            >
+              <span class="text-xs transition-transform group-open:rotate-90">▶</span>
+              Cloud Providers
+              <span
+                class="ml-auto flex items-center gap-3 text-xs font-normal text-slate-400 dark:text-slate-500"
               >
-                {#if providersRefreshing}
-                  Refreshing<LoadingDots />
-                {:else}
-                  Refresh
-                {/if}
-              </button>
-            </span>
-          </summary>
-
-          <div class="px-5 pb-4 space-y-4">
-            <!-- Bundled CLIs -->
-            <div>
-              <p
-                class="text-xs font-semibold text-slate-400 dark:text-slate-500 mb-2 uppercase tracking-widest"
-              >
-                Bundled Tools
-              </p>
-              <div class="flex flex-wrap gap-1.5">
-                {#each $detectedClis as cli (cli.tool)}
-                  <div
-                    class="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors
-                    {cli.available
-                      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                      : cli.planned
-                        ? 'border-amber-500/20 bg-amber-500/5 text-amber-600 dark:text-amber-400/70'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500'}"
+                <span>{$detectedClis.filter((c) => c.available).length} bundled</span>
+                <span class="w-px h-3 bg-slate-300 dark:bg-slate-600"></span>
+                <span>{$detectedOsTools.filter((o) => o.available).length} OS</span>
+                <span class="w-px h-3 bg-slate-300 dark:bg-slate-600"></span>
+                <span>{$detectedCloudConfigs.length} configs</span>
+                {#if providersScanAt !== null}
+                  <span class="w-px h-3 bg-slate-300 dark:bg-slate-600"></span>
+                  <span title="Last user-initiated Cloud Providers scan"
+                    >Scanned {providersScanLabel}</span
                   >
-                    <code class="text-xs">{cli.tool}</code>
-                    {#if cli.available}
-                      <span class="text-emerald-500 dark:text-emerald-400">&#10003;</span>
-                    {:else}
-                      <span class="text-slate-300 dark:text-slate-600">&times;</span>
-                    {/if}
-                    {#if cli.planned}
-                      <span
-                        class="rounded-full bg-amber-100 dark:bg-amber-900/30 px-1.5 py-px text-xs font-medium"
-                        >planned</span
-                      >
-                    {/if}
-                    {#if cli.version}
-                      <span class="text-xs font-normal text-slate-400 dark:text-slate-500"
-                        >{cli.version}</span
-                      >
-                    {/if}
-                    {#if cli.provider}
-                      <span
-                        class="rounded bg-indigo-100 dark:bg-indigo-900/30 px-1.5 py-px text-xs text-indigo-600 dark:text-indigo-400"
-                        >{cli.provider}</span
-                      >
-                    {/if}
-                  </div>
-                {/each}
-              </div>
-            </div>
+                {/if}
+                <span class="w-px h-3 bg-slate-300 dark:bg-slate-600"></span>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded border border-slate-300 dark:border-slate-600 px-1.5 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300 transition hover:bg-slate-100 dark:hover:bg-slate-700 disabled:cursor-wait disabled:opacity-70"
+                  onclick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    void handleProvidersRefresh();
+                  }}
+                  disabled={providersRefreshing}
+                  title="Re-scan bundled CLIs, OS-path CLIs, and cloud credential files"
+                >
+                  {#if providersRefreshing}
+                    Refreshing<LoadingDots />
+                  {:else}
+                    Refresh
+                  {/if}
+                </button>
+              </span>
+            </summary>
 
-            <!-- OS Tools (system PATH) -->
-            {#if $detectedOsTools.length > 0}
+            <div class="px-5 pb-4 space-y-4">
+              <!-- Bundled CLIs -->
               <div>
                 <p
                   class="text-xs font-semibold text-slate-400 dark:text-slate-500 mb-2 uppercase tracking-widest"
                 >
-                  OS Tools (system PATH)
+                  Bundled Tools
                 </p>
                 <div class="flex flex-wrap gap-1.5">
-                  {#each $detectedOsTools as os (os.tool)}
+                  {#each $detectedClis as cli (cli.tool)}
                     <div
                       class="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors
-                      {os.available
-                        ? 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500'}"
+                    {cli.available
+                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                        : cli.planned
+                          ? 'border-amber-500/20 bg-amber-500/5 text-amber-600 dark:text-amber-400/70'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500'}"
                     >
-                      <code class="text-xs">{os.tool}</code>
-                      {#if os.available}
-                        <span class="text-sky-500 dark:text-sky-400">&#10003;</span>
+                      <code class="text-xs">{cli.tool}</code>
+                      {#if cli.available}
+                        <span class="text-emerald-500 dark:text-emerald-400">&#10003;</span>
                       {:else}
                         <span class="text-slate-300 dark:text-slate-600">&times;</span>
                       {/if}
-                      {#if os.version}
-                        <span class="text-xs font-normal text-slate-400 dark:text-slate-500"
-                          >{os.version}</span
-                        >
-                      {/if}
-                      {#if os.path}
+                      {#if cli.planned}
                         <span
-                          class="text-xs font-normal text-slate-400 dark:text-slate-600 truncate max-w-[180px]"
-                          title={os.path}
+                          class="rounded-full bg-amber-100 dark:bg-amber-900/30 px-1.5 py-px text-xs font-medium"
+                          >planned</span
                         >
-                          {os.path}
-                        </span>
                       {/if}
-                      {#if os.provider}
+                      {#if cli.version}
+                        <span class="text-xs font-normal text-slate-400 dark:text-slate-500"
+                          >{cli.version}</span
+                        >
+                      {/if}
+                      {#if cli.provider}
                         <span
                           class="rounded bg-indigo-100 dark:bg-indigo-900/30 px-1.5 py-px text-xs text-indigo-600 dark:text-indigo-400"
-                          >{os.provider}</span
+                          >{cli.provider}</span
                         >
                       {/if}
                     </div>
                   {/each}
                 </div>
               </div>
-            {/if}
 
-            <!-- Cloud Configs -->
-            {#if $detectedCloudConfigs.length > 0}
-              <div>
-                <p
-                  class="text-xs font-semibold text-slate-400 dark:text-slate-500 mb-2 uppercase tracking-widest"
-                >
-                  Detected Credentials &amp; Configs
-                </p>
-                <div class="flex flex-wrap gap-1.5">
-                  {#each $detectedCloudConfigs as config (config.configPath)}
-                    <div
-                      class="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-xs"
-                    >
-                      <span class="text-emerald-500 text-xs">&#9919;</span>
-                      <span class="font-medium text-emerald-700 dark:text-emerald-400"
-                        >{config.label}</span
-                      >
-                      <span
-                        class="rounded bg-indigo-100 dark:bg-indigo-900/30 px-1.5 py-px text-xs text-indigo-600 dark:text-indigo-400"
-                        >{config.provider}</span
-                      >
-                      <span
-                        class="text-xs text-slate-400 dark:text-slate-500 truncate max-w-[180px]"
-                        title={config.configPath}
-                      >
-                        {config.configPath
-                          .replace(/^\/home\/[^/]+\//, "~/")
-                          .replace(/^\/Users\/[^/]+\//, "~/")
-                          .replace(/^C:\\Users\\[^\\]+\\/, "~\\")}
-                      </span>
-                    </div>
-                  {/each}
-                </div>
-              </div>
-            {/if}
-
-            <!-- Cloud Import: only providers whose CLI this build can run (bundled, or installed
-                 on the machine for slim); with none of them the section is not shown. -->
-            {#if $detectedCloudConfigs.length > 0 && availableCloudProviders.length > 0}
-              <div>
-                <p
-                  class="text-xs font-semibold text-slate-400 dark:text-slate-500 mb-2 uppercase tracking-widest"
-                >
-                  Import from Cloud
-                </p>
-                <div class="flex flex-wrap gap-1.5 mb-2">
-                  {#each availableCloudProviders as provider (provider)}
-                    {@const hasConfig = $detectedCloudConfigs.some((c) => c.provider === provider)}
-                    <Button
-                      size="sm"
-                      variant={cloudImportProvider === provider ? "default" : "outline"}
-                      class="text-xs h-7 {hasConfig ? '' : 'opacity-60'}"
-                      disabled={cloudListLoading || cloudImportLoading}
-                      onclick={() =>
-                        cloudImportProvider === provider
-                          ? closeCloudImport()
-                          : listClouds(provider)}
-                    >
-                      {cloudListLoading && cloudImportProvider === provider
-                        ? "Scanning"
-                        : `List ${provider} clusters`}
-                    </Button>
-                  {/each}
-                </div>
-
-                {#if cloudImportError}
-                  <div
-                    class="text-xs text-rose-500 bg-rose-500/10 border border-rose-500/30 rounded px-2 py-1 mb-2"
+              <!-- OS Tools (system PATH) -->
+              {#if $detectedOsTools.length > 0}
+                <div>
+                  <p
+                    class="text-xs font-semibold text-slate-400 dark:text-slate-500 mb-2 uppercase tracking-widest"
                   >
-                    {cloudImportError}
-                  </div>
-                {/if}
-                {#if cloudImportSuccess}
-                  <div
-                    class="text-xs text-emerald-500 bg-emerald-500/10 border border-emerald-500/30 rounded px-2 py-1 mb-2"
-                  >
-                    {cloudImportSuccess}
-                  </div>
-                {/if}
-
-                {#if cloudClusters.length > 0}
-                  <p class="text-xs text-slate-400 mb-1">
-                    {cloudClusters.length} cluster{cloudClusters.length === 1 ? "" : "s"} found
+                    OS Tools (system PATH)
                   </p>
-                  <div class="space-y-1">
-                    {#each cloudClusters as cluster (`${cluster.provider}:${cluster.region}:${cluster.name}`)}
+                  <div class="flex flex-wrap gap-1.5">
+                    {#each $detectedOsTools as os (os.tool)}
                       <div
-                        class="flex items-center justify-between gap-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 px-3 py-1.5 text-xs"
+                        class="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors
+                      {os.available
+                          ? 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500'}"
                       >
-                        <div class="flex items-center gap-2 min-w-0">
-                          <span class="font-medium text-slate-800 dark:text-slate-200 truncate"
-                            >{cluster.name}</span
+                        <code class="text-xs">{os.tool}</code>
+                        {#if os.available}
+                          <span class="text-sky-500 dark:text-sky-400">&#10003;</span>
+                        {:else}
+                          <span class="text-slate-300 dark:text-slate-600">&times;</span>
+                        {/if}
+                        {#if os.version}
+                          <span class="text-xs font-normal text-slate-400 dark:text-slate-500"
+                            >{os.version}</span
                           >
-                          <span class="text-xs text-slate-400">{cluster.region}</span>
-                          {#if cluster.resourceGroup}
-                            <span class="text-xs text-slate-400"
-                              >rg:{cluster.resourceGroup}</span
-                            >
-                          {/if}
+                        {/if}
+                        {#if os.path}
+                          <span
+                            class="text-xs font-normal text-slate-400 dark:text-slate-600 truncate max-w-[180px]"
+                            title={os.path}
+                          >
+                            {os.path}
+                          </span>
+                        {/if}
+                        {#if os.provider}
                           <span
                             class="rounded bg-indigo-100 dark:bg-indigo-900/30 px-1.5 py-px text-xs text-indigo-600 dark:text-indigo-400"
-                            >{cluster.provider}</span
+                            >{os.provider}</span
                           >
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          class="text-xs h-6 px-2"
-                          disabled={cloudImportLoading}
-                          onclick={() => importFromCloud(cluster)}
-                        >
-                          Import
-                        </Button>
+                        {/if}
                       </div>
                     {/each}
                   </div>
-                {/if}
-              </div>
-            {/if}
-          </div>
-        </details>
-      {:else if $isCliDetectionLoading}
-        <div class="flex items-center gap-2 mb-6 text-xs text-slate-400">
-          <LoadingSpinner />
-          <span>Detecting cloud providers...</span>
-        </div>
-      {/if}
+                </div>
+              {/if}
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div
-          class="bg-white border border-slate-200 dark:bg-slate-800/60 dark:border-slate-700/60 rounded-xl shadow-sm p-6 overflow-y-auto max-h-[800px] lg:order-2"
-        >
-          <h2 class="text-lg font-semibold mb-3 text-slate-800 dark:text-slate-100">
-            Detected kubeconfig files
-          </h2>
-          <p class="text-slate-500 dark:text-slate-400 mb-4 text-sm leading-relaxed">
-            ROZOOM reads this file and shows where each context comes from. No cluster is contacted
-            until you click <strong>Check</strong> or add it. Either one runs the context's credential
-            plugin, if it has one.
-          </p>
+              <!-- Cloud Configs -->
+              {#if $detectedCloudConfigs.length > 0}
+                <div>
+                  <p
+                    class="text-xs font-semibold text-slate-400 dark:text-slate-500 mb-2 uppercase tracking-widest"
+                  >
+                    Detected Credentials &amp; Configs
+                  </p>
+                  <div class="flex flex-wrap gap-1.5">
+                    {#each $detectedCloudConfigs as config (config.configPath)}
+                      <div
+                        class="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-xs"
+                      >
+                        <span class="text-emerald-500 text-xs">&#9919;</span>
+                        <span class="font-medium text-emerald-700 dark:text-emerald-400"
+                          >{config.label}</span
+                        >
+                        <span
+                          class="rounded bg-indigo-100 dark:bg-indigo-900/30 px-1.5 py-px text-xs text-indigo-600 dark:text-indigo-400"
+                          >{config.provider}</span
+                        >
+                        <span
+                          class="text-xs text-slate-400 dark:text-slate-500 truncate max-w-[180px]"
+                          title={config.configPath}
+                        >
+                          {config.configPath
+                            .replace(/^\/home\/[^/]+\//, "~/")
+                            .replace(/^\/Users\/[^/]+\//, "~/")
+                            .replace(/^C:\\Users\\[^\\]+\\/, "~\\")}
+                        </span>
+                      </div>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
 
-          {#if !hasAvailableConfigs}
-            <div class="text-center py-8 text-gray-600 dark:text-gray-300">
-              <div class="text-4xl mb-2">📁</div>
-              <p>No kubeconfig files found in standard locations</p>
-              <p class="text-xs my-2">Use upload or import options below</p>
-              <Button
-                onclick={() => void handleKubeconfigRefresh()}
-                disabled={isLoading}
-                class="dark:text-white w-full bg-indigo-600 hover:bg-indigo-700"
-              >
-                {#if isLoading}
-                  <LoadingSpinner />
-                {:else}
-                  ↻ Refresh
-                {/if}
-              </Button>
-              {#if showLocalScanHint}
-                <p class="text-xs mt-2 text-slate-500 dark:text-slate-400">
-                  Looking for a local cluster (minikube, kind, k3d, docker-desktop)? Opt in to the
-                  local scan in "Connect a cluster" below.
-                </p>
+              <!-- Cloud Import: only providers whose CLI this build can run (bundled, or installed
+                 on the machine for slim); with none of them the section is not shown. -->
+              {#if $detectedCloudConfigs.length > 0 && availableCloudProviders.length > 0}
+                <div>
+                  <p
+                    class="text-xs font-semibold text-slate-400 dark:text-slate-500 mb-2 uppercase tracking-widest"
+                  >
+                    Import from Cloud
+                  </p>
+                  <div class="flex flex-wrap gap-1.5 mb-2">
+                    {#each availableCloudProviders as provider (provider)}
+                      {@const hasConfig = $detectedCloudConfigs.some(
+                        (c) => c.provider === provider,
+                      )}
+                      <Button
+                        size="sm"
+                        variant={cloudImportProvider === provider ? "default" : "outline"}
+                        class="text-xs h-7 {hasConfig ? '' : 'opacity-60'}"
+                        disabled={cloudListLoading || cloudImportLoading}
+                        onclick={() =>
+                          cloudImportProvider === provider
+                            ? closeCloudImport()
+                            : listClouds(provider)}
+                      >
+                        {cloudListLoading && cloudImportProvider === provider
+                          ? "Scanning"
+                          : `List ${provider} clusters`}
+                      </Button>
+                    {/each}
+                  </div>
+
+                  {#if cloudImportError}
+                    <div
+                      class="text-xs text-rose-500 bg-rose-500/10 border border-rose-500/30 rounded px-2 py-1 mb-2"
+                    >
+                      {cloudImportError}
+                    </div>
+                  {/if}
+                  {#if cloudImportSuccess}
+                    <div
+                      class="text-xs text-emerald-500 bg-emerald-500/10 border border-emerald-500/30 rounded px-2 py-1 mb-2"
+                    >
+                      {cloudImportSuccess}
+                    </div>
+                  {/if}
+
+                  {#if cloudClusters.length > 0}
+                    <p class="text-xs text-slate-400 mb-1">
+                      {cloudClusters.length} cluster{cloudClusters.length === 1 ? "" : "s"} found
+                    </p>
+                    <div class="space-y-1">
+                      {#each cloudClusters as cluster (`${cluster.provider}:${cluster.region}:${cluster.name}`)}
+                        <div
+                          class="flex items-center justify-between gap-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 px-3 py-1.5 text-xs"
+                        >
+                          <div class="flex items-center gap-2 min-w-0">
+                            <span class="font-medium text-slate-800 dark:text-slate-200 truncate"
+                              >{cluster.name}</span
+                            >
+                            <span class="text-xs text-slate-400">{cluster.region}</span>
+                            {#if cluster.resourceGroup}
+                              <span class="text-xs text-slate-400">rg:{cluster.resourceGroup}</span>
+                            {/if}
+                            <span
+                              class="rounded bg-indigo-100 dark:bg-indigo-900/30 px-1.5 py-px text-xs text-indigo-600 dark:text-indigo-400"
+                              >{cluster.provider}</span
+                            >
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            class="text-xs h-6 px-2"
+                            disabled={cloudImportLoading}
+                            onclick={() => importFromCloud(cluster)}
+                          >
+                            Import
+                          </Button>
+                        </div>
+                      {/each}
+                    </div>
+                  {/if}
+                </div>
               {/if}
             </div>
-          {:else}
-            <div class="space-y-4">
-              <div
-                class="rounded-lg border border-gray-200 dark:border-slate-600 bg-gray-50 dark:bg-slate-600/80 p-4"
-              >
-                <!-- Wrap instead of breakpoints: this card sits in a half-width column from
-                     the lg breakpoint, so a viewport rule put three nowrap buttons in one row
-                     on a ~450px card and pushed them past its edge. -->
-                <div
-                  class="flex flex-wrap items-center justify-between gap-3"
-                  data-testid="quick-actions-row"
-                >
-                  <div class="shrink-0">
-                    <p class="text-sm font-semibold text-gray-800 dark:text-gray-100">
-                      Quick actions
-                    </p>
-                    <p class="whitespace-nowrap text-xs text-gray-500 dark:text-gray-400">
-                      {detectedClusters.length} detected · {selectedDetectedCount} selected
-                    </p>
-                  </div>
-                  <div class="flex flex-wrap gap-2">
-                    <Button
-                      onclick={() => void checkAllDetectedClusters()}
-                      disabled={isLoading || isProbing}
-                      variant="outline"
-                      class="text-sm"
-                      title="Ask every not-yet-added cluster whether its API server answers. Runs each context's credential plugin."
-                    >
-                      {#if isProbing}
-                        <LoadingSpinner />
-                      {:else}
-                        Check all
-                      {/if}
-                    </Button>
-                    <Button
-                      onclick={handleAddSelectedClusters}
-                      disabled={isLoading || selectedDetectedCount === 0}
-                      class="text-sm dark:text-white bg-indigo-600 hover:bg-indigo-700"
-                    >
-                      {#if isLoading}
-                        <LoadingSpinner />
-                      {:else}
-                        ➕ Add selected ({selectedDetectedCount})
-                      {/if}
-                    </Button>
-                    <Button
-                      onclick={handleAddAllDetected}
-                      disabled={isLoading}
-                      class="text-sm dark:text-white bg-indigo-600 hover:bg-indigo-700"
-                    >
-                      {#if isLoading}
-                        <LoadingSpinner />
-                      {:else}
-                        ✅ Add all detected
-                      {/if}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-
-              {#each detectedSourceGroups as group}
-                <div
-                  class="rounded-lg border border-gray-200 dark:border-slate-600 bg-white/70 dark:bg-slate-700 p-4"
-                >
-                  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-3">
-                    <div>
-                      <p class="text-sm font-semibold text-gray-800 dark:text-gray-100">
-                        Detected from: {group.source}
-                      </p>
-                      <p class="text-xs text-gray-500 dark:text-gray-400">
-                        {group.clusters.length} clusters ({group.clusters.length -
-                          group.clusters.filter((c) => c.alreadyAdded).length} not yet added) discovered
-                        in this file
-                      </p>
-                    </div>
-                    <Button
-                      onclick={handleAddFromAvailableConfigs}
-                      disabled={isLoading || !$kubeConfigFile?.clusters.length}
-                      class="text-xs dark:text-white bg-indigo-600 hover:bg-indigo-700"
-                    >
-                      {#if isLoading}
-                        <LoadingSpinner />
-                      {:else}
-                        ➕ Add from this source
-                      {/if}
-                    </Button>
-                  </div>
-
-                  <div class="space-y-3">
-                    {#each group.clusters as cluster}
-                      {#if !cluster.alreadyAdded}
-                        <div class="rounded-lg border border-gray-200 dark:border-slate-600 p-3">
-                          <div class="flex items-start gap-3">
-                            <Checkbox
-                              class="mt-2"
-                              checked={selectedDetectedClusters[cluster.name] ?? false}
-                              onCheckedChange={(checked) => {
-                                selectedDetectedClusters[cluster.name] = !!checked;
-                                selectedDetectedClusters = selectedDetectedClusters;
-                              }}
-                              disabled={cluster.alreadyAdded}
-                            />
-                            <div class="flex-1 space-y-2">
-                              <div class="flex flex-wrap items-center gap-2">
-                                <p
-                                  class="font-semibold text-gray-900 dark:text-gray-100 overflow-ellipsis"
-                                >
-                                  {cluster.displayName}
-                                </p>
-                                <span
-                                  class="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200"
-                                >
-                                  {cluster.provider}
-                                </span>
-                                {#if cluster.region}
-                                  <span
-                                    class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-600/60 dark:text-slate-200"
-                                  >
-                                    {cluster.region}
-                                  </span>
-                                {/if}
-                                <span
-                                  class="text-xs px-2 py-0.5 rounded-full {statusChipClass(
-                                    cluster.status,
-                                  )}"
-                                  title={cluster.statusDetail ?? undefined}
-                                  data-testid="detected-status"
-                                >
-                                  {cluster.statusLabel}
-                                </span>
-                                {#if cluster.contextName}
-                                  <Button
-                                    onclick={() => void checkDetectedCluster(cluster)}
-                                    disabled={cluster.status === "checking"}
-                                    class="text-gray-700 text-xs dark:text-white !bg-transparent border border-gray-200 dark:border-slate-500 hover:bg-gray-100 dark:hover:bg-slate-600"
-                                    title="Ask the API server whether it answers. Runs this context's credential plugin, if it has one."
-                                  >
-                                    {checkButtonLabel(cluster.status)}
-                                  </Button>
-                                {/if}
-                                <Button
-                                  onclick={() => (activeCluster = cluster)}
-                                  class="text-gray-700 text-xs dark:text-white !bg-transparent ml-auto border border-gray-200 dark:border-slate-500 hover:bg-gray-100 dark:hover:bg-slate-600"
-                                >
-                                  View identity
-                                </Button>
-                              </div>
-                              {#if cluster.statusReason}
-                                <p
-                                  class="text-xs text-red-700 dark:text-red-200"
-                                  title={cluster.statusDetail ?? undefined}
-                                  data-testid="detected-status-reason"
-                                >
-                                  {cluster.statusReason}
-                                </p>
-                              {/if}
-
-                              <div
-                                class="flex flex-wrap gap-2 text-xs text-gray-500 dark:text-gray-300"
-                              >
-                                <span
-                                  class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs {cluster
-                                    .authInfo.securityLevel === 'high'
-                                    ? 'bg-emerald-500/10 text-emerald-400'
-                                    : cluster.authInfo.securityLevel === 'medium'
-                                      ? 'bg-amber-500/10 text-amber-400'
-                                      : cluster.authInfo.securityLevel === 'low'
-                                        ? 'bg-rose-500/10 text-rose-400'
-                                        : 'bg-slate-500/10 text-slate-400'}"
-                                  title={cluster.authInfo.description}
-                                >
-                                  {cluster.authInfo.securityLevel === "high"
-                                    ? "🛡"
-                                    : cluster.authInfo.securityLevel === "low"
-                                      ? "⚠"
-                                      : ""}
-                                  {cluster.authInfo.label}
-                                </span>
-                                {#if cluster.authInfo.tokenExpired}
-                                  <span
-                                    class="text-xs px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400 animate-pulse"
-                                    >Token expired</span
-                                  >
-                                {:else if cluster.authInfo.tokenExpiresInHours != null && cluster.authInfo.tokenExpiresInHours < 24}
-                                  <span
-                                    class="text-xs px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400"
-                                    >Expires {Math.round(
-                                      cluster.authInfo.tokenExpiresInHours,
-                                    )}h</span
-                                  >
-                                {/if}
-                                <span>Env: {cluster.env}</span>
-                                {#if cluster.contextName}
-                                  <span>Context: {cluster.contextName}</span>
-                                {/if}
-                              </div>
-
-                              <div class="flex flex-wrap items-center gap-2">
-                                {#each cluster.tags as tag}
-                                  <span
-                                    class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-600/60 dark:text-slate-200"
-                                  >
-                                    #{tag}
-                                  </span>
-                                {/each}
-                                {#if cluster.warnings.length}
-                                  <span
-                                    class="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-100"
-                                    title={cluster.warnings.join(", ")}
-                                  >
-                                    ⚠️ Hygiene warning
-                                  </span>
-                                {/if}
-                                {#if cluster.importWarnings.length}
-                                  <span
-                                    class="text-xs px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 dark:bg-rose-500/20 dark:text-rose-100"
-                                    title={cluster.importWarnings.join(" ")}
-                                  >
-                                    Verify context before add
-                                  </span>
-                                {/if}
-                              </div>
-
-                              {#if cluster.importWarnings.length}
-                                <div
-                                  class="rounded-md border border-rose-200 bg-rose-50/80 px-3 py-2 text-xs text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-100"
-                                >
-                                  {#each cluster.importWarnings as warning}
-                                    <p>{warning}</p>
-                                  {/each}
-                                </div>
-                              {/if}
-
-                              <div class="flex gap-2 items-center">
-                                <Label
-                                  for={`display-name-${toSafeId(cluster.name)}`}
-                                  class="text-nowrap"
-                                >
-                                  Display name
-                                </Label>
-                                <Input
-                                  type="text"
-                                  id={`display-name-${toSafeId(cluster.name)}`}
-                                  class="border-gray-200 dark:border-slate-500 bg-gray-100 dark:bg-slate-800/30"
-                                  value={displayNameOverride(cluster.name)}
-                                  oninput={(event) =>
-                                    setDisplayNameOverride(
-                                      cluster.name,
-                                      (event.currentTarget as HTMLInputElement).value,
-                                    )}
-                                  placeholder={cluster.name}
-                                />
-                              </div>
-                              <div class="flex gap-2 items-center">
-                                <Label class="text-nowrap" for={`env-${toSafeId(cluster.name)}`}>
-                                  Env
-                                </Label>
-
-                                <Select.Root
-                                  type="single"
-                                  value={envOverride(cluster.name)}
-                                  onValueChange={(value) => setEnvOverride(cluster.name, value)}
-                                >
-                                  <Select.Trigger
-                                    class="border-gray-200 dark:border-slate-500 bg-white dark:bg-slate-700"
-                                    >{managedEnvOptions.find(
-                                      (c) => c.value === envOverride(cluster.name),
-                                    )?.label ?? "Select env"}</Select.Trigger
-                                  >
-                                  <Select.Content>
-                                    <Select.Group>
-                                      {#each managedEnvOptions as env}
-                                        <Select.Item value={env.value}>{env.label}</Select.Item>
-                                      {/each}
-                                    </Select.Group>
-                                  </Select.Content>
-                                </Select.Root>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      {/if}
-                    {/each}
-                  </div>
-                </div>
-              {/each}
-            </div>
-          {/if}
-
-          <div
-            class="rounded-lg border border-dashed border-gray-200 dark:border-slate-500 bg-gray-100 dark:bg-slate-700/40 p-3 text-xs text-gray-600 dark:text-gray-300 mt-4"
-          >
-            <p class="font-semibold text-gray-700 dark:text-gray-200 mb-2">Smart discovery</p>
-            <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {#each scanningPaths as path}
-                <li class="flex items-center gap-2">
-                  <span class="text-indigo-500">•</span>
-                  <span>{path}</span>
-                </li>
-              {/each}
-            </ul>
+          </details>
+        {:else if $isCliDetectionLoading}
+          <div class="flex items-center gap-2 mb-6 text-xs text-slate-400">
+            <LoadingSpinner />
+            <span>Detecting cloud providers...</span>
           </div>
-        </div>
+        {/if}
+      {/snippet}
 
-        <div
-          class="bg-white border border-slate-200 dark:bg-slate-800/60 dark:border-slate-700/60 rounded-xl shadow-sm p-6 overflow-y-auto max-h-[800px] lg:order-1"
-        >
-          <div class="flex items-center justify-between mb-4 gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <h2 class="text-lg font-semibold text-slate-800 dark:text-slate-100">
-                Managed Clusters
-              </h2>
-              <button
-                type="button"
-                class="text-xs px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition"
-                onclick={() => (showKeyboardHelp = !showKeyboardHelp)}
-                title="Show keyboard shortcuts"
-              >
-                ⌨ shortcuts
-              </button>
-            </div>
-            <Button
-              onclick={openDashboard}
-              disabled={isLoading || clustersCount === 0}
-              size="sm"
-              class="bg-indigo-600 hover:bg-indigo-700 dark:text-white text-xs h-8 px-3"
-            >
-              🚀 Open Cluster Dashboard
-            </Button>
-          </div>
-          {#if clustersCount !== 0}
-            <p class="text-gray-600 dark:text-gray-300 mb-4 text-sm">
-              {clustersCount} Clusters added to ROZOOM - K8s Linter IDE with status, tags, and trust
-              signals
-            </p>
-          {/if}
-          <div class="space-y-3 mb-4">
-            <div class="flex flex-col lg:flex-row gap-3">
-              <Input
-                class="border-gray-200 dark:border-slate-500 bg-gray-100 dark:bg-slate-800/30"
-                type="text"
-                placeholder="Filter by name or tag   (/ to focus, Esc to clear)"
-                bind:value={managedSearch}
-                bind:ref={managedSearchEl}
-              />
-            </div>
-            <div class="flex flex-col lg:flex-row gap-3">
-              <Select.Root type="single" bind:value={managedStatusFilter}>
-                <Select.Trigger
-                  class="border-gray-200 dark:border-slate-500 bg-white dark:bg-slate-700"
-                  >{triggerShowClusters}</Select.Trigger
-                >
-                <Select.Content>
-                  <Select.Group>
-                    {#each managedStatusFilterOptions as status}
-                      <Select.Item value={status.value}>{status.label}</Select.Item>
-                    {/each}
-                  </Select.Group>
-                </Select.Content>
-              </Select.Root>
-
-              <Select.Root type="single" bind:value={managedProviderFilter}>
-                <Select.Trigger
-                  class="border-gray-200 dark:border-slate-500 bg-white dark:bg-slate-700"
-                  >{triggerShowProviders}</Select.Trigger
-                >
-                <Select.Content>
-                  <Select.Group>
-                    {#each managedProvidersFilterOptions as provider}
-                      <Select.Item value={provider.value}>{provider.label}</Select.Item>
-                    {/each}
-                  </Select.Group>
-                </Select.Content>
-              </Select.Root>
-
-              <Select.Root type="single" bind:value={managedEnvFilter}>
-                <Select.Trigger
-                  class="border-gray-200 dark:border-slate-500 bg-white dark:bg-slate-700"
-                  >{triggerShowEnvs}</Select.Trigger
-                >
-                <Select.Content>
-                  <Select.Group>
-                    {#each managedEnvFilterOptions as env}
-                      <Select.Item value={env.value}>{env.label}</Select.Item>
-                    {/each}
-                  </Select.Group>
-                </Select.Content>
-              </Select.Root>
-            </div>
-
-            <div
-              class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg border border-gray-200 dark:border-slate-500 px-3 py-2 text-xs text-gray-600 dark:text-gray-300"
-            >
-              <div class="flex items-center gap-2">
-                <Checkbox
-                  id="select-all"
-                  checked={selectedManagedClusters.__all ?? false}
-                  onCheckedChange={(checked) => {
-                    selectedManagedClusters = buildManagedSelection({
-                      view: managedClustersView,
-                      allSelected: !!checked,
-                      previous: selectedManagedClusters,
-                    });
-                  }}
-                />
-                <span>Bulk actions</span>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <Button
-                  onclick={handleBulkRefresh}
-                  disabled={isLoading || selectedManagedCount === 0}
-                  variant="outline"
-                  size="sm"
-                  class="text-xs h-8"
-                  title="Run health check on every selected cluster"
-                >
-                  🔄 Refresh ({selectedManagedCount})
-                </Button>
-                <Button
-                  onclick={handleBulkSetNamespace}
-                  disabled={isLoading || selectedManagedCount === 0}
-                  variant="outline"
-                  size="sm"
-                  class="text-xs h-8"
-                  title="Set default namespace on every selected cluster"
-                >
-                  📂 Set namespace
-                </Button>
-                <Button
-                  onclick={handleBulkAddTag}
-                  disabled={isLoading || selectedManagedCount === 0}
-                  variant="outline"
-                  size="sm"
-                  class="text-xs h-8"
-                  title="Append a tag to every selected cluster"
-                >
-                  🏷️ Add tag
-                </Button>
-                <span
-                  class="mx-1 h-6 w-px bg-slate-300 dark:bg-slate-600 self-center"
-                  aria-hidden="true"
-                ></span>
-                <Button
-                  onclick={handleRemoveSelectedClusters}
-                  disabled={isLoading || selectedManagedCount === 0}
-                  class="text-xs dark:text-white bg-red-500 hover:bg-red-600 h-8"
-                >
-                  🗑️ Remove selected ({selectedManagedCount})
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          {#if clustersCount === 0}
-            <div class="text-center py-8 text-gray-500 dark:text-gray-300">
-              <div class="text-4xl mb-2">🏗️</div>
-              <p>No clusters added yet</p>
-              <p class="text-xs mt-1">Add clusters from available configs or upload new ones</p>
-            </div>
-          {:else if managedClustersView.length === 0 && managedFiltersActive}
-            <div
-              class="text-center py-8 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50/50 dark:bg-slate-800/40 text-gray-500 dark:text-gray-300"
-            >
-              <div class="text-3xl mb-2" aria-hidden="true">🔍</div>
-              <p class="text-sm">No clusters match your filters</p>
-              <p class="text-xs mt-1 mb-3">
-                {clustersCount} cluster{clustersCount === 1 ? "" : "s"} hidden by the active filters.
-              </p>
-              <Button size="sm" variant="outline" class="text-xs" onclick={clearManagedFilters}>
-                Clear filters
-              </Button>
-            </div>
-          {:else}
-            <div class="space-y-3 mb-4">
-              {#each managedClustersView as cluster}
-                <div
-                  class="rounded-lg p-4 {cluster?.offline
-                    ? 'bg-gray-50 dark:bg-slate-700 dark:border-slate-600 border border-gray-200'
-                    : rowLiveProblem(cluster)
-                      ? 'bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-700'
-                      : 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700'}"
-                >
-                  <div class="flex items-start gap-2.5">
-                    <Checkbox
-                      checked={selectedManagedClusters[cluster.uuid]}
-                      class="mt-1 shrink-0"
-                    />
-                    <div class="min-w-0 flex-1">
-                      <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0 flex-1 group">
-                          <p
-                            class="font-medium text-sm text-gray-900 dark:text-gray-100 truncate cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                            title="Click to rename: {cluster.displayName}"
-                            role="button"
-                            tabindex="0"
-                            onclick={async () => {
-                              const newName = await requestText({
-                                title: "Rename cluster context",
-                                initialValue: cluster.displayName,
-                                confirmLabel: "Rename",
-                              });
-                              if (
-                                newName &&
-                                newName.trim() &&
-                                newName.trim() !== cluster.displayName
-                              ) {
-                                const trimmed = newName.trim();
-                                await renameClusterContext(cluster.uuid, trimmed);
-                              }
-                            }}
-                            onkeydown={(e) => {
-                              if (e.key === "Enter") e.currentTarget.click();
-                            }}
-                          >
-                            {cluster.displayName}
-                            <span
-                              class="opacity-0 group-hover:opacity-50 text-xs transition-opacity"
-                              >&#9998;</span
-                            >
-                          </p>
-                          {#if cluster.displayName !== cluster.name}
-                            <p
-                              class="text-xs text-gray-400 dark:text-gray-500 truncate"
-                              title={cluster.name}
-                            >
-                              {cluster.name}
-                            </p>
-                          {/if}
-                        </div>
-                        <div class="flex items-center gap-1 shrink-0">
-                          <Button
-                            onclick={() => handleTogglePin(cluster.uuid)}
-                            variant="outline"
-                            size="sm"
-                            class="text-xs h-7 px-2 dark:text-white !bg-transparent border-gray-200 dark:border-slate-500"
-                            disabled={isLoading}
-                          >
-                            {cluster.pinned ? "Unpin" : "📌"}
-                          </Button>
-                          <!-- Offline is the user's switch; otherwise the label follows the live
-                               probe, so a cluster that does not answer never reads "Online". -->
-                          <Button
-                            onclick={() => handleToggleConnection(cluster.uuid)}
-                            variant={cluster?.offline || rowLiveProblem(cluster) ? "outline" : "default"}
-                            size="sm"
-                            class="text-xs h-7 px-2 dark:text-white {rowLiveProblem(cluster)
-                              ? 'border-rose-500 text-rose-700 dark:border-rose-400'
-                              : ''}"
-                            title={rowLiveProblem(cluster) === "Unreachable"
-                              ? "The cluster does not answer. Click to mark it offline."
-                              : rowLiveProblem(cluster)
-                                ? "The cluster rejects the saved credentials. Click to mark it offline."
-                                : undefined}
-                            disabled={isLoading}
-                          >
-                            {cluster?.offline ? "Offline" : (rowLiveProblem(cluster) ?? "Online")}
-                          </Button>
-                          <span
-                            class="mx-1 h-5 w-px bg-slate-300 dark:bg-slate-600"
-                            aria-hidden="true"
-                          ></span>
-                          <Button
-                            onclick={() => requestRemoveCluster(cluster.uuid)}
-                            disabled={isLoading || pendingRemovalUuid === cluster.uuid}
-                            variant="ghost"
-                            size="sm"
-                            class="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 w-7 p-0"
-                            title="Remove cluster from ROZOOM"
-                          >
-                            <Trash class="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </div>
-                      {#if pendingRemovalUuid === cluster.uuid}
-                        <div
-                          class="mt-2 rounded-md border border-rose-400/60 bg-rose-50 dark:bg-rose-950/30 p-2"
-                        >
-                          <p
-                            class="text-xs font-semibold text-rose-700 dark:text-rose-300 mb-1"
-                          >
-                            Danger zone: type the cluster name to confirm removal
-                          </p>
-                          <p class="text-xs text-rose-700/80 dark:text-rose-300/80 mb-2">
-                            This removes <code class="font-mono">{cluster.name}</code> from ROZOOM. The
-                            original kubeconfig file on your system is not touched; the cluster moves
-                            to the Recently Removed list and can be restored for 30 days.
-                          </p>
-                          <div class="flex items-center gap-1.5">
-                            <input
-                              type="text"
-                              placeholder={cluster.name}
-                              bind:value={pendingRemovalInput}
-                              class="h-7 text-xs px-2 rounded border border-rose-400/60 bg-white dark:bg-slate-900/40 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 flex-1 min-w-0 font-mono"
-                              onkeydown={(e) => {
-                                if (e.key === "Enter") {
-                                  void confirmRemoveCluster(cluster.uuid, cluster.name);
-                                } else if (e.key === "Escape") {
-                                  cancelRemoveCluster();
-                                }
-                              }}
-                            />
-                            <Button
-                              onclick={() => confirmRemoveCluster(cluster.uuid, cluster.name)}
-                              disabled={pendingRemovalInput.trim() !== cluster.name || isLoading}
-                              size="sm"
-                              class="text-xs h-7 px-2 bg-rose-600 hover:bg-rose-700 text-white"
-                            >
-                              Remove
-                            </Button>
-                            <Button
-                              onclick={cancelRemoveCluster}
-                              variant="outline"
-                              size="sm"
-                              class="text-xs h-7 px-2"
-                            >
-                              Cancel
-                            </Button>
-                          </div>
-                        </div>
-                      {/if}
-                      <div class="flex flex-wrap items-center gap-1 mt-1">
-                        <span
-                          class="text-xs px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200"
-                          >{cluster.provider}</span
-                        >
-                        <span
-                          class="text-xs px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-600/60 dark:text-slate-200"
-                          >{cluster.env}</span
-                        >
-                        {#if cluster.readOnly}
-                          <span
-                            class="text-xs px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 dark:bg-slate-500/30 dark:text-slate-300"
-                            >Read-only</span
-                          >
-                        {/if}
-                        {#if cluster.proxyUrl}
-                          <span
-                            class="text-xs px-1.5 py-0.5 rounded-full bg-cyan-50 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300"
-                            title={cluster.proxyUrl}>Proxy</span
-                          >
-                        {/if}
-                        {#if cluster.pinnedKubectlVersion}
-                          <span
-                            class="text-xs px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300"
-                            >kubectl {cluster.pinnedKubectlVersion}</span
-                          >
-                        {/if}
-                        {#if cluster.pinned}
-                          <span
-                            class="text-xs px-1.5 py-0.5 rounded-full bg-yellow-50 text-yellow-700 dark:bg-yellow-500/20 dark:text-yellow-200"
-                            >Pinned</span
-                          >
-                        {/if}
-                        <span
-                          class="text-xs px-1.5 py-0.5 rounded-full {bucketChipClass(
-                            bucketCluster(
-                              cluster,
-                              $clusterStates[cluster.uuid],
-                              $clusterHealthChecks[cluster.uuid],
-                              $clusterConnectivity[cluster.uuid],
-                            ),
-                          )}"
-                          title="Runtime health bucket from last diagnostic pass"
-                        >
-                          {bucketCluster(
-                            cluster,
-                            $clusterStates[cluster.uuid],
-                            $clusterHealthChecks[cluster.uuid],
-                            $clusterConnectivity[cluster.uuid],
-                          )}
-                        </span>
-                        {#if clusterAuthInfo[cluster.uuid] !== undefined}
-                          <span
-                            class="text-xs px-1.5 py-0.5 rounded-full font-mono lowercase {authChipClass(
-                              clusterAuthInfo[cluster.uuid],
-                            )}"
-                            title={clusterAuthInfo[cluster.uuid]?.label ?? "Auth method unknown"}
-                          >
-                            {authChipLabel(clusterAuthInfo[cluster.uuid])}
-                          </span>
-                        {/if}
-                        {#if probeResults[cluster.name]?.latencyMs != null}
-                          <span
-                            class="text-xs px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700/40 dark:text-slate-300 tabular-nums"
-                            title="Latency from last connection probe"
-                          >
-                            {probeResults[cluster.name].latencyMs}ms
-                          </span>
-                        {/if}
-                        <span
-                          class="text-xs text-gray-400 ml-1"
-                          title={`Added ${new Date(cluster.addedAt).toLocaleString()} · Last seen ${
-                            cluster.lastSeen ? new Date(cluster.lastSeen).toLocaleString() : "never"
-                          }`}
-                        >
-                          {cluster.offline
-                            ? `seen ${formatRelativeLastSeen(cluster.lastSeen)}`
-                            : liveProblemLabel(cluster.uuid)
-                              ? `${liveProblemLabel(cluster.uuid)?.toLowerCase()}${liveProblemSince(cluster.uuid)}`
-                              : "online now"}
-                        </span>
-                      </div>
-                      {#if cluster.source || cluster.tags.length > 0}
-                        <div class="flex flex-wrap gap-1 mt-1 items-center">
-                          {#if cluster.source && formatKubeconfigSource(cluster.source)}
-                            <span
-                              class="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300 max-w-[220px] truncate"
-                              title={`Kubeconfig source: ${cluster.source}`}
-                            >
-                              <span class="opacity-70 shrink-0">from</span>
-                              <span class="font-mono truncate"
-                                >{formatKubeconfigSource(cluster.source)}</span
-                              >
-                            </span>
-                          {/if}
-                          {#each cluster.tags as tag}
-                            <span
-                              class="text-xs px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-600/40 dark:text-slate-400"
-                              >#{tag}</span
-                            >
-                          {/each}
-                        </div>
-                      {/if}
-                      <div class="flex items-center gap-3 mt-1.5 flex-wrap">
-                        <div class="flex items-center gap-1">
-                          <span class="text-xs text-slate-400 dark:text-slate-500 shrink-0"
-                            >Default ns:</span
-                          >
-                          <input
-                            type="text"
-                            class="h-5 text-xs px-1.5 py-0 rounded border border-slate-200 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-300 w-24 placeholder:text-slate-300 dark:placeholder:text-slate-600"
-                            placeholder="all"
-                            value={cluster.defaultNamespace ?? ""}
-                            onchange={(e) =>
-                              updateClusterMeta(cluster.uuid, {
-                                defaultNamespace:
-                                  (e.currentTarget as HTMLInputElement).value || undefined,
-                              })}
-                          />
-                        </div>
-                        <div class="flex items-center gap-1">
-                          <span class="text-xs text-slate-400 dark:text-slate-500 shrink-0"
-                            >Proxy:</span
-                          >
-                          <input
-                            type="text"
-                            class="h-5 text-xs px-1.5 py-0 rounded border border-slate-200 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-300 w-32 placeholder:text-slate-300 dark:placeholder:text-slate-600"
-                            placeholder="none"
-                            value={cluster.proxyUrl ?? ""}
-                            onchange={(e) =>
-                              updateClusterMeta(cluster.uuid, {
-                                proxyUrl: (e.currentTarget as HTMLInputElement).value || undefined,
-                              })}
-                          />
-                        </div>
-                        <div class="flex items-center gap-1">
-                          <span class="text-xs text-slate-400 dark:text-slate-500 shrink-0"
-                            >kubectl:</span
-                          >
-                          <input
-                            type="text"
-                            class="h-5 text-xs px-1.5 py-0 rounded border border-slate-200 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-300 w-20 placeholder:text-slate-300 dark:placeholder:text-slate-600"
-                            placeholder="bundled"
-                            value={cluster.pinnedKubectlVersion ?? ""}
-                            onchange={(e) =>
-                              updateClusterMeta(cluster.uuid, {
-                                pinnedKubectlVersion:
-                                  (e.currentTarget as HTMLInputElement).value || undefined,
-                              })}
-                          />
-                        </div>
-                        <label
-                          class="flex items-center gap-1 cursor-pointer"
-                          title="kubectl, oc, helm and velero may only read this cluster from ROZOOM: panels, Helm installs and commands in the terminal that would write are refused, and the terminal shell is off. Not covered: cloud CLIs such as aws, gcloud, az or doctl, which talk to the provider, not to this cluster. Clear it to make changes."
-                        >
-                          <input
-                            type="checkbox"
-                            class="w-3 h-3 rounded border-slate-400 accent-amber-500"
-                            checked={cluster.readOnly ?? false}
-                            onchange={(e) =>
-                              updateClusterMeta(cluster.uuid, {
-                                readOnly: (e.currentTarget as HTMLInputElement).checked,
-                              })}
-                          />
-                          <span class="text-xs text-slate-400 dark:text-slate-500"
-                            >Read-only</span
-                          >
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              {/each}
-            </div>
-          {/if}
-
-          <div class="mt-6 flex justify-end">
-            <Button
-              onclick={openDashboard}
-              disabled={isLoading || clustersCount === 0}
-              class="bg-indigo-600 hover:bg-indigo-700 dark:text-white"
-            >
-              🚀 Open Cluster Dashboard
-            </Button>
-          </div>
-        </div>
-
+      {#snippet uploadPasteCards()}
         <div
           class="bg-white/70 backdrop-blur-sm border-l-4 border-l-indigo-500 border-t border-r border-b border-slate-200/50 dark:bg-slate-700 rounded-lg shadow-md p-6"
         >
@@ -2489,6 +1703,7 @@
           </p>
 
           <Textarea
+            id="paste-kubeconfig-yaml"
             bind:value={rawConfigData}
             class="min-h-32 font-mono text-sm border-gray-200 dark:border-slate-500 bg-gray-100 dark:bg-slate-800/30"
             placeholder="Paste kubeconfig YAML here…"
@@ -2510,13 +1725,890 @@
             </Button>
           </div>
         </div>
-      </div>
+      {/snippet}
 
-      <!-- Connect Cluster Wizard (moved below grid; daily use case is managing
+      {#if clustersCount === 0}
+        <FirstScreen
+          hasKubeconfig={Boolean(hasAvailableConfigs)}
+          loading={$isKubeConfigLoading}
+          busy={$isClustersConfigLoading}
+          rows={firstScreenRows}
+          selected={selectedDetectedClusters}
+          onToggle={(name, checked) => {
+            selectedDetectedClusters[name] = checked;
+            selectedDetectedClusters = selectedDetectedClusters;
+          }}
+          onOpen={() => void openSelectedClusters()}
+          onCheck={(row) => void checkDetectedCluster(row)}
+          onUploadFile={() => void handleUploadConfigFile()}
+          onPasteYaml={() => void showPasteYaml()}
+          onFindCloud={() => void findCloudClusters()}
+          onFindLocal={() => void findLocalClusters()}
+          onCheckAgain={() => void handleKubeconfigRefresh()}
+          bind:moreOpen={firstScreenMoreOpen}
+        >
+          {@render cloudProvidersPanel()}
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {@render uploadPasteCards()}
+          </div>
+          <ConnectClusterWizard />
+        </FirstScreen>
+      {:else}
+        {@render cloudProvidersPanel()}
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div
+            class="bg-white border border-slate-200 dark:bg-slate-800/60 dark:border-slate-700/60 rounded-xl shadow-sm p-6 overflow-y-auto max-h-[800px] lg:order-2"
+          >
+            <h2 class="text-lg font-semibold mb-3 text-slate-800 dark:text-slate-100">
+              Detected kubeconfig files
+            </h2>
+            <p class="text-slate-500 dark:text-slate-400 mb-4 text-sm leading-relaxed">
+              ROZOOM reads this file and shows where each context comes from. No cluster is
+              contacted until you click <strong>Check</strong> or add it. Either one runs the context's
+              credential plugin, if it has one.
+            </p>
+
+            {#if !hasAvailableConfigs}
+              <div class="text-center py-8 text-gray-600 dark:text-gray-300">
+                <div class="text-4xl mb-2">📁</div>
+                <p>No kubeconfig files found in standard locations</p>
+                <p class="text-xs my-2">Use upload or import options below</p>
+                <Button
+                  onclick={() => void handleKubeconfigRefresh()}
+                  disabled={isLoading}
+                  class="dark:text-white w-full bg-indigo-600 hover:bg-indigo-700"
+                >
+                  {#if isLoading}
+                    <LoadingSpinner />
+                  {:else}
+                    ↻ Refresh
+                  {/if}
+                </Button>
+                {#if showLocalScanHint}
+                  <p class="text-xs mt-2 text-slate-500 dark:text-slate-400">
+                    Looking for a local cluster (minikube, kind, k3d, docker-desktop)? Opt in to the
+                    local scan in "Connect a cluster" below.
+                  </p>
+                {/if}
+              </div>
+            {:else}
+              <div class="space-y-4">
+                <div
+                  class="rounded-lg border border-gray-200 dark:border-slate-600 bg-gray-50 dark:bg-slate-600/80 p-4"
+                >
+                  <!-- Wrap instead of breakpoints: this card sits in a half-width column from
+                     the lg breakpoint, so a viewport rule put three nowrap buttons in one row
+                     on a ~450px card and pushed them past its edge. -->
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-3"
+                    data-testid="quick-actions-row"
+                  >
+                    <div class="shrink-0">
+                      <p class="text-sm font-semibold text-gray-800 dark:text-gray-100">
+                        Quick actions
+                      </p>
+                      <p class="whitespace-nowrap text-xs text-gray-500 dark:text-gray-400">
+                        {detectedClusters.length} detected · {selectedDetectedCount} selected
+                      </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                      <Button
+                        onclick={() => void checkAllDetectedClusters()}
+                        disabled={isLoading || isProbing}
+                        variant="outline"
+                        class="text-sm"
+                        title="Ask every not-yet-added cluster whether its API server answers. Runs each context's credential plugin."
+                      >
+                        {#if isProbing}
+                          <LoadingSpinner />
+                        {:else}
+                          Check all
+                        {/if}
+                      </Button>
+                      <Button
+                        onclick={handleAddSelectedClusters}
+                        disabled={isLoading || selectedDetectedCount === 0}
+                        class="text-sm dark:text-white bg-indigo-600 hover:bg-indigo-700"
+                      >
+                        {#if isLoading}
+                          <LoadingSpinner />
+                        {:else}
+                          ➕ Add selected ({selectedDetectedCount})
+                        {/if}
+                      </Button>
+                      <Button
+                        onclick={handleAddAllDetected}
+                        disabled={isLoading}
+                        class="text-sm dark:text-white bg-indigo-600 hover:bg-indigo-700"
+                      >
+                        {#if isLoading}
+                          <LoadingSpinner />
+                        {:else}
+                          ✅ Add all detected
+                        {/if}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                {#each detectedSourceGroups as group}
+                  <div
+                    class="rounded-lg border border-gray-200 dark:border-slate-600 bg-white/70 dark:bg-slate-700 p-4"
+                  >
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-3">
+                      <div>
+                        <p class="text-sm font-semibold text-gray-800 dark:text-gray-100">
+                          Detected from: {group.source}
+                        </p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                          {group.clusters.length} clusters ({group.clusters.length -
+                            group.clusters.filter((c) => c.alreadyAdded).length} not yet added) discovered
+                          in this file
+                        </p>
+                      </div>
+                      <Button
+                        onclick={handleAddFromAvailableConfigs}
+                        disabled={isLoading || !$kubeConfigFile?.clusters.length}
+                        class="text-xs dark:text-white bg-indigo-600 hover:bg-indigo-700"
+                      >
+                        {#if isLoading}
+                          <LoadingSpinner />
+                        {:else}
+                          ➕ Add from this source
+                        {/if}
+                      </Button>
+                    </div>
+
+                    <div class="space-y-3">
+                      {#each group.clusters as cluster}
+                        {#if !cluster.alreadyAdded}
+                          <div class="rounded-lg border border-gray-200 dark:border-slate-600 p-3">
+                            <div class="flex items-start gap-3">
+                              <Checkbox
+                                class="mt-2"
+                                checked={selectedDetectedClusters[cluster.name] ?? false}
+                                onCheckedChange={(checked) => {
+                                  selectedDetectedClusters[cluster.name] = !!checked;
+                                  selectedDetectedClusters = selectedDetectedClusters;
+                                }}
+                                disabled={cluster.alreadyAdded}
+                              />
+                              <div class="flex-1 space-y-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                  <p
+                                    class="font-semibold text-gray-900 dark:text-gray-100 overflow-ellipsis"
+                                  >
+                                    {cluster.displayName}
+                                  </p>
+                                  <span
+                                    class="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200"
+                                  >
+                                    {cluster.provider}
+                                  </span>
+                                  {#if cluster.region}
+                                    <span
+                                      class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-600/60 dark:text-slate-200"
+                                    >
+                                      {cluster.region}
+                                    </span>
+                                  {/if}
+                                  <span
+                                    class="text-xs px-2 py-0.5 rounded-full {statusChipClass(
+                                      cluster.status,
+                                    )}"
+                                    title={cluster.statusDetail ?? undefined}
+                                    data-testid="detected-status"
+                                  >
+                                    {cluster.statusLabel}
+                                  </span>
+                                  {#if cluster.contextName}
+                                    <Button
+                                      onclick={() => void checkDetectedCluster(cluster)}
+                                      disabled={cluster.status === "checking"}
+                                      class="text-gray-700 text-xs dark:text-white !bg-transparent border border-gray-200 dark:border-slate-500 hover:bg-gray-100 dark:hover:bg-slate-600"
+                                      title="Ask the API server whether it answers. Runs this context's credential plugin, if it has one."
+                                    >
+                                      {checkButtonLabel(cluster.status)}
+                                    </Button>
+                                  {/if}
+                                  <Button
+                                    onclick={() => (activeCluster = cluster)}
+                                    class="text-gray-700 text-xs dark:text-white !bg-transparent ml-auto border border-gray-200 dark:border-slate-500 hover:bg-gray-100 dark:hover:bg-slate-600"
+                                  >
+                                    View identity
+                                  </Button>
+                                </div>
+                                {#if cluster.statusReason}
+                                  <p
+                                    class="text-xs text-red-700 dark:text-red-200"
+                                    title={cluster.statusDetail ?? undefined}
+                                    data-testid="detected-status-reason"
+                                  >
+                                    {cluster.statusReason}
+                                  </p>
+                                {/if}
+
+                                <div
+                                  class="flex flex-wrap gap-2 text-xs text-gray-500 dark:text-gray-300"
+                                >
+                                  <span
+                                    class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs {cluster
+                                      .authInfo.securityLevel === 'high'
+                                      ? 'bg-emerald-500/10 text-emerald-400'
+                                      : cluster.authInfo.securityLevel === 'medium'
+                                        ? 'bg-amber-500/10 text-amber-400'
+                                        : cluster.authInfo.securityLevel === 'low'
+                                          ? 'bg-rose-500/10 text-rose-400'
+                                          : 'bg-slate-500/10 text-slate-400'}"
+                                    title={cluster.authInfo.description}
+                                  >
+                                    {cluster.authInfo.securityLevel === "high"
+                                      ? "🛡"
+                                      : cluster.authInfo.securityLevel === "low"
+                                        ? "⚠"
+                                        : ""}
+                                    {cluster.authInfo.label}
+                                  </span>
+                                  {#if cluster.authInfo.tokenExpired}
+                                    <span
+                                      class="text-xs px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400 animate-pulse"
+                                      >Token expired</span
+                                    >
+                                  {:else if cluster.authInfo.tokenExpiresInHours != null && cluster.authInfo.tokenExpiresInHours < 24}
+                                    <span
+                                      class="text-xs px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400"
+                                      >Expires {Math.round(
+                                        cluster.authInfo.tokenExpiresInHours,
+                                      )}h</span
+                                    >
+                                  {/if}
+                                  <span>Env: {cluster.env}</span>
+                                  {#if cluster.contextName}
+                                    <span>Context: {cluster.contextName}</span>
+                                  {/if}
+                                </div>
+
+                                <div class="flex flex-wrap items-center gap-2">
+                                  {#each cluster.tags as tag}
+                                    <span
+                                      class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-600/60 dark:text-slate-200"
+                                    >
+                                      #{tag}
+                                    </span>
+                                  {/each}
+                                  {#if cluster.warnings.length}
+                                    <span
+                                      class="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-100"
+                                      title={cluster.warnings.join(", ")}
+                                    >
+                                      ⚠️ Hygiene warning
+                                    </span>
+                                  {/if}
+                                  {#if cluster.importWarnings.length}
+                                    <span
+                                      class="text-xs px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 dark:bg-rose-500/20 dark:text-rose-100"
+                                      title={cluster.importWarnings.join(" ")}
+                                    >
+                                      Verify context before add
+                                    </span>
+                                  {/if}
+                                </div>
+
+                                {#if cluster.importWarnings.length}
+                                  <div
+                                    class="rounded-md border border-rose-200 bg-rose-50/80 px-3 py-2 text-xs text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-100"
+                                  >
+                                    {#each cluster.importWarnings as warning}
+                                      <p>{warning}</p>
+                                    {/each}
+                                  </div>
+                                {/if}
+
+                                <div class="flex gap-2 items-center">
+                                  <Label
+                                    for={`display-name-${toSafeId(cluster.name)}`}
+                                    class="text-nowrap"
+                                  >
+                                    Display name
+                                  </Label>
+                                  <Input
+                                    type="text"
+                                    id={`display-name-${toSafeId(cluster.name)}`}
+                                    class="border-gray-200 dark:border-slate-500 bg-gray-100 dark:bg-slate-800/30"
+                                    value={displayNameOverride(cluster.name)}
+                                    oninput={(event) =>
+                                      setDisplayNameOverride(
+                                        cluster.name,
+                                        (event.currentTarget as HTMLInputElement).value,
+                                      )}
+                                    placeholder={cluster.name}
+                                  />
+                                </div>
+                                <div class="flex gap-2 items-center">
+                                  <Label class="text-nowrap" for={`env-${toSafeId(cluster.name)}`}>
+                                    Env
+                                  </Label>
+
+                                  <Select.Root
+                                    type="single"
+                                    value={envOverride(cluster.name)}
+                                    onValueChange={(value) => setEnvOverride(cluster.name, value)}
+                                  >
+                                    <Select.Trigger
+                                      class="border-gray-200 dark:border-slate-500 bg-white dark:bg-slate-700"
+                                      >{managedEnvOptions.find(
+                                        (c) => c.value === envOverride(cluster.name),
+                                      )?.label ?? "Select env"}</Select.Trigger
+                                    >
+                                    <Select.Content>
+                                      <Select.Group>
+                                        {#each managedEnvOptions as env}
+                                          <Select.Item value={env.value}>{env.label}</Select.Item>
+                                        {/each}
+                                      </Select.Group>
+                                    </Select.Content>
+                                  </Select.Root>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        {/if}
+                      {/each}
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            {/if}
+
+            <div
+              class="rounded-lg border border-dashed border-gray-200 dark:border-slate-500 bg-gray-100 dark:bg-slate-700/40 p-3 text-xs text-gray-600 dark:text-gray-300 mt-4"
+            >
+              <p class="font-semibold text-gray-700 dark:text-gray-200 mb-2">Smart discovery</p>
+              <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {#each scanningPaths as path}
+                  <li class="flex items-center gap-2">
+                    <span class="text-indigo-500">•</span>
+                    <span>{path}</span>
+                  </li>
+                {/each}
+              </ul>
+            </div>
+          </div>
+
+          <div
+            class="bg-white border border-slate-200 dark:bg-slate-800/60 dark:border-slate-700/60 rounded-xl shadow-sm p-6 overflow-y-auto max-h-[800px] lg:order-1"
+          >
+            <div class="flex items-center justify-between mb-4 gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <h2 class="text-lg font-semibold text-slate-800 dark:text-slate-100">
+                  Managed Clusters
+                </h2>
+                <button
+                  type="button"
+                  class="text-xs px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition"
+                  onclick={() => (showKeyboardHelp = !showKeyboardHelp)}
+                  title="Show keyboard shortcuts"
+                >
+                  ⌨ shortcuts
+                </button>
+              </div>
+              <Button
+                onclick={openDashboard}
+                disabled={isLoading || clustersCount === 0}
+                size="sm"
+                class="bg-indigo-600 hover:bg-indigo-700 dark:text-white text-xs h-8 px-3"
+              >
+                🚀 Open Cluster Dashboard
+              </Button>
+            </div>
+            {#if clustersCount !== 0}
+              <p class="text-gray-600 dark:text-gray-300 mb-4 text-sm">
+                {clustersCount} Clusters added to ROZOOM - K8s Linter IDE with status, tags, and trust
+                signals
+              </p>
+            {/if}
+            <div class="space-y-3 mb-4">
+              <div class="flex flex-col lg:flex-row gap-3">
+                <Input
+                  class="border-gray-200 dark:border-slate-500 bg-gray-100 dark:bg-slate-800/30"
+                  type="text"
+                  placeholder="Filter by name or tag   (/ to focus, Esc to clear)"
+                  bind:value={managedSearch}
+                  bind:ref={managedSearchEl}
+                />
+              </div>
+              <div class="flex flex-col lg:flex-row gap-3">
+                <Select.Root type="single" bind:value={managedStatusFilter}>
+                  <Select.Trigger
+                    class="border-gray-200 dark:border-slate-500 bg-white dark:bg-slate-700"
+                    >{triggerShowClusters}</Select.Trigger
+                  >
+                  <Select.Content>
+                    <Select.Group>
+                      {#each managedStatusFilterOptions as status}
+                        <Select.Item value={status.value}>{status.label}</Select.Item>
+                      {/each}
+                    </Select.Group>
+                  </Select.Content>
+                </Select.Root>
+
+                <Select.Root type="single" bind:value={managedProviderFilter}>
+                  <Select.Trigger
+                    class="border-gray-200 dark:border-slate-500 bg-white dark:bg-slate-700"
+                    >{triggerShowProviders}</Select.Trigger
+                  >
+                  <Select.Content>
+                    <Select.Group>
+                      {#each managedProvidersFilterOptions as provider}
+                        <Select.Item value={provider.value}>{provider.label}</Select.Item>
+                      {/each}
+                    </Select.Group>
+                  </Select.Content>
+                </Select.Root>
+
+                <Select.Root type="single" bind:value={managedEnvFilter}>
+                  <Select.Trigger
+                    class="border-gray-200 dark:border-slate-500 bg-white dark:bg-slate-700"
+                    >{triggerShowEnvs}</Select.Trigger
+                  >
+                  <Select.Content>
+                    <Select.Group>
+                      {#each managedEnvFilterOptions as env}
+                        <Select.Item value={env.value}>{env.label}</Select.Item>
+                      {/each}
+                    </Select.Group>
+                  </Select.Content>
+                </Select.Root>
+              </div>
+
+              <div
+                class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg border border-gray-200 dark:border-slate-500 px-3 py-2 text-xs text-gray-600 dark:text-gray-300"
+              >
+                <div class="flex items-center gap-2">
+                  <Checkbox
+                    id="select-all"
+                    checked={selectedManagedClusters.__all ?? false}
+                    onCheckedChange={(checked) => {
+                      selectedManagedClusters = buildManagedSelection({
+                        view: managedClustersView,
+                        allSelected: !!checked,
+                        previous: selectedManagedClusters,
+                      });
+                    }}
+                  />
+                  <span>Bulk actions</span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <Button
+                    onclick={handleBulkRefresh}
+                    disabled={isLoading || selectedManagedCount === 0}
+                    variant="outline"
+                    size="sm"
+                    class="text-xs h-8"
+                    title="Run health check on every selected cluster"
+                  >
+                    🔄 Refresh ({selectedManagedCount})
+                  </Button>
+                  <Button
+                    onclick={handleBulkSetNamespace}
+                    disabled={isLoading || selectedManagedCount === 0}
+                    variant="outline"
+                    size="sm"
+                    class="text-xs h-8"
+                    title="Set default namespace on every selected cluster"
+                  >
+                    📂 Set namespace
+                  </Button>
+                  <Button
+                    onclick={handleBulkAddTag}
+                    disabled={isLoading || selectedManagedCount === 0}
+                    variant="outline"
+                    size="sm"
+                    class="text-xs h-8"
+                    title="Append a tag to every selected cluster"
+                  >
+                    🏷️ Add tag
+                  </Button>
+                  <span
+                    class="mx-1 h-6 w-px bg-slate-300 dark:bg-slate-600 self-center"
+                    aria-hidden="true"
+                  ></span>
+                  <Button
+                    onclick={handleRemoveSelectedClusters}
+                    disabled={isLoading || selectedManagedCount === 0}
+                    class="text-xs dark:text-white bg-red-500 hover:bg-red-600 h-8"
+                  >
+                    🗑️ Remove selected ({selectedManagedCount})
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {#if clustersCount === 0}
+              <div class="text-center py-8 text-gray-500 dark:text-gray-300">
+                <div class="text-4xl mb-2">🏗️</div>
+                <p>No clusters added yet</p>
+                <p class="text-xs mt-1">Add clusters from available configs or upload new ones</p>
+              </div>
+            {:else if managedClustersView.length === 0 && managedFiltersActive}
+              <div
+                class="text-center py-8 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50/50 dark:bg-slate-800/40 text-gray-500 dark:text-gray-300"
+              >
+                <div class="text-3xl mb-2" aria-hidden="true">🔍</div>
+                <p class="text-sm">No clusters match your filters</p>
+                <p class="text-xs mt-1 mb-3">
+                  {clustersCount} cluster{clustersCount === 1 ? "" : "s"} hidden by the active filters.
+                </p>
+                <Button size="sm" variant="outline" class="text-xs" onclick={clearManagedFilters}>
+                  Clear filters
+                </Button>
+              </div>
+            {:else}
+              <div class="space-y-3 mb-4">
+                {#each managedClustersView as cluster}
+                  <div
+                    class="rounded-lg p-4 {cluster?.offline
+                      ? 'bg-gray-50 dark:bg-slate-700 dark:border-slate-600 border border-gray-200'
+                      : rowLiveProblem(cluster)
+                        ? 'bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-700'
+                        : 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700'}"
+                  >
+                    <div class="flex items-start gap-2.5">
+                      <Checkbox
+                        checked={selectedManagedClusters[cluster.uuid]}
+                        class="mt-1 shrink-0"
+                      />
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="min-w-0 flex-1 group">
+                            <p
+                              class="font-medium text-sm text-gray-900 dark:text-gray-100 truncate cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                              title="Click to rename: {cluster.displayName}"
+                              role="button"
+                              tabindex="0"
+                              onclick={async () => {
+                                const newName = await requestText({
+                                  title: "Rename cluster context",
+                                  initialValue: cluster.displayName,
+                                  confirmLabel: "Rename",
+                                });
+                                if (
+                                  newName &&
+                                  newName.trim() &&
+                                  newName.trim() !== cluster.displayName
+                                ) {
+                                  const trimmed = newName.trim();
+                                  await renameClusterContext(cluster.uuid, trimmed);
+                                }
+                              }}
+                              onkeydown={(e) => {
+                                if (e.key === "Enter") e.currentTarget.click();
+                              }}
+                            >
+                              {cluster.displayName}
+                              <span
+                                class="opacity-0 group-hover:opacity-50 text-xs transition-opacity"
+                                >&#9998;</span
+                              >
+                            </p>
+                            {#if cluster.displayName !== cluster.name}
+                              <p
+                                class="text-xs text-gray-400 dark:text-gray-500 truncate"
+                                title={cluster.name}
+                              >
+                                {cluster.name}
+                              </p>
+                            {/if}
+                          </div>
+                          <div class="flex items-center gap-1 shrink-0">
+                            <Button
+                              onclick={() => handleTogglePin(cluster.uuid)}
+                              variant="outline"
+                              size="sm"
+                              class="text-xs h-7 px-2 dark:text-white !bg-transparent border-gray-200 dark:border-slate-500"
+                              disabled={isLoading}
+                            >
+                              {cluster.pinned ? "Unpin" : "📌"}
+                            </Button>
+                            <!-- Offline is the user's switch; otherwise the label follows the live
+                               probe, so a cluster that does not answer never reads "Online". -->
+                            <Button
+                              onclick={() => handleToggleConnection(cluster.uuid)}
+                              variant={cluster?.offline || rowLiveProblem(cluster)
+                                ? "outline"
+                                : "default"}
+                              size="sm"
+                              class="text-xs h-7 px-2 dark:text-white {rowLiveProblem(cluster)
+                                ? 'border-rose-500 text-rose-700 dark:border-rose-400'
+                                : ''}"
+                              title={rowLiveProblem(cluster) === "Unreachable"
+                                ? "The cluster does not answer. Click to mark it offline."
+                                : rowLiveProblem(cluster)
+                                  ? "The cluster rejects the saved credentials. Click to mark it offline."
+                                  : undefined}
+                              disabled={isLoading}
+                            >
+                              {cluster?.offline ? "Offline" : (rowLiveProblem(cluster) ?? "Online")}
+                            </Button>
+                            <span
+                              class="mx-1 h-5 w-px bg-slate-300 dark:bg-slate-600"
+                              aria-hidden="true"
+                            ></span>
+                            <Button
+                              onclick={() => requestRemoveCluster(cluster.uuid)}
+                              disabled={isLoading || pendingRemovalUuid === cluster.uuid}
+                              variant="ghost"
+                              size="sm"
+                              class="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 w-7 p-0"
+                              title="Remove cluster from ROZOOM"
+                            >
+                              <Trash class="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                        {#if pendingRemovalUuid === cluster.uuid}
+                          <div
+                            class="mt-2 rounded-md border border-rose-400/60 bg-rose-50 dark:bg-rose-950/30 p-2"
+                          >
+                            <p class="text-xs font-semibold text-rose-700 dark:text-rose-300 mb-1">
+                              Danger zone: type the cluster name to confirm removal
+                            </p>
+                            <p class="text-xs text-rose-700/80 dark:text-rose-300/80 mb-2">
+                              This removes <code class="font-mono">{cluster.name}</code> from ROZOOM.
+                              The original kubeconfig file on your system is not touched; the cluster
+                              moves to the Recently Removed list and can be restored for 30 days.
+                            </p>
+                            <div class="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                placeholder={cluster.name}
+                                bind:value={pendingRemovalInput}
+                                class="h-7 text-xs px-2 rounded border border-rose-400/60 bg-white dark:bg-slate-900/40 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 flex-1 min-w-0 font-mono"
+                                onkeydown={(e) => {
+                                  if (e.key === "Enter") {
+                                    void confirmRemoveCluster(cluster.uuid, cluster.name);
+                                  } else if (e.key === "Escape") {
+                                    cancelRemoveCluster();
+                                  }
+                                }}
+                              />
+                              <Button
+                                onclick={() => confirmRemoveCluster(cluster.uuid, cluster.name)}
+                                disabled={pendingRemovalInput.trim() !== cluster.name || isLoading}
+                                size="sm"
+                                class="text-xs h-7 px-2 bg-rose-600 hover:bg-rose-700 text-white"
+                              >
+                                Remove
+                              </Button>
+                              <Button
+                                onclick={cancelRemoveCluster}
+                                variant="outline"
+                                size="sm"
+                                class="text-xs h-7 px-2"
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        {/if}
+                        <div class="flex flex-wrap items-center gap-1 mt-1">
+                          <span
+                            class="text-xs px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200"
+                            >{cluster.provider}</span
+                          >
+                          <span
+                            class="text-xs px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-600/60 dark:text-slate-200"
+                            >{cluster.env}</span
+                          >
+                          {#if cluster.readOnly}
+                            <span
+                              class="text-xs px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 dark:bg-slate-500/30 dark:text-slate-300"
+                              >Read-only</span
+                            >
+                          {/if}
+                          {#if cluster.proxyUrl}
+                            <span
+                              class="text-xs px-1.5 py-0.5 rounded-full bg-cyan-50 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300"
+                              title={cluster.proxyUrl}>Proxy</span
+                            >
+                          {/if}
+                          {#if cluster.pinnedKubectlVersion}
+                            <span
+                              class="text-xs px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300"
+                              >kubectl {cluster.pinnedKubectlVersion}</span
+                            >
+                          {/if}
+                          {#if cluster.pinned}
+                            <span
+                              class="text-xs px-1.5 py-0.5 rounded-full bg-yellow-50 text-yellow-700 dark:bg-yellow-500/20 dark:text-yellow-200"
+                              >Pinned</span
+                            >
+                          {/if}
+                          <span
+                            class="text-xs px-1.5 py-0.5 rounded-full {bucketChipClass(
+                              bucketCluster(
+                                cluster,
+                                $clusterStates[cluster.uuid],
+                                $clusterHealthChecks[cluster.uuid],
+                                $clusterConnectivity[cluster.uuid],
+                              ),
+                            )}"
+                            title="Runtime health bucket from last diagnostic pass"
+                          >
+                            {bucketCluster(
+                              cluster,
+                              $clusterStates[cluster.uuid],
+                              $clusterHealthChecks[cluster.uuid],
+                              $clusterConnectivity[cluster.uuid],
+                            )}
+                          </span>
+                          {#if clusterAuthInfo[cluster.uuid] !== undefined}
+                            <span
+                              class="text-xs px-1.5 py-0.5 rounded-full font-mono lowercase {authChipClass(
+                                clusterAuthInfo[cluster.uuid],
+                              )}"
+                              title={clusterAuthInfo[cluster.uuid]?.label ?? "Auth method unknown"}
+                            >
+                              {authChipLabel(clusterAuthInfo[cluster.uuid])}
+                            </span>
+                          {/if}
+                          {#if probeResults[cluster.name]?.latencyMs != null}
+                            <span
+                              class="text-xs px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700/40 dark:text-slate-300 tabular-nums"
+                              title="Latency from last connection probe"
+                            >
+                              {probeResults[cluster.name].latencyMs}ms
+                            </span>
+                          {/if}
+                          <span
+                            class="text-xs text-gray-400 ml-1"
+                            title={`Added ${new Date(cluster.addedAt).toLocaleString()} · Last seen ${
+                              cluster.lastSeen
+                                ? new Date(cluster.lastSeen).toLocaleString()
+                                : "never"
+                            }`}
+                          >
+                            {cluster.offline
+                              ? `seen ${formatRelativeLastSeen(cluster.lastSeen)}`
+                              : liveProblemLabel(cluster.uuid)
+                                ? `${liveProblemLabel(cluster.uuid)?.toLowerCase()}${liveProblemSince(cluster.uuid)}`
+                                : "online now"}
+                          </span>
+                        </div>
+                        {#if cluster.source || cluster.tags.length > 0}
+                          <div class="flex flex-wrap gap-1 mt-1 items-center">
+                            {#if cluster.source && formatKubeconfigSource(cluster.source)}
+                              <span
+                                class="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300 max-w-[220px] truncate"
+                                title={`Kubeconfig source: ${cluster.source}`}
+                              >
+                                <span class="opacity-70 shrink-0">from</span>
+                                <span class="font-mono truncate"
+                                  >{formatKubeconfigSource(cluster.source)}</span
+                                >
+                              </span>
+                            {/if}
+                            {#each cluster.tags as tag}
+                              <span
+                                class="text-xs px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-600/40 dark:text-slate-400"
+                                >#{tag}</span
+                              >
+                            {/each}
+                          </div>
+                        {/if}
+                        <div class="flex items-center gap-3 mt-1.5 flex-wrap">
+                          <div class="flex items-center gap-1">
+                            <span class="text-xs text-slate-400 dark:text-slate-500 shrink-0"
+                              >Default ns:</span
+                            >
+                            <input
+                              type="text"
+                              class="h-5 text-xs px-1.5 py-0 rounded border border-slate-200 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-300 w-24 placeholder:text-slate-300 dark:placeholder:text-slate-600"
+                              placeholder="all"
+                              value={cluster.defaultNamespace ?? ""}
+                              onchange={(e) =>
+                                updateClusterMeta(cluster.uuid, {
+                                  defaultNamespace:
+                                    (e.currentTarget as HTMLInputElement).value || undefined,
+                                })}
+                            />
+                          </div>
+                          <div class="flex items-center gap-1">
+                            <span class="text-xs text-slate-400 dark:text-slate-500 shrink-0"
+                              >Proxy:</span
+                            >
+                            <input
+                              type="text"
+                              class="h-5 text-xs px-1.5 py-0 rounded border border-slate-200 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-300 w-32 placeholder:text-slate-300 dark:placeholder:text-slate-600"
+                              placeholder="none"
+                              value={cluster.proxyUrl ?? ""}
+                              onchange={(e) =>
+                                updateClusterMeta(cluster.uuid, {
+                                  proxyUrl:
+                                    (e.currentTarget as HTMLInputElement).value || undefined,
+                                })}
+                            />
+                          </div>
+                          <div class="flex items-center gap-1">
+                            <span class="text-xs text-slate-400 dark:text-slate-500 shrink-0"
+                              >kubectl:</span
+                            >
+                            <input
+                              type="text"
+                              class="h-5 text-xs px-1.5 py-0 rounded border border-slate-200 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-300 w-20 placeholder:text-slate-300 dark:placeholder:text-slate-600"
+                              placeholder="bundled"
+                              value={cluster.pinnedKubectlVersion ?? ""}
+                              onchange={(e) =>
+                                updateClusterMeta(cluster.uuid, {
+                                  pinnedKubectlVersion:
+                                    (e.currentTarget as HTMLInputElement).value || undefined,
+                                })}
+                            />
+                          </div>
+                          <label
+                            class="flex items-center gap-1 cursor-pointer"
+                            title="kubectl, oc, helm and velero may only read this cluster from ROZOOM: panels, Helm installs and commands in the terminal that would write are refused, and the terminal shell is off. Not covered: cloud CLIs such as aws, gcloud, az or doctl, which talk to the provider, not to this cluster. Clear it to make changes."
+                          >
+                            <input
+                              type="checkbox"
+                              class="w-3 h-3 rounded border-slate-400 accent-amber-500"
+                              checked={cluster.readOnly ?? false}
+                              onchange={(e) =>
+                                updateClusterMeta(cluster.uuid, {
+                                  readOnly: (e.currentTarget as HTMLInputElement).checked,
+                                })}
+                            />
+                            <span class="text-xs text-slate-400 dark:text-slate-500">Read-only</span
+                            >
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            {/if}
+
+            <div class="mt-6 flex justify-end">
+              <Button
+                onclick={openDashboard}
+                disabled={isLoading || clustersCount === 0}
+                class="bg-indigo-600 hover:bg-indigo-700 dark:text-white"
+              >
+                🚀 Open Cluster Dashboard
+              </Button>
+            </div>
+          </div>
+
+          {@render uploadPasteCards()}
+        </div>
+
+        <!-- Connect Cluster Wizard (moved below grid; daily use case is managing
            existing clusters - adding new ones is occasional). -->
-      <div class="mt-6">
-        <ConnectClusterWizard />
-      </div>
+        <div class="mt-6">
+          <ConnectClusterWizard />
+        </div>
+      {/if}
 
       <!-- Catalog Export/Import -->
       <details
