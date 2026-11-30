@@ -41,9 +41,6 @@ export default defineConfig(async ({ mode }) => {
     ].filter(Boolean),
     clearScreen: false,
     server: {
-      deps: {
-        inline: ["lodash"],
-      },
       port: 1420,
       strictPort: true,
       host: host || false,
@@ -91,9 +88,7 @@ export default defineConfig(async ({ mode }) => {
           manualChunks(id) {
             if (!id.includes("node_modules")) return undefined;
             if (id.includes("@tanstack/table-core")) return "vendor-table";
-            if (id.includes("lodash")) return "vendor-lodash";
             if (id.includes("js-yaml")) return "vendor-yaml";
-            if (id.includes("@kubernetes/")) return "vendor-k8s";
             if (id.includes("@lucide/")) return "vendor-icons";
             return "vendor";
           },
