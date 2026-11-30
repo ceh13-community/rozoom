@@ -6,6 +6,14 @@ allowBuilds:
 # Minutes. A version published less than a day ago is not picked when dependencies are
 # resolved (pnpm add, pnpm update, a lockfile refresh): a hijacked release is usually found
 # and pulled within hours. `pnpm install --frozen-lockfile` is not affected.
-# For an urgent security fix, list that one package in minimumReleaseAgeExclude in the
-# same change and say so in the pull request.
+#
+# An urgent security fix that cannot wait a day goes through minimumReleaseAgeExclude:
+# - list the exact name@version of the package AND of every platform subpackage it pulls in
+#   (rollup, esbuild, @tauri-apps/cli and @sentry/cli ship one per OS and CPU; pnpm stops at
+#   the first one it refuses, pnpm-lock.yaml has the full list);
+# - exact versions only: a bare name ("rollup") exempts every future version of that package
+#   and still fails on its subpackages; a scope mask ("@rollup/*") lets every future version
+#   of the whole scope through;
+# - say so in the pull request, and delete the entries in the next change once the release
+#   is a day old.
 minimumReleaseAge: 1440
