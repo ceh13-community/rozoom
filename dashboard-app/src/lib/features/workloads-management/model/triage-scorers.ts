@@ -59,10 +59,11 @@ const scoreController: TriageScorer = (item) => {
   const spec = asRecord(item.spec);
   const status = asRecord(item.status);
   const desired = Math.max(asNumber(spec.replicas), 0);
-  const available = Math.max(
-    asNumber(status.availableReplicas || status.readyReplicas || status.updatedReplicas),
-    0,
-  );
+  // The API omits a counter that is zero, so with nothing available both availableReplicas
+  // and readyReplicas are absent and the answer is 0. readyReplicas stands in only where the
+  // API has no available count (StatefulSet before Kubernetes 1.22). updatedReplicas is not
+  // a fallback: it counts pods on the new template, serving or not.
+  const available = Math.max(asNumber(status.availableReplicas ?? status.readyReplicas), 0);
   const unavailable = Math.max(
     asNumber(status.unavailableReplicas) || Math.max(desired - available, 0),
     0,

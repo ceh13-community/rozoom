@@ -45,6 +45,76 @@ describe("triage scorers", () => {
     expect(deleting.status).toBe("Terminating");
   });
 
+  // The API omits counters that are zero: a Deployment with nothing available has no
+  // availableReplicas and no readyReplicas, only updatedReplicas. Triage read that as 1/1.
+  it("shows 0/1 for a deployment with no available replica, as the API reports it", () => {
+    const result = triageScorers.controller(
+      {
+        metadata: { name: "checkout", namespace: "shop" },
+        spec: { replicas: 1 },
+        status: {
+          observedGeneration: 1,
+          replicas: 1,
+          updatedReplicas: 1,
+          unavailableReplicas: 1,
+          conditions: [
+            { type: "Progressing", status: "True", reason: "NewReplicaSetAvailable" },
+            { type: "Available", status: "False", reason: "MinimumReplicasUnavailable" },
+          ],
+        },
+      },
+      { entry: {} as never, items: [] },
+    );
+    expect(result.status).toBe("0/1 available");
+    expect(result.reason).toBe("1 unavailable replicas");
+    // Nothing available weighs the same for a Deployment as for its ReplicaSet.
+    expect(result.problemScore).toBe(300);
+  });
+
+  it("counts available replicas, not updated ones, during a rollout", () => {
+    const partly = triageScorers.controller(
+      {
+        metadata: { name: "api", namespace: "shop" },
+        spec: { replicas: 3 },
+        status: {
+          replicas: 3,
+          updatedReplicas: 3,
+          readyReplicas: 1,
+          availableReplicas: 1,
+          unavailableReplicas: 2,
+        },
+      },
+      { entry: {} as never, items: [] },
+    );
+    expect(partly.status).toBe("1/3 available");
+
+    const healthy = triageScorers.controller(
+      {
+        metadata: { name: "api", namespace: "shop" },
+        spec: { replicas: 3 },
+        status: { replicas: 3, updatedReplicas: 3, readyReplicas: 3, availableReplicas: 3 },
+      },
+      { entry: {} as never, items: [] },
+    );
+    expect(healthy.status).toBe("3/3 available");
+    expect(healthy.reason).toBeNull();
+    expect(healthy.problemScore).toBe(0);
+  });
+
+  it("falls back to ready replicas where the API has no available count", () => {
+    // StatefulSet status before Kubernetes 1.22 has readyReplicas only.
+    const result = triageScorers.controller(
+      {
+        metadata: { name: "db", namespace: "shop" },
+        spec: { replicas: 2 },
+        status: { replicas: 2, readyReplicas: 2, updatedReplicas: 2 },
+      },
+      { entry: {} as never, items: [] },
+    );
+    expect(result.status).toBe("2/2 available");
+    expect(result.problemScore).toBe(0);
+  });
+
   it("scores services without ports as problematic", () => {
     const result = triageScorers.services(
       {
