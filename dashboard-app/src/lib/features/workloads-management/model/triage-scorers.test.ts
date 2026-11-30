@@ -45,6 +45,70 @@ describe("triage scorers", () => {
     expect(deleting.status).toBe("Terminating");
   });
 
+  // Between a crash and the back-off the container is terminated, not waiting; kubectl says
+  // "Error" there, and the phase is still Running.
+  it("shows why a container just died, not the phase, until the back-off starts", () => {
+    const justCrashed = triageScorers.pods(
+      {
+        metadata: { name: "checkout", namespace: "shop" },
+        status: {
+          phase: "Running",
+          containerStatuses: [
+            { restartCount: 8, state: { terminated: { exitCode: 1, reason: "Error" } } },
+          ],
+        },
+      },
+      { entry: {} as never, items: [] },
+    );
+    expect(justCrashed.status).toBe("Error");
+    expect(justCrashed.reason).toBe("8 restarts · Error");
+
+    const oomKilled = triageScorers.pods(
+      {
+        metadata: { name: "worker", namespace: "shop" },
+        status: {
+          phase: "Running",
+          containerStatuses: [
+            { restartCount: 1, state: { terminated: { exitCode: 137, reason: "OOMKilled" } } },
+          ],
+        },
+      },
+      { entry: {} as never, items: [] },
+    );
+    expect(oomKilled.status).toBe("OOMKilled");
+
+    const noReason = triageScorers.pods(
+      {
+        metadata: { name: "worker", namespace: "shop" },
+        status: {
+          phase: "Running",
+          containerStatuses: [{ restartCount: 1, state: { terminated: { exitCode: 2 } } }],
+        },
+      },
+      { entry: {} as never, items: [] },
+    );
+    expect(noReason.status).toBe("ExitCode:2");
+  });
+
+  it("keeps Running for a pod whose helper container finished cleanly", () => {
+    const result = triageScorers.pods(
+      {
+        metadata: { name: "api", namespace: "shop" },
+        status: {
+          phase: "Running",
+          containerStatuses: [
+            { restartCount: 0, state: { running: { startedAt: "2026-11-30T16:00:00Z" } } },
+            { restartCount: 0, state: { terminated: { exitCode: 0, reason: "Completed" } } },
+          ],
+        },
+      },
+      { entry: {} as never, items: [] },
+    );
+    expect(result.status).toBe("Running");
+    expect(result.reason).toBeNull();
+    expect(result.problemScore).toBe(0);
+  });
+
   // The API omits counters that are zero: a Deployment with nothing available has no
   // availableReplicas and no readyReplicas, only updatedReplicas. Triage read that as 1/1.
   it("shows 0/1 for a deployment with no available replica, as the API reports it", () => {

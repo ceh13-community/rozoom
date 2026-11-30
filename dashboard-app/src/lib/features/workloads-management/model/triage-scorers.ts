@@ -54,6 +54,18 @@ function countByPredicate(
   return items.reduce((acc, item) => acc + (predicate(item) ? 1 : 0), 0);
 }
 
+// Why a container is down right now, in kubectl's words ("Error", "OOMKilled", "ExitCode:2").
+// Between a crash and the back-off the container is terminated, not waiting. A clean exit
+// (a helper container that finished) is not a failure and gives null.
+function failedTermination(containerStatuses: Record<string, unknown>[]): string | null {
+  for (const next of containerStatuses) {
+    const terminated = asRecord(asRecord(next.state).terminated);
+    const exitCode = asNumber(terminated.exitCode);
+    if (exitCode !== 0) return asString(terminated.reason) || `ExitCode:${exitCode}`;
+  }
+  return null;
+}
+
 const scoreController: TriageScorer = (item) => {
   const metadata = asRecord(item.metadata);
   const spec = asRecord(item.spec);
@@ -146,6 +158,7 @@ export const triageScorers: Record<TriageScorerId, TriageScorer> = {
     const containerStatuses = asArray(status.containerStatuses);
     const restarts = containerStatuses.reduce((acc, next) => acc + asNumber(next.restartCount), 0);
     const waiting = containerStatuses.find((next) => asRecord(next.state).waiting);
+    const died = waiting ? null : failedTermination(containerStatuses);
     return {
       problemScore:
         (phase.toLowerCase() === "running" || phase.toLowerCase() === "succeeded" ? 0 : 220) +
@@ -153,19 +166,20 @@ export const triageScorers: Record<TriageScorerId, TriageScorer> = {
         (waiting ? 90 : 0) +
         (metadata.deletionTimestamp ? 260 : 0),
       // As kubectl's STATUS: a container waiting with a reason (CrashLoopBackOff,
-      // ImagePullBackOff) or Terminating wins over the phase, which stays "Running" for a
-      // pod whose container keeps crashing.
+      // ImagePullBackOff), one that just exited with an error, or Terminating wins over the
+      // phase, which stays "Running" for a pod whose container keeps crashing.
       status: metadata.deletionTimestamp
         ? "Terminating"
         : waiting
           ? asString(asRecord(asRecord(waiting.state).waiting).reason, phase)
-          : phase,
+          : (died ?? phase),
       reason: joinReasons([
         phase.toLowerCase() === "running" || phase.toLowerCase() === "succeeded"
           ? null
           : `phase ${phase}`,
         restarts > 0 ? `${restarts} restarts` : null,
         waiting ? asString(asRecord(asRecord(waiting.state).waiting).reason, "waiting") : null,
+        died,
       ]),
     };
   },
