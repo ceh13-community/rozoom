@@ -754,7 +754,8 @@ export const updateClusterCheckPartially = async (
     await setClusterCheck(clusterId, updatedCheck);
   } catch (err) {
     await recoverHealthChecksCache(err);
-    const errorMsg = err instanceof Error ? err.message : "Unknown error during partial update";
+    // An Error with an empty message is still a failure; an empty string would be dropped as no error.
+    const errorMsg = (err instanceof Error && err.message) || "Unknown error during partial update";
     errors.set(errorMsg);
 
     const errorCheck: ClusterCheckError = {
