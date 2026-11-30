@@ -54,13 +54,32 @@ function countByPredicate(
   return items.reduce((acc, item) => acc + (predicate(item) ? 1 : 0), 0);
 }
 
+// Why a container is down right now, in kubectl's words ("Error", "OOMKilled", "ExitCode:2").
+// Between a crash and the back-off the container is terminated, not waiting. A clean exit
+// (a helper container that finished) is not a failure and gives null.
+function failedTermination(containerStatuses: Record<string, unknown>[]): string | null {
+  for (const next of containerStatuses) {
+    const terminated = asRecord(asRecord(next.state).terminated);
+    const exitCode = asNumber(terminated.exitCode);
+    if (exitCode !== 0) return asString(terminated.reason) || `ExitCode:${exitCode}`;
+  }
+  return null;
+}
+
 const scoreController: TriageScorer = (item) => {
   const metadata = asRecord(item.metadata);
   const spec = asRecord(item.spec);
   const status = asRecord(item.status);
   const desired = Math.max(asNumber(spec.replicas), 0);
+  // The API omits a counter that is zero, so an absent availableReplicas normally means 0.
+  // readyReplicas may stand in only when ready and available are the same thing, that is
+  // without minReadySeconds (it covers a StatefulSet before Kubernetes 1.22, which had no
+  // available count). With minReadySeconds a pod is ready first and available later, and in
+  // between readyReplicas is set while availableReplicas is still absent. updatedReplicas
+  // is never a fallback: it counts pods on the new template, serving or not.
+  const readyIsAvailable = asNumber(spec.minReadySeconds) === 0;
   const available = Math.max(
-    asNumber(status.availableReplicas || status.readyReplicas || status.updatedReplicas),
+    asNumber(status.availableReplicas ?? (readyIsAvailable ? status.readyReplicas : 0)),
     0,
   );
   const unavailable = Math.max(
@@ -83,6 +102,33 @@ const scoreController: TriageScorer = (item) => {
     reason: joinReasons([
       unavailable > 0 ? `${unavailable} unavailable replicas` : null,
       progressing ? asString(progressing.reason, "progressing check failed") : null,
+      metadata.deletionTimestamp ? "deleting" : null,
+    ]),
+  };
+};
+
+// A DaemonSet has no replica count: it wants one pod on every matching node and reports
+// desiredNumberScheduled, numberAvailable and numberUnavailable. Read as a generic controller
+// it was always 0/0 with score 0, so one with no pod running never reached the list.
+const scoreDaemonSet: TriageScorer = (item) => {
+  const metadata = asRecord(item.metadata);
+  const status = asRecord(item.status);
+  const desired = Math.max(asNumber(status.desiredNumberScheduled), 0);
+  // numberAvailable is omitted by the API when it is zero.
+  const available = Math.max(asNumber(status.numberAvailable), 0);
+  const unavailable = Math.max(
+    asNumber(status.numberUnavailable) || Math.max(desired - available, 0),
+    0,
+  );
+
+  return {
+    problemScore:
+      unavailable * 120 +
+      (desired > 0 && available === 0 ? 180 : 0) +
+      (metadata.deletionTimestamp ? 260 : 0),
+    status: `${available}/${desired} available`,
+    reason: joinReasons([
+      unavailable > 0 ? `unavailable on ${unavailable} of ${desired} nodes` : null,
       metadata.deletionTimestamp ? "deleting" : null,
     ]),
   };
@@ -145,6 +191,7 @@ export const triageScorers: Record<TriageScorerId, TriageScorer> = {
     const containerStatuses = asArray(status.containerStatuses);
     const restarts = containerStatuses.reduce((acc, next) => acc + asNumber(next.restartCount), 0);
     const waiting = containerStatuses.find((next) => asRecord(next.state).waiting);
+    const died = waiting ? null : failedTermination(containerStatuses);
     return {
       problemScore:
         (phase.toLowerCase() === "running" || phase.toLowerCase() === "succeeded" ? 0 : 220) +
@@ -152,23 +199,25 @@ export const triageScorers: Record<TriageScorerId, TriageScorer> = {
         (waiting ? 90 : 0) +
         (metadata.deletionTimestamp ? 260 : 0),
       // As kubectl's STATUS: a container waiting with a reason (CrashLoopBackOff,
-      // ImagePullBackOff) or Terminating wins over the phase, which stays "Running" for a
-      // pod whose container keeps crashing.
+      // ImagePullBackOff), one that just exited with an error, or Terminating wins over the
+      // phase, which stays "Running" for a pod whose container keeps crashing.
       status: metadata.deletionTimestamp
         ? "Terminating"
         : waiting
           ? asString(asRecord(asRecord(waiting.state).waiting).reason, phase)
-          : phase,
+          : (died ?? phase),
       reason: joinReasons([
         phase.toLowerCase() === "running" || phase.toLowerCase() === "succeeded"
           ? null
           : `phase ${phase}`,
         restarts > 0 ? `${restarts} restarts` : null,
         waiting ? asString(asRecord(asRecord(waiting.state).waiting).reason, "waiting") : null,
+        died,
       ]),
     };
   },
   controller: scoreController,
+  daemonsets: scoreDaemonSet,
   jobs: (item) => {
     const metadata = asRecord(item.metadata);
     const status = asRecord(item.status);
