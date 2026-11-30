@@ -26,16 +26,21 @@ export function isPodReady(pod: unknown): boolean {
 }
 
 export function isPodOwnedBy(pod: unknown, ownerKind: string, ownerName: string): boolean {
-  const refs = asArray(asRecord(asRecord(pod).metadata).ownerReferences);
+  const metadata = asRecord(asRecord(pod).metadata);
+  const refs = asArray(metadata.ownerReferences).map(asRecord);
+  if (ownerKind !== "Deployment") {
+    return refs.some((ref) => asString(ref.kind) === ownerKind && asString(ref.name) === ownerName);
+  }
+  // A Deployment owns its pods through a ReplicaSet named <deployment>-<pod-template-hash>.
+  // The prefix "<deployment>-" alone would also match "web-frontend-webapp-..." for
+  // "web-frontend".
+  const hash = asString(asRecord(metadata.labels)["pod-template-hash"]);
   return refs.some((ref) => {
-    const r = asRecord(ref);
-    const refKind = asString(r.kind);
-    const refName = asString(r.name);
-    // Deployments own ReplicaSets, not Pods directly
-    if (ownerKind === "Deployment") {
-      return refKind === "ReplicaSet" && refName.startsWith(ownerName + "-");
-    }
-    return refKind === ownerKind && refName === ownerName;
+    if (asString(ref.kind) !== "ReplicaSet") return false;
+    const name = asString(ref.name);
+    if (hash) return name === `${ownerName}-${hash}`;
+    // No hash label on the pod: the part after "<deployment>-" must be one segment.
+    return name.startsWith(`${ownerName}-`) && !name.slice(ownerName.length + 1).includes("-");
   });
 }
 

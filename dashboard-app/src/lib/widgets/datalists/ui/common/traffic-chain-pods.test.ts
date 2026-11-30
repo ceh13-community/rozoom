@@ -72,6 +72,48 @@ describe("traffic chain, pods of a workload", () => {
   });
 });
 
+// A Deployment owns its pods through a ReplicaSet named <deployment>-<pod-template-hash>.
+// Matching the ReplicaSet by the prefix "<deployment>-" also took the pods of every other
+// Deployment in the namespace whose name starts the same way.
+describe("traffic chain, whose pods a deployment has", () => {
+  const pods = [
+    pod({ owner: { kind: "ReplicaSet", name: "web-frontend-6c5d8f7b9" }, hash: "6c5d8f7b9" }),
+    pod({
+      owner: { kind: "ReplicaSet", name: "web-frontend-webapp-99b69b8df" },
+      hash: "99b69b8df",
+      ready: false,
+    }),
+    pod({
+      owner: { kind: "ReplicaSet", name: "web-frontend-webapp-99b69b8df" },
+      hash: "99b69b8df",
+      ready: false,
+    }),
+  ];
+
+  it("counts only the pods of the deployment itself", () => {
+    expect(summarizeWorkloadPods("Deployment", "web-frontend", pods)).toEqual({
+      podCount: 1,
+      readyCount: 1,
+      status: "healthy",
+    });
+    expect(summarizeWorkloadPods("Deployment", "web-frontend-webapp", pods)).toEqual({
+      podCount: 2,
+      readyCount: 0,
+      status: "error",
+    });
+    expect(summarizeWorkloadPods("Deployment", "web", pods).podCount).toBe(0);
+  });
+
+  it("still finds the pods when they carry no pod-template-hash label", () => {
+    const unlabelled = [
+      pod({ owner: { kind: "ReplicaSet", name: "web-frontend-6c5d8f7b9" } }),
+      pod({ owner: { kind: "ReplicaSet", name: "web-frontend-webapp-99b69b8df" } }),
+    ];
+    expect(summarizeWorkloadPods("Deployment", "web-frontend", unlabelled).podCount).toBe(1);
+    expect(summarizeWorkloadPods("Deployment", "web", unlabelled).podCount).toBe(0);
+  });
+});
+
 describe("traffic chain component", () => {
   it("takes the pod numbers from summarizeWorkloadPods", () => {
     const source = readFileSync(
