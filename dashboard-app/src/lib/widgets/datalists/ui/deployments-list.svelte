@@ -72,6 +72,7 @@
     type IncidentMarker,
   } from "$features/pods-workbench";
   import MultiPaneWorkbench from "$shared/ui/multi-pane-workbench.svelte";
+  import DeploymentConditionChips from "./deployments-list/deployment-condition-chips.svelte";
   import DataTable from "./deployments-list/data-table.svelte";
   import DeploymentSelectionCheckbox from "./deployments-list/deployment-selection-checkbox.svelte";
   import DeploymentActionsMenu from "./deployments-list/deployment-actions-menu.svelte";
@@ -2458,19 +2459,6 @@
     return `${desired} desired, ${updated} updated, ${total} total, ${available} available, ${unavailable} unavailable`;
   }
 
-  function getConditionsLabel() {
-    const conditions = selectedItem?.status?.conditions ?? [];
-    if (conditions.length === 0) return "-";
-    return conditions.map((item) => item.type).join(" ");
-  }
-
-  function getConditionTypes() {
-    const conditions = selectedItem?.status?.conditions ?? [];
-    return conditions
-      .map((item) => item.type?.trim())
-      .filter((value): value is string => Boolean(value));
-  }
-
   function getPodAntiAffinityRulesCount() {
     const templateSpec = selectedItem?.spec?.template?.spec as
       | {
@@ -4227,19 +4215,7 @@
         </div>
         <div class="rounded border p-3">
           <div class="text-xs text-muted-foreground">Conditions</div>
-          {#if getConditionTypes().length === 0}
-            <div>-</div>
-          {:else}
-            <div class="mt-1 flex flex-wrap gap-1.5">
-              {#each getConditionTypes() as condition}
-                <span
-                  class="rounded border border-emerald-300/70 bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-500/50 dark:bg-emerald-500/10 dark:text-emerald-300"
-                >
-                  {condition}
-                </span>
-              {/each}
-            </div>
-          {/if}
+          <DeploymentConditionChips conditions={selectedItem?.status?.conditions} />
         </div>
         <div class="rounded border p-3">
           <div class="text-xs text-muted-foreground">Pod Anti Affinities</div>
