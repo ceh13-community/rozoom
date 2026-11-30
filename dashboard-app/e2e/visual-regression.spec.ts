@@ -99,7 +99,8 @@ test.describe("visual regression - connect cluster wizard", () => {
     await page.locator(".splash").waitFor({ state: "detached", timeout: 10_000 });
     await expect(page.getByRole("heading", { name: "Connect Cluster" })).toBeHidden();
     await page.getByText("More ways to connect").click();
-    const wizard = page.locator("details").filter({ hasText: "Connect Cluster" }).first();
+    // The fold is a <details> too and contains the wizard, so take the innermost match.
+    const wizard = page.locator("details").filter({ hasText: "Connect Cluster" }).last();
     await expect(page.getByRole("heading", { name: "Connect Cluster" })).toBeVisible();
     await wizard.scrollIntoViewIfNeeded();
     await expect(wizard).toHaveAttribute("open", "");
