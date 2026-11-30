@@ -166,6 +166,34 @@ describe("triage scorers", () => {
     expect(healthy.problemScore).toBe(0);
   });
 
+  // With minReadySeconds a pod is ready first and available only after the wait. In between
+  // the API has readyReplicas and still omits availableReplicas, because it is zero.
+  it("does not take ready pods for available ones while minReadySeconds is running", () => {
+    const deployment = triageScorers.controller(
+      {
+        metadata: { name: "api", namespace: "shop" },
+        spec: { replicas: 2, minReadySeconds: 30 },
+        status: { replicas: 2, readyReplicas: 2, updatedReplicas: 2, unavailableReplicas: 2 },
+      },
+      { entry: {} as never, items: [] },
+    );
+    expect(deployment.status).toBe("0/2 available");
+    expect(deployment.reason).toBe("2 unavailable replicas");
+    expect(deployment.problemScore).toBe(420);
+
+    // A ReplicaSet reports no unavailableReplicas; the count comes from desired - available.
+    const replicaSet = triageScorers.controller(
+      {
+        metadata: { name: "api-5d8f7b9c6", namespace: "shop" },
+        spec: { replicas: 2, minReadySeconds: 30 },
+        status: { replicas: 2, readyReplicas: 2, fullyLabeledReplicas: 2 },
+      },
+      { entry: {} as never, items: [] },
+    );
+    expect(replicaSet.status).toBe("0/2 available");
+    expect(replicaSet.reason).toBe("2 unavailable replicas");
+  });
+
   it("falls back to ready replicas where the API has no available count", () => {
     // StatefulSet status before Kubernetes 1.22 has readyReplicas only.
     const result = triageScorers.controller(
