@@ -900,7 +900,9 @@
         Auto-detect cloud clusters, pick a method, or paste a kubeconfig.
       </p>
     </div>
-    <span class="text-muted-foreground group-open:rotate-180 transition-transform text-sm">&#9660;</span>
+    <span class="text-muted-foreground group-open:rotate-180 transition-transform text-sm"
+      >&#9660;</span
+    >
   </summary>
   <div class="px-6 pb-6 pt-2 space-y-4">
     {#if success}
@@ -919,8 +921,9 @@
         class="text-xs text-rose-500 bg-rose-500/10 border border-rose-500/30 rounded px-3 py-2 flex justify-between items-center"
       >
         <span>{error}</span>
-        <button class="text-rose-700 dark:text-rose-400 hover:text-foreground text-xs" onclick={() => (error = null)}
-          >x</button
+        <button
+          class="text-rose-700 dark:text-rose-400 hover:text-foreground text-xs"
+          onclick={() => (error = null)}>x</button
         >
       </div>
     {/if}
@@ -930,9 +933,12 @@
       {#if localConsent !== "granted"}
         <!-- Consent gate: nothing is scanned until the user opts in. -->
         <div
+          id="local-scan-consent"
           class="rounded-lg border border-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-500/[0.04] p-3 space-y-2"
         >
-          <p class="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+          <p
+            class="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5"
+          >
             <Container size={14} /> Find local clusters
           </p>
           <p class="text-xs text-muted-foreground leading-relaxed flex items-start gap-1.5">
@@ -958,11 +964,14 @@
       {:else}
         <!-- Consent granted: show discovered local-runtime clusters. -->
         <div
+          id="local-scan-list"
           class="rounded-lg border border-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-500/[0.04] p-3 space-y-2"
         >
           <div class="flex items-center justify-between flex-wrap gap-2">
             <div>
-              <p class="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+              <p
+                class="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5"
+              >
                 <Container size={14} /> Local clusters {$isLocalScanning ? "..." : ""}
               </p>
               <p class="text-xs text-muted-foreground mt-0.5">
@@ -996,7 +1005,9 @@
                     {/if}
                   </div>
                   {#if isLocalConnected(cluster)}
-                    <span class="text-xs text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                    <span
+                      class="text-xs text-emerald-700 dark:text-emerald-400 flex items-center gap-1"
+                    >
                       <Check class="w-3 h-3" /> Connected
                     </span>
                   {:else}
@@ -1035,7 +1046,9 @@
       >
         <div class="flex items-center justify-between flex-wrap gap-2">
           <div>
-            <p class="text-xs font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+            <p
+              class="text-xs font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5"
+            >
               <Cloud size={14} /> Auto-detected from local credentials
             </p>
             <p class="text-xs text-slate-500 mt-0.5">
@@ -1084,7 +1097,8 @@
                 />
                 <span class="text-foreground font-medium truncate">{cluster.name}</span>
                 <span class="text-xs text-muted-foreground">{cluster.region}</span>
-                <span class="text-xs px-1.5 py-0.5 rounded bg-indigo-500/10 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
+                <span
+                  class="text-xs px-1.5 py-0.5 rounded bg-indigo-500/10 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
                   >{cluster.provider}</span
                 >
                 {#if cluster.scope}
@@ -1297,7 +1311,9 @@
             </select>
           </div>
           {#if !availableCloudProviders.includes(cloudProvider)}
-            <div class="text-xs text-amber-700 dark:text-amber-400 bg-amber-500/5 border border-amber-500/20 rounded px-2 py-1 max-w-64">
+            <div
+              class="text-xs text-amber-700 dark:text-amber-400 bg-amber-500/5 border border-amber-500/20 rounded px-2 py-1 max-w-64"
+            >
               Install the {cloudProviderTool ?? "provider"} CLI to import from {cloudProvider}.
             </div>
           {:else}
@@ -1388,7 +1404,9 @@
           </div>
         {/if}
         {#if cloudErrors.length > 0}
-          <div class="text-xs text-amber-700 dark:text-amber-400 space-y-0.5 max-h-24 overflow-y-auto">
+          <div
+            class="text-xs text-amber-700 dark:text-amber-400 space-y-0.5 max-h-24 overflow-y-auto"
+          >
             <div class="font-semibold">Partial scan - {cloudErrors.length} scope(s) failed:</div>
             {#each cloudErrors as err, i (`${err.scope}-${i}`)}
               <div class="truncate" title={err.error}>

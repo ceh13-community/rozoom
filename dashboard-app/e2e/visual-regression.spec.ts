@@ -86,19 +86,22 @@ test.describe("visual regression - cluster pages", () => {
 });
 
 test.describe("visual regression - connect cluster wizard", () => {
-  // No seeded clusters: the wizard <details> auto-expands when the cluster
-  // list is empty, which is the first-run experience we want to pin.
-  test("wizard auto-expands when no clusters exist", async ({ page }) => {
+  // No seeded clusters: the first screen opens, and the wizard <details> sits behind its
+  // "More ways to connect" fold, still auto-expanded for the empty cluster list. This pins
+  // the first-run experience: the screen, then the wizard one click away.
+  test("the first screen shows and the wizard auto-expands behind the fold", async ({ page }) => {
     await page.goto("/cluster-manager");
     // Wait for hydration first (the splash mounts with the layout); checking
     // for splash absence straight after goto races against it appearing.
-    await expect(page.getByRole("heading", { name: "Connect Cluster" })).toBeVisible();
+    await expect(page.getByTestId("first-screen")).toBeVisible();
     // The boot splash overlays the page for ~3.6s; with animations disabled it
     // freezes into a "stable" frame, so wait it out before capturing.
     await page.locator(".splash").waitFor({ state: "detached", timeout: 10_000 });
-    // The wizard sits below the cluster grid, outside the initial viewport, so
-    // capture the expanded <details> element rather than the full page.
-    const wizard = page.locator("details").filter({ hasText: "Connect Cluster" }).first();
+    await expect(page.getByRole("heading", { name: "Connect Cluster" })).toBeHidden();
+    await page.getByText("More ways to connect").click();
+    // The fold is a <details> too and contains the wizard, so take the innermost match.
+    const wizard = page.locator("details").filter({ hasText: "Connect Cluster" }).last();
+    await expect(page.getByRole("heading", { name: "Connect Cluster" })).toBeVisible();
     await wizard.scrollIntoViewIfNeeded();
     await expect(wizard).toHaveAttribute("open", "");
     await page.waitForTimeout(500);

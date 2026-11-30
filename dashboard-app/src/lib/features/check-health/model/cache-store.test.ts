@@ -878,6 +878,18 @@ describe("an empty errors key never reaches the store", () => {
     expect(stored.errors).toBe("kubectl timed out");
   });
 
+  it("a failure with an empty message is still stored as a failure", async () => {
+    vi.mocked(getCache).mockResolvedValue(null);
+    // The cache read swallows its own failures; the write is the first call that can throw.
+    vi.mocked(setCache).mockRejectedValueOnce(new Error(""));
+
+    await updateClusterCheckPartially(clusterId, { deployments: 5 });
+
+    expect(get(errors)).toBe("Unknown error during partial update");
+    const stored = get(clusterHealthChecks)[clusterId] as Record<string, unknown>;
+    expect(stored.errors).toBe("Unknown error during partial update");
+  });
+
   it("setClusterCheck drops an errors key with an empty value and still merges", async () => {
     vi.mocked(getCache).mockResolvedValue(null);
     const check = {
