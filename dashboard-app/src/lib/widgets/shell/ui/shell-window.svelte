@@ -979,6 +979,11 @@
   on:pointerdown={handleWindowPointerDown}
   style={`top:${position.y}px; left:${position.x}px; width:${collapsed ? COLLAPSED_WIDTH : expandedWidth}px; height:${collapsed ? COLLAPSED_HEIGHT : expandedHeight}px; resize:none; overflow: hidden;`}
 >
+  <!-- The title bar is a drag surface for the mouse, not a control: no ARIA role describes it,
+       and a made-up one would announce something that is not there. Minimize, Maximize and
+       Close in the same bar are buttons and work from the keyboard. Moving the window has no
+       keyboard equivalent yet. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header
     class={`flex items-center justify-between gap-3 border-b border-slate-800 px-4 ${collapsed ? "py-2" : "py-3"} text-sm text-white cursor-grab select-none`}
     on:pointerdown={handlePointerDown}
