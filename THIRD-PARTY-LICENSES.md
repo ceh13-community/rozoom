@@ -2746,7 +2746,7 @@ SOFTWARE.
 
 ## JavaScript packages
 
-Production dependencies of the web app (dashboard-app), 275 packages, as reported by `pnpm licenses list --prod`. Development-only packages are not part of the released app and are not listed.
+Production dependencies of the web app (dashboard-app), 274 packages, as reported by `pnpm licenses list --prod`. Development-only packages are not part of the released app and are not listed.
 
 | Package | Version | License | Copyright |
 | --- | --- | --- | --- |
@@ -2780,7 +2780,7 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [@jridgewell/gen-mapping](https://github.com/jridgewell/sourcemaps/tree/main/packages/gen-mapping) | 0.3.13 | MIT | Copyright 2024 Justin Ridgewell <justin@ridgewell.name> |
 | [@jridgewell/remapping](https://github.com/jridgewell/sourcemaps/tree/main/packages/remapping) | 2.3.5 | MIT | Copyright 2024 Justin Ridgewell <justin@ridgewell.name> |
 | [@jridgewell/resolve-uri](https://github.com/jridgewell/resolve-uri#readme) | 3.1.2 | MIT | Copyright 2019 Justin Ridgewell <jridgewell@google.com> |
-| [@jridgewell/sourcemap-codec](https://github.com/jridgewell/sourcemaps/tree/main/packages/sourcemap-codec) | 1.5.5 | MIT | Copyright 2024 Justin Ridgewell <justin@ridgewell.name> |
+| [@jridgewell/sourcemap-codec](https://github.com/jridgewell/sourcemaps/tree/main/packages/sourcemap-codec) | 1.5.5, 1.6.0 | MIT | Copyright 2024 Justin Ridgewell <justin@ridgewell.name> |
 | [@jridgewell/trace-mapping](https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping) | 0.3.31 | MIT | Copyright 2024 Justin Ridgewell <justin@ridgewell.name> |
 | [@lezer/common](https://github.com/lezer-parser/common#readme) | 1.5.1 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@lezer/highlight](https://github.com/lezer-parser/highlight#readme) | 1.2.3 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
@@ -2823,7 +2823,7 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [@posthog/core](https://github.com/PostHog/posthog-js#readme) | 1.30.14 | MIT |  |
 | [@posthog/types](https://github.com/PostHog/posthog-js#readme) | 1.383.3 | MIT | Copyright 2020 Posthog / Hiberly, Inc. |
 | [@prisma/instrumentation](https://www.prisma.io) | 6.11.1 | Apache-2.0 |  |
-| [@rollup/rollup-linux-x64-gnu](https://rollupjs.org/) | 4.55.2 | MIT | Author: Lukas Taegert-Atkinson |
+| [@rollup/rollup-linux-x64-gnu](https://rollupjs.org/) | 4.69.1 | MIT | Copyright (c) 2017 [these people](https://github.com/rollup/rollup/graphs/contributors) |
 | [@sentry-internal/browser-utils](https://github.com/getsentry/sentry-javascript/tree/master/packages/browser-utils) | 9.47.1 | MIT | Copyright (c) 2020 Functional Software, Inc. dba Sentry |
 | [@sentry-internal/feedback](https://github.com/getsentry/sentry-javascript/tree/master/packages/feedback) | 9.47.1 | MIT | Copyright (c) 2023 Functional Software, Inc. dba Sentry |
 | [@sentry-internal/replay](https://docs.sentry.io/platforms/javascript/session-replay/) | 9.47.1 | MIT | Copyright (c) 2022 Functional Software, Inc. dba Sentry |
@@ -2842,8 +2842,8 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [@sentry/sveltekit](https://github.com/getsentry/sentry-javascript/tree/master/packages/sveltekit) | 9.47.1 | MIT | Copyright (c) 2023 Functional Software, Inc. dba Sentry |
 | [@sentry/vite-plugin](https://github.com/getsentry/sentry-javascript-bundler-plugins/tree/main/packages/vite-plugin) | 3.6.1 | MIT | Copyright (c) 2022, Sentry |
 | [@standard-schema/spec](https://standardschema.dev) | 1.1.0 | MIT | Copyright (c) 2024 Colin McDonnell |
-| [@sveltejs/acorn-typescript](https://github.com/sveltejs/acorn-typescript#readme) | 1.0.8 | MIT | Copyright (c) 2022 Tyreal Hu |
-| [@sveltejs/kit](https://svelte.dev) | 2.50.0 | MIT | Copyright (c) 2020 [these people](https://github.com/sveltejs/kit/graphs/contributors) |
+| [@sveltejs/acorn-typescript](https://github.com/sveltejs/acorn-typescript#readme) | 1.0.13 | MIT | Copyright (c) 2022 Tyreal Hu |
+| [@sveltejs/kit](https://svelte.dev) | 2.70.4 | MIT | Copyright (c) 2020 [these people](https://github.com/sveltejs/kit/graphs/contributors) |
 | [@sveltejs/vite-plugin-svelte](https://github.com/sveltejs/vite-plugin-svelte#readme) | 5.1.1 | MIT | Copyright (c) 2021 [these people](https://github.com/sveltejs/vite-plugin-svelte/graphs/contributors) |
 | [@sveltejs/vite-plugin-svelte-inspector](https://github.com/sveltejs/vite-plugin-svelte#readme) | 4.0.1 | MIT | Copyright (c) 2021 [these people](https://github.com/sveltejs/vite-plugin-svelte/graphs/contributors) |
 | [@tanstack/table-core](https://tanstack.com/table) | 8.21.3 | MIT | Copyright (c) 2016 Tanner Linsley |
@@ -2861,7 +2861,7 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [@tauri-apps/plugin-window-state](https://github.com/tauri-apps/plugins-workspace#readme) | 2.4.1 | MIT OR Apache-2.0 |  |
 | [@types/connect](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/connect) | 3.4.38 | MIT | Copyright (c) Microsoft Corporation. |
 | [@types/cookie](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/cookie) | 0.6.0 | MIT | Copyright (c) Microsoft Corporation. |
-| [@types/estree](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/estree) | 1.0.8 | MIT | Copyright (c) Microsoft Corporation. |
+| [@types/estree](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/estree) | 1.0.11 | MIT | Copyright (c) Microsoft Corporation. |
 | [@types/mysql](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/mysql) | 2.15.26 | MIT | Copyright (c) Microsoft Corporation. |
 | [@types/node](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node) | 25.0.9 | MIT | Copyright (c) Microsoft Corporation. |
 | [@types/pg](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/pg) | 8.6.1 | MIT | Copyright (c) Microsoft Corporation. |
@@ -2869,23 +2869,24 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [@types/shimmer](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/shimmer) | 1.2.0 | MIT | Copyright (c) Microsoft Corporation. |
 | [@types/tedious](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/tedious) | 4.0.14 | MIT | Copyright (c) Microsoft Corporation. |
 | [@types/trusted-types](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/trusted-types) | 2.0.7 | MIT | Copyright (c) Microsoft Corporation. |
-| [acorn](https://github.com/acornjs/acorn) | 8.15.0 | MIT | Copyright (C) 2012-2022 by various contributors (see AUTHORS) |
+| [@typescript-eslint/types](https://typescript-eslint.io) | 8.53.1 | MIT | Copyright (c) 2019 typescript-eslint and other contributors |
+| [acorn](https://github.com/acornjs/acorn) | 8.19.0 | MIT | Copyright (C) 2012-2022 by various contributors (see AUTHORS) |
 | [acorn-import-attributes](https://github.com/xtuc/acorn-import-attributes#readme) | 1.9.5 | MIT | Copyright (c) 2023 Sven Sauleau |
 | [agent-base](https://github.com/TooTallNate/node-agent-base#readme) | 6.0.2 | MIT | Author: Nathan Rajlich |
 | [ansi_up](https://github.com/drudru/ansi_up#readme) | 6.0.6 | MIT | Copyright (c) 2011 github.com/drudru |
 | [anymatch](https://github.com/micromatch/anymatch) | 3.1.3 | ISC | Copyright (c) 2019 Elan Shanker, Paul Miller (https://paulmillr.com) |
 | [argparse](https://github.com/nodeca/argparse#readme) | 2.0.1 | Python-2.0 | Copyright (c) 1991 - 1995, Stichting Mathematisch Centrum Amsterdam, |
-| [aria-query](https://github.com/A11yance/aria-query#readme) | 5.3.2 | Apache-2.0 | Copyright 2020 A11yance |
+| [aria-query](https://github.com/A11yance/aria-query#readme) | 5.3.1 | Apache-2.0 | Copyright 2020 A11yance |
 | [ast-types](http://github.com/benjamn/ast-types) | 0.16.1 | MIT | Copyright (c) 2013 Ben Newman <bn@cs.stanford.edu> |
 | [axobject-query](https://github.com/A11yance/axobject-query#readme) | 4.1.0 | Apache-2.0 | Copyright 2020 A11yance |
 | [balanced-match](https://github.com/juliangruber/balanced-match) | 1.0.2 | MIT | Copyright (c) 2013 Julian Gruber &lt;julian@juliangruber.com&gt; |
-| [baseline-browser-mapping](https://github.com/web-platform-dx/baseline-browser-mapping#readme) | 2.9.15 | Apache-2.0 |  |
+| [baseline-browser-mapping](https://github.com/web-platform-dx/baseline-browser-mapping#readme) | 2.11.41 | Apache-2.0 |  |
 | [binary-extensions](https://github.com/sindresorhus/binary-extensions#readme) | 2.3.0 | MIT | Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com) |
 | [bluebird](https://github.com/petkaantonov/bluebird) | 3.7.2 | MIT | Copyright (c) 2013-2018 Petka Antonov |
-| [brace-expansion](https://github.com/juliangruber/brace-expansion) | 2.0.2 | MIT | Copyright (c) 2013 Julian Gruber <julian@juliangruber.com> |
+| [brace-expansion](https://github.com/juliangruber/brace-expansion) | 2.1.8 | MIT | Copyright (c) 2013 Julian Gruber <julian@juliangruber.com> |
 | [braces](https://github.com/micromatch/braces) | 3.0.3 | MIT | Copyright (c) 2014-present, Jon Schlinkert. |
-| [browserslist](https://github.com/browserslist/browserslist#readme) | 4.28.1 | MIT | Copyright 2014 Andrey Sitnik <andrey@sitnik.ru> and other contributors |
-| [caniuse-lite](https://github.com/browserslist/caniuse-lite#readme) | 1.0.30001765 | CC-BY-4.0 | Author: Ben Briggs |
+| [browserslist](https://github.com/browserslist/browserslist#readme) | 4.29.6 | MIT | Copyright 2014 Andrey Sitnik <andrey@sitnik.es> and other contributors |
+| [caniuse-lite](https://github.com/browserslist/caniuse-lite#readme) | 1.0.30001829 | CC-BY-4.0 | Author: Ben Briggs |
 | [chokidar](https://github.com/paulmillr/chokidar) | 3.6.0 | MIT | Copyright (c) 2012-2019 Paul Miller (https://paulmillr.com), Elan Shanker |
 | [cjs-module-lexer](https://github.com/nodejs/cjs-module-lexer#readme) | 1.4.3 | MIT | Copyright (C) 2018-2020 Guy Bedford |
 | [clsx](https://github.com/lukeed/clsx#readme) | 2.1.1 | MIT | Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com) |
@@ -2897,16 +2898,16 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [crelt](https://github.com/marijnh/crelt#readme) | 1.0.6 | MIT | Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> |
 | [debug](https://github.com/debug-js/debug#readme) | 4.4.3 | MIT | Copyright (c) 2014-2017 TJ Holowaychuk <tj@vision-media.ca> |
 | [deepmerge](https://github.com/TehShrike/deepmerge) | 4.3.1 | MIT | Copyright (c) 2012 James Halliday, Josh Duff, and other contributors |
-| [devalue](https://github.com/sveltejs/devalue#readme) | 5.6.2 | MIT | Copyright (c) 2018-19 [these people](https://github.com/rich-harris/devalue/graphs/contributors) |
+| [devalue](https://github.com/sveltejs/devalue#readme) | 5.9.4, 6.0.4 | MIT | Copyright (c) 2018-19 [these people](https://github.com/rich-harris/devalue/graphs/contributors) |
 | [dompurify](https://github.com/cure53/DOMPurify) | 3.5.0 | (MPL-2.0 OR Apache-2.0) | Author: Dr.-Ing. Mario Heiderich, Cure53 |
 | [dotenv](https://github.com/motdotla/dotenv#readme) | 16.6.1 | BSD-2-Clause | Copyright (c) 2015, Scott Motte |
 | [duplexer2](https://github.com/deoxxa/duplexer2#readme) | 0.1.4 | BSD-3-Clause | Copyright (c) 2013, Deoxxa Development |
-| [electron-to-chromium](https://github.com/kilian/electron-to-chromium#readme) | 1.5.267 | ISC | Copyright 2018 Kilian Valkhof |
+| [electron-to-chromium](https://github.com/Kilian/electron-to-chromium#readme) | 1.5.495 | ISC | Copyright 2018 Kilian Valkhof |
 | [esbuild](https://github.com/evanw/esbuild#readme) | 0.25.12 | MIT | Copyright (c) 2020 Evan Wallace |
 | [escalade](https://github.com/lukeed/escalade#readme) | 3.2.0 | MIT | Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com) |
 | [esm-env](https://github.com/benmccann/esm-env) | 1.2.2 | MIT | Copyright 2022 Benjamin McCann |
 | [esprima](http://esprima.org) | 4.0.1 | BSD-2-Clause | Author: Ariya Hidayat |
-| [esrap](https://github.com/sveltejs/esrap#readme) | 2.2.1 | MIT | Copyright (c) 2023-2025 [these people](https://github.com/sveltejs/esrap/graphs/contributors) |
+| [esrap](https://github.com/sveltejs/esrap#readme) | 2.4.2 | MIT | Copyright (c) 2023-2025 [these people](https://github.com/sveltejs/esrap/graphs/contributors) |
 | [fdir](https://github.com/thecodrr/fdir#readme) | 6.5.0 | MIT | Copyright 2023 Abdullah Atta |
 | [fflate](https://101arrowz.github.io/fflate) | 0.4.9 | MIT | Copyright (c) 2020 Arjun Barrett |
 | [fill-range](https://github.com/jonschlinkert/fill-range) | 7.1.1 | MIT | Copyright (c) 2014-present, Jon Schlinkert. |
@@ -2944,17 +2945,16 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [locate-path](https://github.com/sindresorhus/locate-path#readme) | 6.0.0 | MIT | Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com) |
 | [lru-cache](https://github.com/isaacs/node-lru-cache#readme) | 5.1.1, 10.4.3 | ISC | Copyright (c) Isaac Z. Schlueter and Contributors |
 | [magic-string](https://github.com/Rich-Harris/magic-string#readme) | 0.30.7, 0.30.8, 0.30.21 | MIT | Copyright 2018 Rich Harris |
-| [minimatch](https://github.com/isaacs/minimatch#readme) | 8.0.4, 9.0.5 | ISC | Copyright (c) 2011-2023 Isaac Z. Schlueter and Contributors |
+| [minimatch](https://github.com/isaacs/minimatch#readme) | 8.0.7, 9.0.9 | ISC | Copyright (c) 2011-2023 Isaac Z. Schlueter and Contributors |
 | [minimist](https://github.com/minimistjs/minimist) | 1.2.8 | MIT | Author: James Halliday |
 | [minipass](https://github.com/isaacs/minipass#readme) | 4.2.8, 7.1.2 | ISC | Copyright (c) 2017-2023 npm, Inc., Isaac Z. Schlueter, and Contributors |
 | [module-details-from-path](https://github.com/watson/module-details-from-path#readme) | 1.0.4 | MIT | Copyright (c) 2016-2025 Thomas Watson Steen |
-| [mri](https://github.com/lukeed/mri#readme) | 1.2.0 | MIT | Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com) |
 | [mrmime](https://github.com/lukeed/mrmime#readme) | 2.0.1 | MIT | Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (https://lukeed.com) |
 | [ms](https://github.com/vercel/ms#readme) | 2.1.3 | MIT | Copyright (c) 2020 Vercel, Inc. |
-| [nanoid](https://github.com/ai/nanoid#readme) | 3.3.11 | MIT | Copyright 2017 Andrey Sitnik <andrey@sitnik.ru> |
+| [nanoid](https://github.com/ai/nanoid#readme) | 3.3.20 | MIT | Copyright 2017 Andrey Sitnik <andrey@sitnik.ru> |
 | [node-fetch](https://github.com/bitinn/node-fetch) | 2.7.0 | MIT | Copyright (c) 2016 David Frank |
 | [node-int64](https://github.com/broofa/node-int64#readme) | 0.4.0 | MIT | Copyright (c) 2014 Robert Kieffer |
-| [node-releases](https://github.com/chicoxyzzy/node-releases#readme) | 2.0.27 | MIT | Copyright (c) 2017 Sergey Rubanov (https://github.com/chicoxyzzy) |
+| [node-releases](https://github.com/chicoxyzzy/node-releases#readme) | 2.0.66 | MIT | Copyright (c) 2017 Sergey Rubanov (https://github.com/chicoxyzzy) |
 | [normalize-path](https://github.com/jonschlinkert/normalize-path) | 3.0.0 | MIT | Copyright (c) 2014-2018, Jon Schlinkert. |
 | [p-limit](https://github.com/sindresorhus/p-limit#readme) | 3.1.0 | MIT | Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com) |
 | [p-locate](https://github.com/sindresorhus/p-locate#readme) | 5.0.0 | MIT | Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com) |
@@ -2965,8 +2965,8 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [pg-protocol](https://github.com/brianc/node-postgres#readme) | 1.11.0 | MIT | Copyright (c) 2010 - 2021 Brian Carlson |
 | [pg-types](https://github.com/brianc/node-pg-types) | 2.2.0 | MIT | Author: Brian M. Carlson |
 | [picocolors](https://github.com/alexeyraspopov/picocolors#readme) | 1.1.1 | ISC | Copyright (c) 2021-2024 Oleksii Raspopov, Kostiantyn Denysov, Anton Verinov |
-| [picomatch](https://github.com/micromatch/picomatch) | 2.3.1, 4.0.3 | MIT | Copyright (c) 2017-present, Jon Schlinkert. |
-| [postcss](https://postcss.org/) | 8.5.6 | MIT | Copyright 2013 Andrey Sitnik <andrey@sitnik.ru> |
+| [picomatch](https://github.com/micromatch/picomatch) | 2.3.2, 4.0.7 | MIT | Copyright (c) 2017-present, Jon Schlinkert. |
+| [postcss](https://postcss.org/) | 8.5.34 | MIT | Copyright 2013 Andrey Sitnik <andrey@sitnik.es> |
 | [postgres-array](https://github.com/bendrucker/postgres-array#readme) | 2.0.0 | MIT | Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me) |
 | [postgres-bytea](https://github.com/bendrucker/postgres-bytea#readme) | 1.0.1 | MIT | Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me) |
 | [postgres-date](https://github.com/bendrucker/postgres-date#readme) | 1.0.7 | MIT | Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me) |
@@ -2982,20 +2982,19 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [recast](http://github.com/benjamn/recast) | 0.23.11 | MIT | Copyright (c) 2012 Ben Newman <bn@cs.stanford.edu> |
 | [require-in-the-middle](https://github.com/nodejs/require-in-the-middle#readme) | 7.5.2 | MIT | Copyright (c) 2016-2019, Thomas Watson Steen |
 | [resolve](https://github.com/browserify/resolve#readme) | 1.22.11 | MIT | Copyright (c) 2012 James Halliday |
-| [rollup](https://rollupjs.org/) | 4.55.2 | MIT | Copyright (c) 2017 [these people](https://github.com/rollup/rollup/graphs/contributors) |
-| [sade](https://github.com/lukeed/sade#readme) | 1.8.1 | MIT | Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (https://lukeed.com) |
+| [rollup](https://rollupjs.org/) | 4.69.1 | MIT | Copyright (c) 2017 [these people](https://github.com/rollup/rollup/graphs/contributors) |
 | [safe-buffer](https://github.com/feross/safe-buffer) | 5.1.2 | MIT | Copyright (c) Feross Aboukhadijeh |
 | [semver](https://github.com/npm/node-semver#readme) | 6.3.1, 7.7.3 | ISC | Copyright (c) Isaac Z. Schlueter and Contributors |
-| [set-cookie-parser](https://github.com/nfriedly/set-cookie-parser) | 2.7.2 | MIT | Copyright (c) 2015 Nathan Friedly <nathan@nfriedly.com> (http://nfriedly.com/) |
+| [set-cookie-parser](https://github.com/nfriedly/set-cookie-parser) | 3.2.3 | MIT | Copyright (c) 2015 Nathan Friedly <nathan@nfriedly.com> (http://nfriedly.com/) |
 | [shimmer](https://github.com/othiym23/shimmer#readme) | 1.2.1 | BSD-2-Clause | Copyright (c) 2013-2019, Forrest L Norvell |
 | [sirv](https://github.com/lukeed/sirv#readme) | 3.0.2 | MIT | Author: Luke Edwards |
 | [sorcery](https://github.com/Rich-Harris/sorcery#readme) | 1.0.0 | MIT | Author: Rich Harris |
 | [source-map](https://github.com/mozilla/source-map) | 0.6.1 | BSD-3-Clause | Copyright (c) 2009-2011, Mozilla Foundation and contributors |
-| [source-map-js](https://github.com/7rulnik/source-map-js) | 1.2.1 | BSD-3-Clause | Copyright (c) 2009-2011, Mozilla Foundation and contributors |
+| [source-map-js](https://github.com/7rulnik/source-map-js) | 1.3.0 | BSD-3-Clause | Copyright (c) 2009-2011, Mozilla Foundation and contributors |
 | [string_decoder](https://github.com/nodejs/string_decoder) | 1.1.1 | MIT |  |
 | [style-mod](https://github.com/marijnh/style-mod#readme) | 4.1.3 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [supports-preserve-symlinks-flag](https://github.com/inspect-js/node-supports-preserve-symlinks-flag#readme) | 1.0.0 | MIT | Copyright (c) 2022 Inspect JS |
-| [svelte](https://svelte.dev) | 5.47.1 | MIT | Copyright (c) 2016-2025 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors) |
+| [svelte](https://svelte.dev) | 5.59.2 | MIT | Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors) |
 | [tauri-plugin-cache-api](https://github.com/Taiizor/tauri-plugin-cache#readme) | 0.1.6 | MIT | Copyright (c) 2025 Taiizor |
 | [tiny-glob](https://github.com/terkelg/tiny-glob#readme) | 0.2.9 | MIT | Copyright (c) 2018 Terkel |
 | [tiny-invariant](https://github.com/alexreardon/tiny-invariant#readme) | 1.3.3 | MIT | Copyright (c) 2019 Alexander Reardon |
@@ -3009,9 +3008,9 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [universalify](https://github.com/RyanZim/universalify#readme) | 2.0.1 | MIT | Copyright (c) 2017, Ryan Zimmerman <opensrc@ryanzim.com> |
 | [unplugin](https://github.com/unjs/unplugin#readme) | 1.0.1 | MIT | Copyright (c) 2021-PRESENT Nuxt Contrib |
 | [unzipper](https://github.com/ZJONSSON/node-unzipper#readme) | 0.12.3 | MIT | Copyright (c) 2012 - 2013 Near Infinity Corporation |
-| [update-browserslist-db](https://github.com/browserslist/update-db#readme) | 1.2.3 | MIT | Copyright 2022 Andrey Sitnik <andrey@sitnik.ru> and other contributors |
+| [update-browserslist-db](https://github.com/browserslist/update-db#readme) | 1.4.0 | MIT | Copyright 2022 Andrey Sitnik <andrey@sitnik.es> and other contributors |
 | [util-deprecate](https://github.com/TooTallNate/util-deprecate) | 1.0.2 | MIT | Copyright (c) 2014 Nathan Rajlich <nathan@tootallnate.net> |
-| [vite](https://vite.dev) | 6.4.1 | MIT | Copyright (c) 2019-present, VoidZero Inc. and Vite contributors |
+| [vite](https://vite.dev) | 6.4.6 | MIT | Copyright (c) 2019-present, VoidZero Inc. and Vite contributors |
 | [vitefu](https://github.com/svitejs/vitefu#readme) | 1.1.1 | MIT | Copyright (c) 2025 Bjorn and Dominik |
 | [w3c-keyname](https://github.com/marijnh/w3c-keyname#readme) | 2.2.8 | MIT | Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [web-vitals](https://github.com/GoogleChrome/web-vitals#readme) | 5.3.0 | Apache-2.0 | Copyright 2020 Google LLC |
