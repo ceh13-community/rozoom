@@ -14,6 +14,7 @@
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import LoadingDots from "$shared/ui/loading-dots.svelte";
   import { kubectlRawArgsFront } from "$shared/api/kubectl-proxy";
+  import { summarizeWorkloadPods } from "./traffic-chain-pods";
 
   type ChainNode = {
     kind: string;
@@ -388,25 +389,11 @@
     const pods = await kubectlJson(`get pods -n ${ns} -o json`);
     if (!pods) return links;
 
-    let podCount = 0;
-    let readyCount = 0;
-    for (const pod of asArray(pods.items)) {
-      const refs = asArray(asRecord(asRecord(pod).metadata).ownerReferences);
-      const owned = refs.some((ref) => {
-        const r = asRecord(ref);
-        const refKind = String(r.kind ?? "");
-        const refName = String(r.name ?? "");
-        // Deployments own ReplicaSets, not Pods directly
-        if (ownerKind === "Deployment") {
-          return refKind === "ReplicaSet" && refName.startsWith(ownerName + "-");
-        }
-        return refKind === ownerKind && refName === ownerName;
-      });
-      if (!owned) continue;
-      podCount++;
-      const phase = String(asRecord(asRecord(pod).status).phase ?? "");
-      if (phase === "Running") readyCount++;
-    }
+    const { podCount, readyCount, status } = summarizeWorkloadPods(
+      ownerKind,
+      ownerName,
+      asArray(pods.items),
+    );
 
     if (podCount > 0) {
       links.push({
@@ -416,7 +403,7 @@
           name: `${readyCount}/${podCount} pods`,
           namespace: ns,
           count: podCount,
-          status: readyCount === podCount ? "healthy" : readyCount > 0 ? "warning" : "error",
+          status,
         },
         label: "owns",
       });
