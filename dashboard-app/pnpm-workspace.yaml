@@ -2,3 +2,10 @@ allowBuilds:
   "@sentry/cli": true
   core-js: false
   esbuild: true
+
+# Minutes. A version published less than a day ago is not picked when dependencies are
+# resolved (pnpm add, pnpm update, a lockfile refresh): a hijacked release is usually found
+# and pulled within hours. `pnpm install --frozen-lockfile` is not affected.
+# For an urgent security fix, list that one package in minimumReleaseAgeExclude in the
+# same change and say so in the pull request.
+minimumReleaseAge: 1440
