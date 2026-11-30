@@ -29,8 +29,11 @@ describe("cluster manager first screen", () => {
     expect(source.match(/<ConnectClusterWizard \/>/g)).toHaveLength(2);
   });
 
-  it("ticks every found context by default and never probes on its own", () => {
-    expect(source).toContain("for (const row of missing) next[row.name] = true;");
+  it("ticks every found context by default, never probes on its own, and forgets its ticks later", () => {
+    expect(source).toContain("autoTicked.add(row.name);");
+    // Back on the managed page the selection starts empty, as before the first screen.
+    expect(source).toContain("for (const name of autoTicked) delete next[name];");
+    expect(source).toContain("autoTicked.delete(name);");
     expect(source).toContain("Reachability is NOT probed here.");
     expect(source).toContain("onCheck={(row) => void checkDetectedCluster(row)}");
   });

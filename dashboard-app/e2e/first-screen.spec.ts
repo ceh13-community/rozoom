@@ -174,7 +174,11 @@ test("C: every method is two clicks from the first screen, none is on it", async
   ]) {
     await expect(page.getByRole("button", { name: new RegExp(method) })).toBeHidden();
   }
+  // Cloud is a method card only with a cloud CLI; without one it is the providers panel.
+  await expect(page.getByRole("button", { name: "Scan cloud providers" })).toBeHidden();
+  await expect(page.getByTestId("first-screen-open-note")).toContainText("credential plugin");
   await page.getByText("More ways to connect").click(); // click 1
+  await expect(page.getByRole("button", { name: "Scan cloud providers" })).toBeVisible(); // click 2
   for (const method of [
     "Exec Plugin",
     "HashiCorp Vault",

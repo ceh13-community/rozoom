@@ -900,15 +900,29 @@
       })),
   );
   let firstScreenMoreOpen = $state(false);
+  // Rows ticked by the first screen, not by the person. Only these are untouched later.
+  const autoTicked = new Set<string>();
 
   $effect(() => {
-    if (clustersCount !== 0) return;
-    // A row the person has not touched starts ticked; an untick stays an untick.
-    const current = untrack(() => selectedDetectedClusters);
-    const missing = firstScreenRows.filter((row) => current[row.name] === undefined);
-    if (missing.length === 0) return;
-    const next = { ...current };
-    for (const row of missing) next[row.name] = true;
+    if (clustersCount === 0) {
+      // A row the person has not touched starts ticked; an untick stays an untick.
+      const current = untrack(() => selectedDetectedClusters);
+      const missing = firstScreenRows.filter((row) => current[row.name] === undefined);
+      if (missing.length === 0) return;
+      const next = { ...current };
+      for (const row of missing) {
+        next[row.name] = true;
+        autoTicked.add(row.name);
+      }
+      selectedDetectedClusters = next;
+      return;
+    }
+    // A cluster was added another way (upload, paste, the wizard): the managed page starts
+    // with an empty selection as before, so the ticks the person did not set go away.
+    if (autoTicked.size === 0) return;
+    const next = { ...untrack(() => selectedDetectedClusters) };
+    for (const name of autoTicked) delete next[name];
+    autoTicked.clear();
     selectedDetectedClusters = next;
   });
 
@@ -932,7 +946,13 @@
 
   async function findLocalClusters() {
     firstScreenMoreOpen = true;
-    if (hasLocalScanConsent()) await runLocalDiscoveryScan();
+    const consented = hasLocalScanConsent();
+    if (consented) void runLocalDiscoveryScan();
+    // The consent gate and the found list live in the wizard behind the fold: land on them.
+    await tick();
+    const target = document.getElementById(consented ? "local-scan-list" : "local-scan-consent");
+    target?.scrollIntoView({ block: "center" });
+    target?.querySelector<HTMLElement>("button")?.focus();
   }
 
   const detectedSelectionSummary = $derived.by(() =>
@@ -1735,6 +1755,7 @@
           rows={firstScreenRows}
           selected={selectedDetectedClusters}
           onToggle={(name, checked) => {
+            autoTicked.delete(name);
             selectedDetectedClusters[name] = checked;
             selectedDetectedClusters = selectedDetectedClusters;
           }}
@@ -1745,6 +1766,7 @@
           onFindCloud={() => void findCloudClusters()}
           onFindLocal={() => void findLocalClusters()}
           onCheckAgain={() => void handleKubeconfigRefresh()}
+          localScanHint={showLocalScanHint}
           bind:moreOpen={firstScreenMoreOpen}
         >
           {@render cloudProvidersPanel()}

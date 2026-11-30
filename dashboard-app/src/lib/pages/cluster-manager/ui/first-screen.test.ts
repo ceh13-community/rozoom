@@ -68,6 +68,10 @@ describe("first screen, state A: kubeconfig with contexts", () => {
     expect(view.getAllByRole("button", { name: "Check" })).toHaveLength(2);
     // No field is required: no input of the list is marked required.
     expect(view.container.querySelectorAll("input[required]")).toHaveLength(0);
+    // Opening adds the ticked clusters and the dashboard runs their credential plugins: said next to the button.
+    expect(view.getByTestId("first-screen-open-note").textContent).toContain(
+      "Opening runs each ticked context's credential plugin, if it has one.",
+    );
   });
 
   it("counts only ticked contexts and says why the primary is off", () => {
@@ -165,6 +169,21 @@ describe("first screen, state B: no kubeconfig", () => {
     expect(h.onFindCloud).toHaveBeenCalledTimes(1);
     expect(h.onFindLocal).toHaveBeenCalledTimes(1);
     expect(h.onCheckAgain).toHaveBeenCalledTimes(1);
+  });
+
+  it("after Check again without consent, says where the local scan is", () => {
+    const view = render(FirstScreen, {
+      hasKubeconfig: false,
+      loading: false,
+      busy: false,
+      rows: [],
+      selected: {},
+      localScanHint: true,
+      ...handlers(),
+    });
+    expect(view.getByTestId("first-screen-local-scan-hint").textContent).toContain(
+      "asks for your consent first",
+    );
   });
 
   it("names the kind and minikube commands with a copy button", () => {

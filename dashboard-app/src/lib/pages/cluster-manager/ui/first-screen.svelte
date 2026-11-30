@@ -38,6 +38,7 @@
     onFindCloud,
     onFindLocal,
     onCheckAgain,
+    localScanHint = false,
     moreOpen = $bindable(false),
     children,
   }: {
@@ -54,6 +55,7 @@
     onFindCloud: () => void;
     onFindLocal: () => void;
     onCheckAgain: () => void;
+    localScanHint?: boolean;
     moreOpen?: boolean;
     children?: Snippet;
   } = $props();
@@ -131,7 +133,7 @@
   {:else if hasKubeconfig && rows.length > 0}
     <h2 class="text-xl font-semibold text-slate-900 dark:text-slate-100">Found your clusters</h2>
     <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-      From your kubeconfig. The file is not changed.
+      From your kubeconfig. Nothing is contacted until you open or check a cluster.
     </p>
 
     <ul class="mt-4 space-y-2" data-testid="first-screen-list">
@@ -206,6 +208,9 @@
         </p>
       {/if}
     </div>
+    <p class="mt-2 text-xs text-slate-600 dark:text-slate-300" data-testid="first-screen-open-note">
+      Opening runs each ticked context's credential plugin, if it has one.
+    </p>
   {:else}
     <h2 class="text-xl font-semibold text-slate-900 dark:text-slate-100">Connect a cluster</h2>
     <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -256,6 +261,15 @@
           </Button>
           <Button variant="outline" onclick={onCheckAgain} disabled={busy}>Check again</Button>
         </div>
+        {#if localScanHint}
+          <p
+            class="mt-2 text-xs text-slate-600 dark:text-slate-300"
+            data-testid="first-screen-local-scan-hint"
+          >
+            A local cluster (minikube, kind, k3d, Docker Desktop) shows up after the local scan.
+            Find local clusters takes you to it; the scan asks for your consent first.
+          </p>
+        {/if}
       </div>
     </div>
   {/if}
