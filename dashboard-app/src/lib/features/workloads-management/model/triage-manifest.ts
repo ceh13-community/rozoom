@@ -11,6 +11,7 @@ export type TriageScorerId =
   | "nodes"
   | "pods"
   | "controller"
+  | "daemonsets"
   | "jobs"
   | "cronjobs"
   | "configmaps"
@@ -72,7 +73,7 @@ const TRIAGE_SCORERS: Partial<Record<WorkloadType, TriageScorerId>> = {
   nodesstatus: "nodes",
   pods: "pods",
   deployments: "controller",
-  daemonsets: "controller",
+  daemonsets: "daemonsets",
   statefulsets: "controller",
   replicasets: "controller",
   replicationcontrollers: "controller",

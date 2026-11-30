@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { triageScorers } from "./triage-scorers";
+import { getGlobalTriageManifest } from "./triage-manifest";
+import { evaluateProblemResource, triageScorers } from "./triage-scorers";
 
 describe("triage scorers", () => {
   it("scores pods with restarts and pending phase", () => {
@@ -177,6 +178,74 @@ describe("triage scorers", () => {
     );
     expect(result.status).toBe("2/2 available");
     expect(result.problemScore).toBe(0);
+  });
+
+  // A DaemonSet has no spec.replicas and no *Replicas counters. Scored as a generic
+  // controller it was always "0/0 available" with score 0, so one with no pod running
+  // never reached the list.
+  describe("daemon sets, through the manifest entry the scan uses", () => {
+    const entry = getGlobalTriageManifest().find((next) => next.key === "daemonsets");
+    const daemonSet = (status: Record<string, unknown>) => ({
+      metadata: { name: "node-agent", namespace: "monitoring" },
+      spec: { selector: { matchLabels: { app: "node-agent" } } },
+      status,
+    });
+
+    it("lists a daemon set whose only pod is down, as the API reports it", () => {
+      expect(entry).toBeDefined();
+      // numberAvailable is omitted by the API when it is zero.
+      const result = evaluateProblemResource(
+        entry!,
+        daemonSet({
+          currentNumberScheduled: 1,
+          desiredNumberScheduled: 1,
+          numberMisscheduled: 0,
+          numberReady: 0,
+          numberUnavailable: 1,
+          observedGeneration: 1,
+          updatedNumberScheduled: 1,
+        }),
+      );
+      expect(result.status).toBe("0/1 available");
+      expect(result.reason).toBe("unavailable on 1 of 1 nodes");
+      // Nothing available weighs the same as for a Deployment.
+      expect(result.problemScore).toBe(300);
+    });
+
+    it("counts the nodes without an available pod", () => {
+      const result = evaluateProblemResource(
+        entry!,
+        daemonSet({
+          currentNumberScheduled: 3,
+          desiredNumberScheduled: 3,
+          numberMisscheduled: 0,
+          numberReady: 2,
+          numberAvailable: 2,
+          numberUnavailable: 1,
+          updatedNumberScheduled: 3,
+        }),
+      );
+      expect(result.status).toBe("2/3 available");
+      expect(result.reason).toBe("unavailable on 1 of 3 nodes");
+      expect(result.problemScore).toBe(120);
+    });
+
+    it("keeps a healthy daemon set out of the list", () => {
+      const result = evaluateProblemResource(
+        entry!,
+        daemonSet({
+          currentNumberScheduled: 3,
+          desiredNumberScheduled: 3,
+          numberMisscheduled: 0,
+          numberReady: 3,
+          numberAvailable: 3,
+          updatedNumberScheduled: 3,
+        }),
+      );
+      expect(result.status).toBe("3/3 available");
+      expect(result.reason).toBeUndefined();
+      expect(result.problemScore).toBe(0);
+    });
   });
 
   it("scores services without ports as problematic", () => {

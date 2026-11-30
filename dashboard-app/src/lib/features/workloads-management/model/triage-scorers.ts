@@ -101,6 +101,33 @@ const scoreController: TriageScorer = (item) => {
   };
 };
 
+// A DaemonSet has no replica count: it wants one pod on every matching node and reports
+// desiredNumberScheduled, numberAvailable and numberUnavailable. Read as a generic controller
+// it was always 0/0 with score 0, so one with no pod running never reached the list.
+const scoreDaemonSet: TriageScorer = (item) => {
+  const metadata = asRecord(item.metadata);
+  const status = asRecord(item.status);
+  const desired = Math.max(asNumber(status.desiredNumberScheduled), 0);
+  // numberAvailable is omitted by the API when it is zero.
+  const available = Math.max(asNumber(status.numberAvailable), 0);
+  const unavailable = Math.max(
+    asNumber(status.numberUnavailable) || Math.max(desired - available, 0),
+    0,
+  );
+
+  return {
+    problemScore:
+      unavailable * 120 +
+      (desired > 0 && available === 0 ? 180 : 0) +
+      (metadata.deletionTimestamp ? 260 : 0),
+    status: `${available}/${desired} available`,
+    reason: joinReasons([
+      unavailable > 0 ? `unavailable on ${unavailable} of ${desired} nodes` : null,
+      metadata.deletionTimestamp ? "deleting" : null,
+    ]),
+  };
+};
+
 export const triageScorers: Record<TriageScorerId, TriageScorer> = {
   namespaces: (item) => {
     const metadata = asRecord(item.metadata);
@@ -184,6 +211,7 @@ export const triageScorers: Record<TriageScorerId, TriageScorer> = {
     };
   },
   controller: scoreController,
+  daemonsets: scoreDaemonSet,
   jobs: (item) => {
     const metadata = asRecord(item.metadata);
     const status = asRecord(item.status);
