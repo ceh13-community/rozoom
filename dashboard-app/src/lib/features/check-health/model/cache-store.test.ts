@@ -668,7 +668,7 @@ describe("updateClusterCheckPartially", () => {
     );
   });
 
-  it("should set errors to undefined when not provided in partial data", async () => {
+  it("a partial update over a failed check drops the error instead of keeping its key", async () => {
     const existingCheck: ClusterHealthChecks & { errors?: string } = {
       daemonSets: 0,
       deployments: 10,
@@ -695,10 +695,11 @@ describe("updateClusterCheckPartially", () => {
       expect.arrayContaining([
         expect.objectContaining({
           deployments: 15,
-          errors: undefined,
         }),
       ]),
     );
+    const persisted = vi.mocked(setCache).mock.calls.at(-1)?.[1] as Array<Record<string, unknown>>;
+    expect(Object.hasOwn(persisted[0], "errors")).toBe(false);
   });
 
   // it("should handle error during update and create error check", async () => {
@@ -841,5 +842,62 @@ describe("updateClusterCheckPartially", () => {
         }),
       ]),
     );
+  });
+});
+
+// A partial update (a row's Refresh now, the node watcher) must not turn the check into a
+// failure. The card and the fleet summary read `"errors" in check`, so an `errors` key with
+// an empty value counted as an error: banners above live data, no auto-load, no score.
+describe("an empty errors key never reaches the store", () => {
+  const clusterId = "cluster-1";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clusterHealthChecks.set({});
+    errors.set(null);
+  });
+
+  it("a partial update without errors stores no errors key", async () => {
+    vi.mocked(getCache).mockResolvedValue(null);
+
+    await updateClusterCheckPartially(clusterId, { deployments: 5 });
+
+    const stored = get(clusterHealthChecks)[clusterId] as Record<string, unknown>;
+    expect(stored.deployments).toBe(5);
+    expect(Object.hasOwn(stored, "errors")).toBe(false);
+    const persisted = vi.mocked(setCache).mock.calls.at(-1)?.[1] as Array<Record<string, unknown>>;
+    expect(Object.hasOwn(persisted[0], "errors")).toBe(false);
+  });
+
+  it("a partial update with an error keeps it", async () => {
+    vi.mocked(getCache).mockResolvedValue(null);
+
+    await updateClusterCheckPartially(clusterId, { deployments: 5, errors: "kubectl timed out" });
+
+    const stored = get(clusterHealthChecks)[clusterId] as Record<string, unknown>;
+    expect(stored.errors).toBe("kubectl timed out");
+  });
+
+  it("setClusterCheck drops an errors key with an empty value and still merges", async () => {
+    vi.mocked(getCache).mockResolvedValue(null);
+    const check = {
+      deployments: 1,
+      replicaSets: 2,
+      cronJobsHealth: emptyCronJobsHealth,
+      timestamp: mockTimestamp,
+    } as unknown as ClusterHealthChecks;
+    await setClusterCheck(clusterId, check);
+
+    await setClusterCheck(clusterId, {
+      deployments: 7,
+      errors: undefined,
+      timestamp: mockTimestamp + 1,
+    } as unknown as ClusterHealthChecks);
+
+    const stored = get(clusterHealthChecks)[clusterId] as Record<string, unknown>;
+    expect(stored.deployments).toBe(7);
+    expect(stored.replicaSets).toBe(2);
+    expect(Object.hasOwn(stored, "errors")).toBe(false);
+    expect(get(errors)).toBeNull();
   });
 });

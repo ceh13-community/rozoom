@@ -5,6 +5,16 @@ import { MAX_HEALTH_CHECK_CACHE_TIME, MAX_HEALTH_CHECKS_PER_CLUSTER } from "$ent
 import { hasLoadedDiagnosticsScope } from "./diagnostics-scope-state";
 import { sanitizeInWorker } from "$shared/lib/cache-worker-proxy";
 
+// The card, the fleet summary and the watchers tell a failed check from a loaded one by
+// `"errors" in check`. A key that is present with an empty value therefore reads as a
+// failure: banners above live data, no auto-load, no score. Only a real message gets stored.
+const withoutEmptyErrors = <T extends { errors?: string | null }>(check: T): T => {
+  if (!("errors" in check) || check.errors) return check;
+  const rest = { ...check };
+  delete rest.errors;
+  return rest;
+};
+
 export const isHealthCheckLoading = writable(false);
 export const errors = writable<string | null>(null);
 export const clusterHealthChecks = writable<
@@ -288,9 +298,10 @@ export async function getClusterCacheChecks(
 
 export const setClusterCheck = async (
   clusterId: string,
-  data: ClusterHealthChecks | ClusterCheckError,
+  incoming: ClusterHealthChecks | ClusterCheckError,
   options: { persistToCache?: boolean } = {},
 ) => {
+  const data = withoutEmptyErrors(incoming);
   isHealthCheckLoading.set(true);
   errors.set(null);
 
@@ -732,11 +743,12 @@ export const updateClusterCheckPartially = async (
       };
     }
 
+    const { errors: partialErrors, ...partialFields } = partialData;
     const updatedCheck: ClusterHealthChecks = {
       ...baseCheck,
-      ...partialData,
+      ...partialFields,
       timestamp: Date.now(),
-      errors: partialData.errors ?? undefined,
+      ...(partialErrors ? { errors: partialErrors } : {}),
     };
 
     await setClusterCheck(clusterId, updatedCheck);
