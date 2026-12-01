@@ -1,5 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -26,7 +27,35 @@ const ROOTS = [
 // Every Markdown file at the root of the repository is read as well.
 const FILES = ["dashboard-app/README.md"];
 const TEXT = /\.(ts|js|mjs|cjs|svelte|rs|sh|md|ya?ml|css|html|toml|json|svg)$/;
-const SKIP_DIRS = new Set(["node_modules", "testdata", "test-out"]);
+const SKIP_DIRS = new Set(["testdata", "test-out"]);
+
+// Only files git keeps or would add: build output and other ignored files are not public text.
+// Null where there is no repository, as in an image built from dashboard-app alone.
+function listFiles(): string[] | null {
+  let listed: string;
+  try {
+    listed = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+      cwd: repoDir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch {
+    return null;
+  }
+  return listed
+    .split("\0")
+    .filter(
+      (file) =>
+        TEXT.test(file) &&
+        (ROOTS.some((root) => file.startsWith(`${root}/`)) ||
+          (!file.includes("/") && file.endsWith(".md")) ||
+          FILES.includes(file)) &&
+        !file.split("/").some((part) => SKIP_DIRS.has(part)) &&
+        file !== self &&
+        existsSync(path.join(repoDir, file)),
+    );
+}
 
 // Words that point at a person or at a folder outside the repository. They are kept as the
 // SHA-256 of the lower-case word, so the check does not print them itself.
@@ -69,11 +98,11 @@ const cardId = (line: string) =>
   [...line.matchAll(/(?:\b[Cc]ard|картк[аиуі]) ([A-Za-z0-9]{8})\b/g)].some((m) =>
     looksLikeId(m[1]),
   );
-// A name in code reads as words even with digits in it: sha256Of, x509Cert, IPv4Addr, useV2Api.
+// A name in code reads as words even with digits in it: sha256Of, x509Cert, IPv4Addr, TResult1.
 // A tracker id is random: three letters without a vowel, or the case flipping at every step.
 const readsAsWords = (token: string) =>
   (/^(?:[a-z][a-z0-9]*|[A-Z][a-z0-9]+)(?:[A-Z][a-z0-9]+)*$/.test(token) ||
-    /^[A-Z]{2,}[a-z0-9]*(?:[A-Z][a-z0-9]+)+$/.test(token)) &&
+    /^[A-Z]{2,}[a-z0-9]*(?:[A-Z][a-z0-9]+)*$/.test(token)) &&
   (token.match(/[A-Z]?[a-z]{2,}/g) ?? []).every((run) => run.length < 3 || /[aeiouy]/i.test(run)) &&
   (token.match(/[a-z]+|[A-Z]+|\d+/g) ?? []).length < 6;
 // The same id standing alone in a comment: it mixes a digit, a capital and a small letter.
@@ -130,15 +159,6 @@ const isComment = (file: string, line: string) =>
   /^\s*(\/\/|\/\*|\*|#|<!--)/.test(line) ||
   /^\s*(describe|it|test)(\.\w+)?\(/.test(line);
 
-function walk(dir: string, out: string[]) {
-  for (const name of readdirSync(dir)) {
-    if (SKIP_DIRS.has(name)) continue;
-    const full = path.join(dir, name);
-    if (statSync(full).isDirectory()) walk(full, out);
-    else if (TEXT.test(name)) out.push(full);
-  }
-}
-
 export function findInternalReferences(file: string, text: string, known = KNOWN): string[] {
   const found: string[] = [];
   text.split("\n").forEach((line, index) => {
@@ -174,6 +194,7 @@ describe("internal references in public text", () => {
       "// Orla pods per node come from the kubelet",
       'const label = "card aB3dE6gH"; // code is not a comment line',
       "// sha256Of, x509Cert, k8sNodes, IPv4Addr and useV2Api are names in code",
+      " * @template TResult1",
       "// Copyright 2020 A11yance",
       "// the desired state/status of the pod",
       "// the dashboard card previews stay as they are",
@@ -206,18 +227,13 @@ describe("internal references in public text", () => {
     }
   });
 
-  it("the repository has none", () => {
-    const files: string[] = [];
-    for (const root of ROOTS) walk(path.join(repoDir, root), files);
-    for (const name of readdirSync(repoDir)) if (name.endsWith(".md")) files.push(name);
-    for (const file of FILES) files.push(file);
-
-    const found = files
-      .map((file) => path.relative(repoDir, path.resolve(repoDir, file)))
-      .filter((file) => file !== self)
-      .flatMap((file) =>
-        findInternalReferences(file, readFileSync(path.join(repoDir, file), "utf8")),
-      );
+  // Outside a repository there is nothing to check; in CI that means git is missing, so it fails.
+  const files = listFiles();
+  it.skipIf(files === null && !process.env.CI)("the repository has none", () => {
+    expect(files).not.toBeNull();
+    const found = (files ?? []).flatMap((file) =>
+      findInternalReferences(file, readFileSync(path.join(repoDir, file), "utf8")),
+    );
 
     expect(found).toEqual([]);
   });
