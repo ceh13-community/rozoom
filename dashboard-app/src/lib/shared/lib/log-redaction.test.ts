@@ -76,3 +76,122 @@ describe("redactSecrets", () => {
     expect(redactSecrets(`data=${CERT_DATA}`)).toBe("data=[REDACTED] base64");
   });
 });
+
+// Deterministic pseudo-random text glued from the given pieces.
+function samples(pieces: string[], count: number, maxPieces: number, seed: number): string[] {
+  let state = seed;
+  const next = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return Array.from({ length: count }, () => {
+    const length = 1 + Math.floor(next() * maxPieces);
+    return Array.from({ length }, () => pieces[Math.floor(next() * pieces.length)]).join("");
+  });
+}
+
+describe("redactSecrets, credentials in a URL", () => {
+  // The rule that was here before: a scheme, "://", then everything up to the last "@" before
+  // the host. Each "." "-" "+" inside a long token started a new attempt that read to the end
+  // of the token, so the time grew with the square of its length.
+  const before = (text: string) =>
+    text.replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/?#]+@/gi, "$1[REDACTED]@");
+
+  it("takes time in proportion to the text, not to its square", () => {
+    const token = "a.".repeat(50_000); // 100 KB, 2.6 s with the rule that was here before
+    const started = performance.now();
+    const out = redactSecrets(token);
+    const elapsed = performance.now() - started;
+    expect(out).toBe(token);
+    expect(elapsed).toBeLessThan(250);
+  });
+
+  it("masks whatever the earlier rule masked, in the same way", () => {
+    const corpus = samples(
+      [
+        "a",
+        "b9",
+        "https://",
+        "s3://",
+        "://",
+        "user:pw@",
+        "@",
+        ":",
+        ".",
+        "-",
+        "+",
+        " ",
+        "/",
+        "?",
+        "#",
+        "x_",
+      ],
+      20_000,
+      12,
+      1,
+    );
+    const count = (text: string, pattern: RegExp) => (text.match(pattern) ?? []).length;
+    let masked = 0;
+    let identical = 0;
+    for (const text of corpus) {
+      const earlier = before(text);
+      if (earlier !== text) masked++;
+      // Applying the earlier rule first changes nothing: all it masks is masked anyway.
+      expect(redactSecrets(earlier)).toBe(redactSecrets(text));
+      // Where every "://" has a scheme in front of it, the two outputs are the same text.
+      if (count(text, /:\/\//g) === count(text, /\b[a-z][a-z0-9+.-]*:\/\//gi)) {
+        expect(redactSecrets(text)).toBe(earlier);
+        if (earlier !== text) identical++;
+      }
+    }
+    // The corpus does contain credentials, with and without a scheme in front.
+    expect(masked).toBeGreaterThan(1000);
+    expect(identical).toBeGreaterThan(1000);
+  });
+
+  it("masks credentials after a scheme the earlier rule did not accept", () => {
+    expect(redactSecrets("9p://user:pw@10.0.0.1")).toBe("9p://[REDACTED]@10.0.0.1");
+  });
+});
+
+describe("redactSecrets, long base64", () => {
+  // The rule that was here before had a lookbehind in front: "not preceded by a base64
+  // character". A match always starts at the first character of a run, so the lookbehind
+  // never decided anything. It is built from a string here: the test runs in Node.
+  const before = (text: string) =>
+    text.replace(
+      new RegExp("(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{40,}={0,2}(?![A-Za-z0-9+/])", "g"),
+      "[REDACTED] base64",
+    );
+
+  it("gives the same text as the rule with the lookbehind", () => {
+    const corpus = samples(
+      [
+        "A",
+        "b",
+        "9",
+        "+",
+        "/",
+        "AAAAAAAAAAAAA",
+        "bbbbbbbbbbbbbbbbbbbbbbb",
+        "=",
+        "==",
+        " ",
+        "-",
+        ".",
+      ],
+      20_000,
+      14,
+      2,
+    );
+    let masked = 0;
+    for (const text of corpus) {
+      const earlier = before(text);
+      if (earlier !== text) masked++;
+      expect(redactSecrets(text)).toBe(earlier);
+    }
+    expect(masked).toBeGreaterThan(500);
+  });
+});
