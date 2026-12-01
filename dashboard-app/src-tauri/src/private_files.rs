@@ -1,5 +1,4 @@
-//! Owner-only permissions for the files that hold credentials (card bgdjUSAx,
-//! reviewer finding 3 in GKFjp7g8).
+//! Owner-only permissions for the files that hold credentials, and for the log.
 //!
 //! New files are created 0600 / 0700 from the webview (`$shared/lib/private-files`).
 //! Files written by earlier releases kept the umask (664 / 775 on common desktops),
@@ -7,6 +6,10 @@
 //! `<app data>/configs` (flattened kubeconfigs, pasted kubeconfig, Velero profiles)
 //! and `<app data>/temp-connect-test` (connection-test copies). One level deep, no
 //! symlink following. Not applicable on Windows, where the report is all zeros.
+//!
+//! The log directory is handled apart, by `harden_log_dir`: the log plugin creates it
+//! and every new log file with the umask, and on macOS it is not under the app data
+//! directory at all (`~/Library/Logs/<identifier>`).
 
 use std::path::Path;
 
@@ -46,6 +49,38 @@ pub fn harden_private_files<R: Runtime>(app: AppHandle<R>) -> Result<HardenRepor
         );
     }
     Ok(report)
+}
+
+/// 0700 on the log directory, 0600 on the log files in it: the active `logs.log` and the
+/// dated ones left by rotation.
+///
+/// The log holds kubectl command lines, with context names (for EKS these carry the
+/// account id) and kubeconfig paths, and kubectl's error output. The log plugin creates
+/// the directory and the file with the umask, 775 / 664 on common desktops.
+///
+/// Called from `setup`: by then the plugin has created both, and nothing here waits for
+/// the webview. A file the plugin opens later in the same run (rotation at 5 MB) keeps
+/// the umask until the next launch; the 0700 directory already keeps other users out.
+pub fn harden_log_dir<R: Runtime>(app: &AppHandle<R>) {
+    let dir = match app.path().app_log_dir() {
+        Ok(dir) => dir,
+        Err(e) => {
+            log::warn!("log directory unavailable, its permissions were not checked: {e}");
+            return;
+        }
+    };
+    let mut report = HardenReport::default();
+    harden_dir(&dir, &mut report);
+    if report.dirs_fixed > 0 || report.files_fixed > 0 {
+        log::info!(
+            "log files hardened: {} dirs, {} files",
+            report.dirs_fixed,
+            report.files_fixed
+        );
+    }
+    for error in &report.errors {
+        log::warn!("log file permissions not changed: {error}");
+    }
 }
 
 /// 0700 on the directory itself, nothing inside it.
@@ -182,6 +217,44 @@ mod tests {
             HardenReport {
                 dirs_fixed: 1,
                 files_fixed: 0,
+                errors: vec![]
+            }
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    // The shape of the log directory: the active file, a dated file left by rotation,
+    // and things the app did not put there.
+    #[test]
+    fn log_dir_files_are_closed_and_a_symlink_is_not_followed() {
+        let root = std::env::temp_dir().join(format!("rozoom-harden-logs-{}", std::process::id()));
+        let dir = root.join("logs");
+        let nested = dir.join("old");
+        fs::create_dir_all(&nested).unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o775)).unwrap();
+        fs::set_permissions(&nested, fs::Permissions::from_mode(0o775)).unwrap();
+        let active = dir.join("logs.log");
+        let rotated = dir.join("logs_2026-11-07_17-18-33.log");
+        let outside = root.join("outside.txt");
+        for file in [&active, &rotated, &outside] {
+            fs::write(file, "kubectl command failed").unwrap();
+            fs::set_permissions(file, fs::Permissions::from_mode(0o664)).unwrap();
+        }
+        std::os::unix::fs::symlink(&outside, dir.join("planted.log")).unwrap();
+
+        let mut report = HardenReport::default();
+        harden_dir(&dir, &mut report);
+
+        assert_eq!(mode(&dir), 0o700);
+        assert_eq!(mode(&active), 0o600);
+        assert_eq!(mode(&rotated), 0o600);
+        assert_eq!(mode(&outside), 0o664); // the symlink's target is not ours
+        assert_eq!(mode(&nested), 0o775); // one level deep
+        assert_eq!(
+            report,
+            HardenReport {
+                dirs_fixed: 1,
+                files_fixed: 2,
                 errors: vec![]
             }
         );
