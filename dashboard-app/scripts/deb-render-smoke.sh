@@ -6,8 +6,12 @@
 # bugs (webkit2gtk/DMA-BUF renderer mismatches etc.) that plain build success
 # can never see.
 #
+# Also verifies that the app closed its log directory and log file to other
+# users (700 / 600) during that launch.
+#
 # Usage: deb-render-smoke.sh <path-to-deb>
-# Exit 0 = window rendered real content; non-zero = install/launch/render fail.
+# Exit 0 = window rendered real content and the log is owner-only; non-zero =
+# install/launch/render/permission fail.
 set -euo pipefail
 
 DEB_PATH="${1:?usage: deb-render-smoke.sh <path-to-deb>}"
@@ -68,11 +72,24 @@ import -window root "$SHOT"
 UNIQUE_COLORS="$(convert "$SHOT" -format '%k' info:)"
 echo "Screenshot unique colors: $UNIQUE_COLORS (min required: $MIN_UNIQUE_COLORS)"
 
+# The log plugin creates the log directory and logs.log with the umask (755 /
+# 644 for root here); the app closes both during startup. Read on the real
+# launch: a unit test cannot see whether that call is still wired into startup.
+APP_ID="$(sed -n 's/.*"identifier": *"\([^"]*\)".*/\1/p' "$(dirname "$0")/../src-tauri/tauri.conf.json" | head -n1)"
+[ -n "$APP_ID" ] || fail "no identifier in src-tauri/tauri.conf.json"
+LOG_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/$APP_ID/logs"
+LOG_DIR_MODE="$(stat -c '%a' "$LOG_DIR" 2>/dev/null || echo missing)"
+LOG_FILE_MODE="$(stat -c '%a' "$LOG_DIR/logs.log" 2>/dev/null || echo missing)"
+echo "Log permissions: $LOG_DIR $LOG_DIR_MODE, logs.log $LOG_FILE_MODE (required: 700 and 600)"
+
 kill "$APP_PID" 2>/dev/null || true
 kill "$XVFB_PID" 2>/dev/null || true
 
 if [ "$UNIQUE_COLORS" -lt "$MIN_UNIQUE_COLORS" ]; then
   fail "window looks blank ($UNIQUE_COLORS unique colors on screen)"
 fi
+if [ "$LOG_DIR_MODE" != "700" ] || [ "$LOG_FILE_MODE" != "600" ]; then
+  fail "log is not owner-only: $LOG_DIR is $LOG_DIR_MODE, logs.log is $LOG_FILE_MODE (required: 700 and 600)"
+fi
 
-echo "OK: window rendered real content"
+echo "OK: window rendered real content, log is owner-only"
