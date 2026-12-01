@@ -581,12 +581,12 @@
                 : clusterScore.score >= 60
                   ? 'text-amber-500'
                   : 'text-rose-500'}"
-              title="Cluster Score: {clusterScore.score}/100{clusterScore.topRisks.length > 0
+              title="Reliability and security: {clusterScore.score}/100{clusterScore.topRisks.length > 0
                 ? `\nTop risks:\n${clusterScore.topRisks.map((r) => `- ${r.title}`).join('\n')}`
                 : ''}">{clusterScore.score}</span
             >
           {:else}
-            <span class="text-xs text-muted-foreground" title="Cluster Score">-</span>
+            <span class="text-xs text-muted-foreground" title="Reliability and security">-</span>
           {/if}
         {/if}
         <button

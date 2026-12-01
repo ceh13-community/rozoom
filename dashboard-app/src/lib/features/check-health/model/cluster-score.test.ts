@@ -106,5 +106,15 @@ describe("buildClusterScore", () => {
     expect(summary.risks.length).toBeGreaterThan(0);
     expect(summary.risks.some((risk) => risk.id === "resources-missing")).toBe(true);
     expect(summary.risks.some((risk) => risk.id === "secrets")).toBe(true);
+
+    // One reliability and one security risk, neither category near its floor: fixing them
+    // gives back exactly what their rows show, and the card has nothing to explain.
+    const listed = summary.topRisks.reduce((total, risk) => total + risk.penalty, 0);
+    expect(new Set(summary.topRisks.map((risk) => risk.category))).toEqual(
+      new Set(["reliability", "security"]),
+    );
+    expect(summary.scoreDelta).toBe(listed);
+    expect(summary.scoreDelta).toBe(100 - (summary.score ?? 0));
+    expect(summary.scoreGainNote).toBeNull();
   });
 });

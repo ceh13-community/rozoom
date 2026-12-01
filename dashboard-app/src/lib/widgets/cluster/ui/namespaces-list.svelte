@@ -37,7 +37,9 @@
   }
 </script>
 
-<div class="mb-1 flex items-center justify-between gap-2 px-1 text-sm">
+<!-- px-6 as the sections above and below it in the card: with px-1 the row sat 20 px to the
+     left of them and its count touched the edge of the card. -->
+<div class="mb-1 flex items-center justify-between gap-2 px-6 text-sm">
   <span class="font-medium text-foreground">Namespaces</span>
   <Popover.Root bind:open={isOpen}>
     <Popover.Trigger>

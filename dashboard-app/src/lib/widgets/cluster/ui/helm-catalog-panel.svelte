@@ -102,7 +102,7 @@
       id: "security",
       title: "Security baseline",
       description:
-        "Kubescape (compliance) + Trivy (vulnerability scans) + cert-manager. Bumps the Security Audit score.",
+        "Kubescape (compliance) + Trivy (vulnerability scans) + cert-manager.",
       chartIds: ["kubescape-operator", "trivy-operator", "cert-manager"],
     },
     {
@@ -126,7 +126,7 @@
       category: "Observability",
       description:
         "Full monitoring stack: Prometheus, Grafana, Alertmanager, and recording rules for K8s.",
-      scoring: "Alerts, metrics collection, node/pod health. Core for 95+ score.",
+      scoring: "Alerts, metrics collection, node/pod health.",
       installFn: (cid, onOutput) => installPrometheusStack(cid, undefined, onOutput),
     },
     {
@@ -178,7 +178,7 @@
       chart: "kubescape/kubescape-operator",
       category: "Security & Compliance",
       description: "NSA/CISA compliance scanning, misconfigurations, RBAC analysis.",
-      scoring: "Compliance Hub checks, security posture, RBAC audit. Core for 95+ score.",
+      scoring: "Compliance Hub checks, security posture, RBAC audit.",
       installFn: (cid, onOutput) => installKubescape(cid, undefined, onOutput),
     },
     {
@@ -191,7 +191,7 @@
       chart: "aquasecurity/trivy-operator",
       category: "Security & Compliance",
       description: "Vulnerability scanning for container images, configs, and secrets.",
-      scoring: "Trivy Hub vulnerability reports. Core for 95+ score.",
+      scoring: "Trivy Hub vulnerability reports.",
       installFn: (cid, onOutput) => installTrivyOperator(cid, undefined, onOutput),
     },
     {
@@ -217,7 +217,7 @@
       chart: "jetstack/cert-manager",
       category: "Security & Compliance",
       description: "Automated TLS certificate management with Let's Encrypt and other issuers.",
-      scoring: "TLS coverage, certificate expiry checks. Core for 95+ score.",
+      scoring: "TLS coverage, certificate expiry checks.",
       // Without installCRDs=true the chart installs but no Certificate /
       // ClusterIssuer CRDs are created - controller is non-functional.
       // Jetstack docs require either this flag or a separate CRD apply.
@@ -273,7 +273,7 @@
       chart: "vmware-tanzu/velero",
       category: "Infrastructure & Storage",
       description: "Backup and disaster recovery for cluster resources and persistent volumes.",
-      scoring: "Backup Audit checks, disaster recovery readiness. Core for 95+ score.",
+      scoring: "Backup Audit checks, disaster recovery readiness.",
       installFn: (cid, onOutput) => installVelero(cid, undefined, undefined, onOutput),
       docsUrl: "https://velero.io/docs/",
     },

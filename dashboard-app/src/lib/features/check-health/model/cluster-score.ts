@@ -9,6 +9,7 @@ import type {
   TopologyHaItem,
   VpaHealthItem,
 } from "./types";
+import { describeScoreGain, scoreGain } from "./score-gain";
 
 type ScoreCategory = "reliability" | "security";
 
@@ -89,7 +90,10 @@ export type ClusterScoreSummary = {
   securityPenalty: number;
   risks: ClusterRiskItem[];
   topRisks: ClusterRiskItem[];
+  /** Points the score gets back when the top risks are fixed. */
   scoreDelta: number;
+  /** Why that is less than the penalties of the top risks add up to; null when it is not. */
+  scoreGainNote: string | null;
   rules: ClusterRuleResult[];
 };
 
@@ -193,6 +197,7 @@ export const buildClusterScore = (checks: ClusterHealthChecks | null): ClusterSc
       risks: [],
       topRisks: [],
       scoreDelta: 0,
+      scoreGainNote: null,
       rules: CLUSTER_SCORE_RULES.map((rule) => ({ ...rule, status: "not-checked", risk: null })),
     };
   }
@@ -561,24 +566,15 @@ export const buildClusterScore = (checks: ClusterHealthChecks | null): ClusterSc
   else status = "unsafe";
 
   const topRisks = [...risks].sort((a, b) => b.penalty - a.penalty).slice(0, 3);
-  const topReliabilityPenalty = topRisks
-    .filter((risk) => risk.category === "reliability")
-    .reduce((total, risk) => total + risk.penalty, 0);
-  const topSecurityPenalty = topRisks
-    .filter((risk) => risk.category === "security")
-    .reduce((total, risk) => total + risk.penalty, 0);
-  const nextReliabilityPenalty = clamp(
-    reliabilityPenaltyRaw - topReliabilityPenalty,
-    0,
-    MAX_CATEGORY_SCORE,
+  const toGainRisk = (risk: ClusterRiskItem) => ({ bucket: risk.category, penalty: risk.penalty });
+  const gain = scoreGain(
+    [
+      { id: "reliability", label: "Reliability", cap: MAX_CATEGORY_SCORE },
+      { id: "security", label: "Security", cap: MAX_CATEGORY_SCORE },
+    ],
+    risks.map(toGainRisk),
+    topRisks.map(toGainRisk),
   );
-  const nextSecurityPenalty = clamp(securityPenaltyRaw - topSecurityPenalty, 0, MAX_CATEGORY_SCORE);
-  const nextScore = clamp(
-    MAX_CATEGORY_SCORE * 2 - (nextReliabilityPenalty + nextSecurityPenalty),
-    0,
-    MAX_CATEGORY_SCORE * 2,
-  );
-  const scoreDelta = clamp(nextScore - score, 0, MAX_CATEGORY_SCORE * 2);
 
   const checked: Record<ClusterRuleId, boolean> = {
     "resources-missing": isUsable(resources),
@@ -614,7 +610,8 @@ export const buildClusterScore = (checks: ClusterHealthChecks | null): ClusterSc
     securityPenalty,
     risks,
     topRisks,
-    scoreDelta,
+    scoreDelta: gain.scoreDelta,
+    scoreGainNote: describeScoreGain(gain),
     rules,
   };
 };

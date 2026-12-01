@@ -117,6 +117,11 @@
           <span>Top degradations</span>
           <span class="text-muted-foreground">Fixing these gives +{scoreSummary.scoreDelta}</span>
         </div>
+        {#if scoreSummary.scoreGainNote}
+          <p class="mt-1 text-xs text-muted-foreground" data-testid="score-gain-note">
+            {scoreSummary.scoreGainNote}
+          </p>
+        {/if}
         <ul class="mt-2 space-y-1 text-xs text-foreground">
           {#each scoreSummary.topRisks as risk (risk.id)}
             <li class="flex items-start justify-between gap-2">

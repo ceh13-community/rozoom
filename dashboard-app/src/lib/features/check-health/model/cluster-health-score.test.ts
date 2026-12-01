@@ -90,6 +90,52 @@ describe("buildClusterHealthScore", () => {
     expect(summary.risks.some((risk) => risk.id === "api-health")).toBe(true);
   });
 
+  it("gives back what the top degradation costs when its domain has points left", () => {
+    const checks = baseHealthChecks();
+    checks.apiServerHealth = {
+      live: { ok: false, output: "" },
+      ready: { ok: false, output: "" },
+      status: "critical",
+      updatedAt: 0,
+    };
+
+    const summary = buildClusterHealthScore(checks);
+
+    expect(summary.topRisks.map((risk) => risk.penalty)).toEqual([20]);
+    expect(summary.scoreDelta).toBe(20);
+    expect(summary.scoreGainNote).toBeNull();
+  });
+
+  it("says why fixing the top degradations gives less than their rows add up to", () => {
+    const checks = baseHealthChecks();
+    checks.apiServerHealth = {
+      live: { ok: false, output: "" },
+      ready: { ok: false, output: "" },
+      status: "critical",
+      updatedAt: 0,
+    };
+    checks.etcdHealth = {
+      status: "critical",
+      summary: { status: "critical", warnings: [], updatedAt: 0 },
+      health: [],
+      endpointStatus: [],
+      metrics: [],
+      metricRates: {},
+      updatedAt: 0,
+    };
+
+    const summary = buildClusterHealthScore(checks);
+
+    // Control Plane has 35 points and 40 of penalties: it is at 0, and 5 are not visible.
+    expect(summary.domains.find((domain) => domain.domain === "controlPlane")?.score).toBe(0);
+    expect(summary.topRisks.map((risk) => risk.penalty)).toEqual([20, 20]);
+    expect(summary.score).toBe(65);
+    expect(summary.scoreDelta).toBe(35);
+    expect(summary.scoreGainNote).toBe(
+      "Rows add up to +40, but Control Plane is already at 0, so fixing these gives +35.",
+    );
+  });
+
   it("does not flag metrics-server when endpoint key uses underscore and is healthy", () => {
     const checks = baseHealthChecks();
     checks.metricsChecks.endpoints = {

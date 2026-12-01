@@ -353,7 +353,7 @@
               and config checks
             </li>
             <li>
-              <strong>Cluster Score</strong> - reliability + security risk scoring with top-3 risk tooltip
+              <strong>Reliability and security</strong> - risk scoring with top-3 risk tooltip
             </li>
             <li>
               <strong>Linter toggle</strong> - enable/disable diagnostics globally or per cluster
