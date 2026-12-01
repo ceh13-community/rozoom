@@ -7,6 +7,7 @@ import type {
   EtcdHealthStatus,
   WarningEventsStatus,
 } from "./types";
+import { describeScoreGain, scoreGain } from "./score-gain";
 
 const DOMAIN_WEIGHTS = {
   controlPlane: 35,
@@ -49,7 +50,10 @@ export type ClusterHealthScoreSummary = {
   domains: ClusterHealthDomainSummary[];
   risks: ClusterHealthRiskItem[];
   topRisks: ClusterHealthRiskItem[];
+  /** Points the score gets back when the top degradations are fixed. */
   scoreDelta: number;
+  /** Why that is less than their penalties add up to; null when it is not. */
+  scoreGainNote: string | null;
 };
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -157,6 +161,7 @@ export const buildClusterHealthScore = (
       risks: [],
       topRisks: [],
       scoreDelta: 0,
+      scoreGainNote: null,
     };
   }
 
@@ -663,25 +668,19 @@ export const buildClusterHealthScore = (
   else status = "unhealthy";
 
   const topRisks = [...risks].sort((a, b) => b.penalty - a.penalty).slice(0, 3);
-  const topPenaltyByDomain = topRisks.reduce<Record<HealthDomain, number>>(
-    (acc, risk) => {
-      acc[risk.domain] = (acc[risk.domain] || 0) + risk.penalty;
-      return acc;
-    },
-    {} as Record<HealthDomain, number>,
+  const toGainRisk = (risk: ClusterHealthRiskItem) => ({
+    bucket: risk.domain,
+    penalty: risk.penalty,
+  });
+  const gain = scoreGain(
+    domainSummaries.map((domain) => ({
+      id: domain.domain,
+      label: domain.label,
+      cap: domain.weight,
+    })),
+    risks.map(toGainRisk),
+    topRisks.map(toGainRisk),
   );
-
-  const nextScore = domainSummaries.reduce((total, domain) => {
-    const rawPenalty = domain.risks.reduce((sum, risk) => sum + risk.penalty, 0);
-    const updatedPenalty = clamp(
-      rawPenalty - (topPenaltyByDomain[domain.domain] || 0),
-      0,
-      domain.weight,
-    );
-    return total + (domain.weight - updatedPenalty);
-  }, 0);
-
-  const scoreDelta = clamp(nextScore - score, 0, 100);
 
   return {
     score,
@@ -690,6 +689,7 @@ export const buildClusterHealthScore = (
     domains: domainSummaries,
     risks,
     topRisks,
-    scoreDelta,
+    scoreDelta: gain.scoreDelta,
+    scoreGainNote: describeScoreGain(gain),
   };
 };
