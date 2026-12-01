@@ -6,9 +6,13 @@
 FROM node:20-bookworm AS deps
 
 WORKDIR /app
-RUN npm i -g pnpm
+# The major CI runs. Unpinned, npm installs the newest pnpm, which reads the lockfile and the
+# workspace settings its own way.
+RUN npm i -g pnpm@10
 
-COPY package.json pnpm-lock.yaml components.json ./
+# pnpm-workspace.yaml carries allowBuilds and minimumReleaseAge: without it the install in the
+# image runs with neither.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml components.json ./
 RUN --mount=type=cache,id=pnpm-store,target=/root/.pnpm-store \
     pnpm install --frozen-lockfile
 
@@ -71,7 +75,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unzip \
     && rm -rf /var/lib/apt/lists/*
 
-RUN npm i -g pnpm
+RUN npm i -g pnpm@10
 
 # Rust toolchain
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
@@ -79,7 +83,7 @@ ENV PATH="/root/.cargo/bin:${PATH}"
 RUN rustup target add x86_64-unknown-linux-gnu
 
 # Install JS deps (cache-friendly)
-COPY package.json pnpm-lock.yaml components.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml components.json ./
 RUN --mount=type=cache,id=pnpm-store-tauri,target=/root/.pnpm-store \
     pnpm install --frozen-lockfile
 
