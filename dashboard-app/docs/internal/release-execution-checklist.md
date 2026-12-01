@@ -203,6 +203,20 @@ Use this document as the release gate for the next production build. Every item 
   - debug describe documented
   - support bundle or manual artifact collection path documented
 
+## After the Release Is Published
+
+### 10. Arch Package Sync
+
+- status:
+- gate: `packaging/arch` on `main` names the published release
+- steps:
+  - `packaging/arch/update-pkgbuild.sh` rewrites `pkgver` and `sha256sums` in `PKGBUILD` and `.SRCINFO`. It reads the latest published release, so run it only after the release has left draft.
+  - push the branch, then `packaging/arch/test-clean-arch.sh <branch>` builds, installs and starts the package in a clean Arch container
+  - open the pull request with the verdict of that run
+- evidence:
+  - `packaging/arch/update-pkgbuild.sh --check` exits 0 on `main` after the merge
+- why: `makepkg` installs the release `PKGBUILD` names. With this step missing, `PKGBUILD` stayed at 0.26.1 while five releases went out.
+
 ## Current Repo Snapshot
 
 - already present:
