@@ -208,7 +208,7 @@
             links.push({ from: { kind: ownerKind, name: ownerName, namespace: ns }, to: thisNode, label: "owns" });
           }
         }
-        const podLinks = await resolveWorkloadPods("Job", resourceName, ns, thisNode);
+        const podLinks = await resolveWorkloadPods("Job", resourceName, ns, thisNode, raw);
         links.push(...podLinks);
       } else if (resourceKind === "CronJob") {
         // CronJob -> jobs it created
@@ -384,6 +384,7 @@
     ownerName: string,
     ns: string,
     parentNode: ChainNode,
+    owner?: Record<string, unknown>,
   ): Promise<ChainLink[]> {
     const links: ChainLink[] = [];
     const pods = await kubectlJson(`get pods -n ${ns} -o json`);
@@ -393,6 +394,7 @@
       ownerKind,
       ownerName,
       asArray(pods.items),
+      owner,
     );
 
     if (podCount > 0) {
