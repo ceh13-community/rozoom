@@ -33,7 +33,10 @@ const RULES: Array<[RegExp, string]> = [
   [/-----BEGIN [A-Z ]+-----[\s\S]*?-----END [A-Z ]+-----/g, `-----BEGIN ${REDACTED}-----`],
   // Credentials in a URL: "https://user:pass@host", proxy URLs, a token as the user name.
   // Greedy up to the last "@" before the host, so an unencoded "@" in a password is covered.
-  [/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/?#]+@/gi, `$1${REDACTED}@`],
+  // The match starts at "://" and leaves the scheme alone. Matching the scheme too made every
+  // "." "-" "+" of a long token a new starting point that read to the end of the token:
+  // 2.6 s on 100 KB.
+  [/:\/\/[^\s/?#]+@/g, `://${REDACTED}@`],
   // Authorization headers and CLI flags: "Authorization: Bearer x", "--token=x".
   [/(\bauthorization\b\s*[:=]\s*)(?:bearer|basic)\s+\S+/gi, `$1${REDACTED}`],
   [/(\b(?:bearer|basic)\s+)[A-Za-z0-9._~+/=-]{8,}/gi, `$1${REDACTED}`],
