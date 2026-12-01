@@ -8,7 +8,7 @@ describe("kubectl resource name guard", () => {
     }
   });
 
-  // Names the API server accepted on a stand (reviewer verdict GKFjp7g8, 05/11/2026).
+  // Names the API server accepted on a stand (review, 05/11/2026).
   it("rejects a CSR name that smuggles a flag", () => {
     expect(unsafeKubectlNameReason("pending-a --as=nobody")).toBe("name contains whitespace");
     expect(unsafeKubectlNameReason("z rev-wipe --patch='data': y")).toBe(

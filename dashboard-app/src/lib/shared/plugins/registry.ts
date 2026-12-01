@@ -349,7 +349,7 @@ export const BUILTIN_PLUGINS: PluginManifest[] = [
       analysisModules: ["workload-visualizer"],
     },
     // Default-on since prefs v3: the Workload Map is the killer feature and
-    // hiding it behind the Marketplace cost us activation (card xBshbC8x).
+    // hiding it behind the Marketplace cost us activation.
   },
 
   // ── New togglable plugins: audit + compliance + observability add-ons ──

@@ -5,7 +5,7 @@
  * loop and rotate from the finally block. Fired concurrently, both built their payload from
  * the same in-memory log, so the second PATCH overwrote the first; on a cluster without the
  * ConfigMap yet the second create failed with AlreadyExists and raised a false "Audit trail
- * not persisted" toast (reviewer, 09/11/2026: verify-1.txt kept approve-all only). Every
+ * not persisted" toast (reviewer, 09/11/2026: the log kept approve-all only). Every
  * append now waits for the previous write to settle and reads the log again after it, so
  * each payload builds on what the cluster actually holds.
  */

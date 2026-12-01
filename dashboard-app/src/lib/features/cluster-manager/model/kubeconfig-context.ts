@@ -4,7 +4,7 @@ import type { KubeConfigFileType } from "$entities/config";
  * The one rule for "which context stands for this cluster" on the first screen.
  *
  * The row (Context:, auth method), Check and Add must all use the same context, or Check
- * reports Ready for credentials that Add never imports (reviewer finding 5, GKFjp7g8,
+ * reports Ready for credentials that Add never imports (found in review, on a
  * stand with two contexts on one cluster). Rule: the kubeconfig's current-context when it
  * points at the cluster, otherwise the first context in file order that does.
  */

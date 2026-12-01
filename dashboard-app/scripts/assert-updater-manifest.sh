@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Release gate on an updater manifest (latest.json, latest-slim.json), card Y1zBb4Xz.
+# Release gate on an updater manifest (latest.json, latest-slim.json).
 #
 # A manifest is accepted only when, in this order:
 #   1. it is a JSON object (a jq parse error, an empty file or a bare value fails:
@@ -13,8 +13,8 @@
 #      Linux .deb; every client up to 0.26.1 reads only this key on Linux and
 #      acts on it: a .deb install runs `pkexec dpkg -i` with no explanation, an
 #      .rpm install downloads 50-500 MB and fails to write, an AppImage is
-#      overwritten with the .deb and never starts again (measured 05/11/2026,
-#      rozoom-engineer/state/measurements/ckfnqZe5). Linux installs update by
+#      overwritten with the .deb and never starts again (measured 05/11/2026).
+#      Linux installs update by
 #      hand; the per-package keys stay: those clients ignore them, 0.26.2+ reads
 #      them to announce the release and never downloads on Linux (app-updater.ts).
 #

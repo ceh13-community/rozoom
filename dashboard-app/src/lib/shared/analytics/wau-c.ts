@@ -6,7 +6,7 @@ import { getTelemetryConsent, isDoNotTrack, isTelemetryEnabled } from "./consent
 /**
  * WAU-C (Weekly Active Users — Core) + activation-funnel instrumentation.
  *
- * Spec: state/wau-c-spec.md (D6, Final 2026-06-06, Сара/PM).
+ * Definition final as of 2026-06-06.
  * The three Core Actions below are the *end* of the user path; the funnel
  * events (app_opened → consent_granted → cluster_add_* → first_diagnostic_rendered)
  * light up the path *between download and dashboard* so a download that dies
@@ -15,11 +15,11 @@ import { getTelemetryConsent, isDoNotTrack, isTelemetryEnabled } from "./consent
  * Autocapture and session recording are OFF by design — DevOps audience +
  * privacy-first. Identity is a pseudonymous install-hash = SHA-256(install_id),
  * bootstrapped as the identified distinct_id so the SDK never mints an
- * anonymous id and never emits $identify. Telemetry is strictly opt-in (U_DAW
- * decision 2026-06-10): nothing is initialised or sent until the user grants
+ * anonymous id and never emits $identify. Telemetry is strictly opt-in (decided
+ * 2026-06-10): nothing is initialised or sent until the user grants
  * consent — see ./consent and ./telemetry-consent.
  *
- * Data minimisation (PM decision 2026-11-02, release 0.26.0): PostHog keeps
+ * Data minimisation (decided 2026-11-02, release 0.26.0): PostHog keeps
  * nothing on disk (memory persistence), the library's URL/referrer/device/session
  * properties are dropped before sending, no feature-flag request is made, and
  * every event asks the server to skip GeoIP enrichment.
@@ -139,7 +139,7 @@ export async function ensureAnalytics(): Promise<boolean> {
         capture_pageview: false,
         capture_pageleave: false,
         disable_session_recording: true,
-        // No person profiles at all (PM decision 2026-11-02): events still carry the
+        // No person profiles at all (decided 2026-11-02): events still carry the
         // install hash as distinct_id, so unique installs count the same, but PostHog
         // creates no person record (nothing without an expiry) and, with person
         // processing off, never builds the $set/$set_once blocks in the first place.
@@ -271,7 +271,7 @@ export async function trackConsentGranted(): Promise<void> {
 }
 
 // ── Pre-consent replay ──────────────────────────────────────────────
-// The consent prompt appears only after the first scan (Sprint 24 item 7),
+// The consent prompt appears only after the first scan,
 // so on a fresh install the cluster-add and first-diagnostic steps happen
 // *before* the user can grant consent and capture() no-ops them. These steps
 // never re-occur in the session, so without a replay the calibration metric

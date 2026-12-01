@@ -66,7 +66,7 @@ describe("fleet-settings-panel", () => {
     expect(getDashboardRuntimeControlPlane()).toEqual({});
   });
 
-  // Card 0gM0FvqM: the privacy notice promised the ID and its hash would be visible so a
+  // The privacy notice promised the ID and its hash would be visible so a
   // user can quote the hash in a deletion request.
   it("shows the install ID and the hash PostHog stores, with copy buttons", async () => {
     window.localStorage.setItem("rozoom.install_id", "11111111-2222-4333-8444-555555555555");

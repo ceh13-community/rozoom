@@ -3,14 +3,14 @@ import { appNotifications, pushNotification } from "./app-notifications";
 import { openExternalUrl } from "../api/in-app-browser";
 
 /**
- * In-app update flow (Sprint 19, spec update-1-notify-restart-flow.md):
+ * In-app update flow:
  * silent check on launch -> silent background download -> one unread bell
  * notification with an inline "Restart now" action -> native confirm before
  * restart (the only confirmation in the whole flow). Any failure keeps the
  * running version and turns the same notification into a warning with Retry.
  *
- * Linux (.deb, .rpm) is announce-only (card Y1zBb4Xz, PO decision 05/11/2026,
- * copy 9C9QRLwu v2). The updater plugin can replace a package only through
+ * Linux (.deb, .rpm) is announce-only (decided 05/11/2026).
+ * The updater plugin can replace a package only through
  * pkexec, and the app never asks for a password. The launch check reads the
  * per-package manifest key (linux-x86_64-deb or linux-x86_64-rpm, written by
  * tauri-action and by the slim job; ignored by every client up to 0.26.1) and
@@ -170,7 +170,7 @@ export function linuxManifestTarget(kind: LinuxPackageKind): string {
   return kind === "rpm" ? "linux-x86_64-rpm" : "linux-x86_64-deb";
 }
 
-/** Notice copy, 9C9QRLwu v2: names the package type when it is known. */
+/** Notice copy: names the package type when it is known. */
 export function linuxNoticeDetail(kind: LinuxPackageKind): string {
   const what =
     kind === "deb" ? "the new .deb" : kind === "rpm" ? "the new .rpm" : "the new package";
@@ -293,9 +293,9 @@ async function downloadAndNotify(updater: UpdaterPort, update: UpdateHandle): Pr
     severity: "info",
     category: "update",
     title: `Rozoom ${update.version} is ready`,
-    // Fixed copy on purpose (Sara, 01/09): latest.json `notes` carries the
+    // Fixed copy on purpose (01/09): latest.json `notes` carries the
     // CI-generated release body (artifact table + internal draft disclaimer),
-    // which must never reach the bell. Per-release "what's new" is Sprint 20.
+    // which must never reach the bell. Per-release "what's new" is not shown here.
     detail: "Restart to finish updating.",
     dedupeKey: UPDATE_DEDUPE_KEY,
     action: { label: "Restart now", run: () => confirmAndRestart(updater) },

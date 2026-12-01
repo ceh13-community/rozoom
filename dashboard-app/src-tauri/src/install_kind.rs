@@ -1,7 +1,7 @@
-//! Which Linux package installed this binary (card Y1zBb4Xz).
+//! Which Linux package installed this binary.
 //!
 //! The updater plugin cannot replace a .deb or .rpm install without a privilege
-//! prompt, and the app never asks for a password (PO decision 05/11/2026). On
+//! prompt, and the app never asks for a password (decided 05/11/2026). On
 //! Linux the frontend therefore only announces a new release and links to it.
 //! The package kind selects the manifest key (`linux-x86_64-deb` /
 //! `linux-x86_64-rpm`) and the wording of the notice.

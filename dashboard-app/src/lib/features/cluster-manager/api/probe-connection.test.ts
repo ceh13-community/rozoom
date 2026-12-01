@@ -8,7 +8,7 @@ vi.mock("$shared/api/kubectl-proxy", () => ({
 }));
 
 // What `kubectl cluster-info` really prints when the API server does not answer
-// (bundled kubectl v1.37.2, card 3LPAnzex and the reviewer's stand on 09/11): exit 1,
+// (bundled kubectl v1.37.2, measured 05/11 and on the reviewer's stand 09/11): exit 1,
 // the hint on stdout, retry lines then the verdict on stderr.
 const DEBUG_HINT =
   "\nTo further debug and diagnose cluster problems, use 'kubectl cluster-info dump'.\n";
@@ -164,7 +164,7 @@ describe("probeClusterConnection", () => {
     expect((await probeClusterConnection("half", null)).status).toBe("unreachable");
   });
 
-  // Verbatim kubectl 1.37.2 lines from the reviewer's stand (verdict-pr223.md, finding 4).
+  // Verbatim kubectl 1.37.2 lines from the reviewer's stand.
   it("returns auth-issue on a real 401 (the server asked for credentials)", async () => {
     mockKubectl.mockResolvedValue({
       output: DEBUG_HINT,

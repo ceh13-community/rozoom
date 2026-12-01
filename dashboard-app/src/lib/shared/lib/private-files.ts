@@ -5,7 +5,7 @@ import { BaseDirectory, mkdir, writeTextFile } from "@tauri-apps/plugin-fs";
  * Files the app writes that hold credentials: flattened kubeconfigs (tokens, client keys),
  * the pasted kubeconfig, connection-test copies, Velero install profiles, helm values and
  * restore YAML. They are created owner-only. The Tauri fs plugin otherwise leaves the mode
- * to the umask, which on this class of hosts means 664 / 775 (reviewer finding 3, GKFjp7g8).
+ * to the umask, which on this class of hosts means 664 / 775 (found in review).
  *
  * `mode` applies when a file or directory is created; files that already exist keep their
  * mode, so `hardenPrivateFiles` runs once per launch to fix those in place.

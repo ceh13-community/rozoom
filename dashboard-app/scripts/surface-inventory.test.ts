@@ -31,7 +31,7 @@ describe("surface inventory", () => {
     const byKey = new Map(inventory.screens.map((s) => [s.key, s]));
     // Core primitives are never plugin-gated.
     expect(byKey.get("pods")?.visibility).toBe("always");
-    // workload-visualizer ships off by default (xBshbC8x context).
+    // workload-visualizer ships off by default.
     expect(byKey.get("visualizer")?.visibility).toMatch(/plugin-gated/);
   });
 

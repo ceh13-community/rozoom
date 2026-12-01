@@ -25,7 +25,7 @@ async function load() {
   return { prompt, toast, env, Description };
 }
 
-describe("telemetry consent prompt copy (mM8lRQ78)", () => {
+describe("telemetry consent prompt copy", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });

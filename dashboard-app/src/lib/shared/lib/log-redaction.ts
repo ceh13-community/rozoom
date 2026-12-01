@@ -1,6 +1,6 @@
 /**
- * Masks secrets before log text leaves the app ("Copy details for support",
- * spec update-2-crash-log-path.md). Rozoom talks to clusters with bearer
+ * Masks secrets before log text leaves the app ("Copy details for support").
+ * Rozoom talks to clusters with bearer
  * tokens, kubeconfig client keys and base64 certificate data; any of these
  * can end up in a log line via kubectl stderr, a request dump or a stack
  * trace. Redaction is pattern based and deliberately greedy: losing a

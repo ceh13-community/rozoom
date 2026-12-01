@@ -92,7 +92,7 @@
     if (!("errors" in lastCheck)) {
       void trackFirstDiagnosticRendered(clusterUuid);
     }
-    // Consent prompt moves here (Sprint 24 item 7): only once the first scan
+    // Consent prompt moves here: only once the first scan
     // has rendered — success or error — so it never covers "Detected
     // clusters" during onboarding. Once per session, guarded inside.
     maybePromptTelemetryConsent();
@@ -581,7 +581,8 @@
                 : clusterScore.score >= 60
                   ? 'text-amber-500'
                   : 'text-rose-500'}"
-              title="Reliability and security: {clusterScore.score}/100{clusterScore.topRisks.length > 0
+              title="Reliability and security: {clusterScore.score}/100{clusterScore.topRisks
+                .length > 0
                 ? `\nTop risks:\n${clusterScore.topRisks.map((r) => `- ${r.title}`).join('\n')}`
                 : ''}">{clusterScore.score}</span
             >

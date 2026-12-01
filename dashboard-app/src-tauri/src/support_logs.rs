@@ -1,4 +1,4 @@
-//! "Something broke" support path (Sprint 19, spec update-2-crash-log-path.md).
+//! "Something broke" support path.
 //!
 //! Two entry points into the same log directory that `tauri_plugin_log`
 //! already writes to (`LogDir { file_name: "logs" }`, see main.rs):
