@@ -36,6 +36,34 @@ function looksLikePrometheus(svc: ServiceItem): boolean {
   return (byName || byLabels) && (byNs || byName || byLabels);
 }
 
+// What a Prometheus stack installs next to the server. These Services carry
+// "prometheus" in the name or the labels too, and one of them used to be taken
+// for the server on a cluster that has none: the kubelet Service the operator
+// leaves in kube-system after an uninstall, or a lone node exporter. Charts name
+// a Service <release>-<component>, so the component is the end of the name.
+const COMPANIONS = [
+  "kubelet",
+  "coredns",
+  "kube-proxy",
+  "kube-scheduler",
+  "kube-controller-manager",
+  "kube-etcd",
+  "operator",
+  "alertmanager",
+  "grafana",
+  "exporter",
+  "kube-state-metrics",
+  "pushgateway",
+  "adapter",
+];
+
+function isCompanion(svc: ServiceItem): boolean {
+  const labels = svc.metadata.labels ?? {};
+  const words = [lower(svc.metadata.name), lower(labels["app.kubernetes.io/name"])];
+
+  return words.some((word) => COMPANIONS.some((c) => word === c || word.endsWith(`-${c}`)));
+}
+
 function score(svc: ServiceItem): number {
   const name = lower(svc.metadata.name);
   const ns = lower(svc.metadata.namespace);
@@ -79,7 +107,7 @@ export async function discoverPrometheusService(
   if (typeof svcs === "string") return null;
 
   const items = svcs.items;
-  const candidates = items.filter(looksLikePrometheus);
+  const candidates = items.filter((svc) => looksLikePrometheus(svc) && !isCompanion(svc));
 
   if (candidates.length === 0) return null;
 
