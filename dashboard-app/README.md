@@ -111,7 +111,7 @@ export DOCKER_BUILDKIT=1
 docker build \
   --build-arg TERMINAL_DEBUG=true \
   -t k8s-dashboard-app \
-  -f Dockerfile_linux_new.ver .
+  -f Dockerfile_linux .
 ```
 
 Extract build artifacts:
@@ -145,9 +145,9 @@ To execute frontend unit tests without building the full desktop app:
 
 ```bash
 docker build \
-  --target=test \
+  --target=validate \
   -t dashboard-tests \
-  -f Dockerfile_linux_new.ver .
+  -f Dockerfile_linux .
 ```
 
 This stage runs **Vitest with coverage** and is ideal for CI pipelines.
@@ -424,7 +424,7 @@ services:
   k8s-dashboard-app:
     build:
       context: .
-      dockerfile: Dockerfile_linux_new.ver
+      dockerfile: Dockerfile_linux
       args:
         TERMINAL_DEBUG: "true"
     image: k8s-dashboard-app:latest

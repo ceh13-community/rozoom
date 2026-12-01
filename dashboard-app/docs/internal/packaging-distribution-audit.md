@@ -5,7 +5,7 @@ Date: 2025-11-14
 ## Build Inputs
 
 - `src-tauri/tauri.conf.json`
-- `Dockerfile_linux_new.ver`
+- `Dockerfile_linux`
 - `README.md`
 - `download-binaries.js`
 

@@ -279,7 +279,7 @@ Or via Docker (no local Rust needed):
 ```bash
 cd dashboard-app
 export DOCKER_BUILDKIT=1
-docker build -t k8s-dashboard-app -f Dockerfile_linux_new.ver .
+docker build -t k8s-dashboard-app -f Dockerfile_linux .
 docker run -d --name build k8s-dashboard-app sleep infinity
 docker cp build:/app ./local-copy
 docker rm -f build
@@ -336,5 +336,5 @@ pnpm run build          # web build only
 Or via Docker:
 
 ```bash
-docker build --target=test -t dashboard-tests -f Dockerfile_linux_new.ver .
+docker build --target=validate -t dashboard-tests -f Dockerfile_linux .
 ```
