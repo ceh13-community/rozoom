@@ -2,7 +2,7 @@ import { isTauriAvailable } from "./tauri-runtime";
 import { redactSecrets } from "./log-redaction";
 
 /**
- * "Copy details for support" (spec update-2-crash-log-path.md, path A):
+ * "Copy details for support":
  * error message + timestamp + app version + redacted tail of the log file,
  * in one clipboard write. Everything that can fail degrades to a shorter
  * report - the button must always produce something pasteable.

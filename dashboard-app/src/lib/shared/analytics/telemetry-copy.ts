@@ -1,14 +1,14 @@
 /**
- * User-facing telemetry copy (card mM8lRQ78, designer spec 2026-11-02, final wording).
+ * User-facing telemetry copy (final wording, 2026-11-02).
  *
  * No "anonymous" and no "no personal data": the install hash is a persistent pseudonymous
  * identifier and PostHog sees the request IP, so those promises cannot be made at the
- * moment of consent (PM decision 2026-11-02). The notice carries the detail.
+ * moment of consent (decided 2026-11-02). The notice carries the detail.
  *
  * One place for the strings so the consent toast and Fleet Settings never drift
  * apart: both must name the processor and region and link the privacy notice.
  * English only; the app has no UI localisation yet, the Ukrainian version lives
- * on rozoom.app/privacy (PM decision 2026-11-02).
+ * on rozoom.app/privacy (decided 2026-11-02).
  */
 export const PRIVACY_POLICY_URL = "https://rozoom.app/privacy";
 export const PRIVACY_POLICY_LABEL = "Privacy policy →";

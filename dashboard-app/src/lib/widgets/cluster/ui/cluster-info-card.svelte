@@ -174,7 +174,7 @@
     if (!("errors" in lastCheck)) {
       void trackFirstDiagnosticRendered(cluster.uuid);
     }
-    // Consent prompt moves here (Sprint 24 item 7): only once the first scan
+    // Consent prompt moves here: only once the first scan
     // has rendered — success or error — so it never covers "Detected
     // clusters" during onboarding. Once per session, guarded inside.
     maybePromptTelemetryConsent();

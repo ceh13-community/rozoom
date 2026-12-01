@@ -141,7 +141,7 @@ describe("readonly-guard", () => {
   });
 });
 
-// Reviewer verdict GKFjp7g8, finding 5: on a read-only cluster `certificate approve`,
+// Found in review: on a read-only cluster `certificate approve`,
 // `helm install` from the GitOps panel, `velero create` and `kubectl delete` typed into
 // the debug terminal all went through. These pin the boundary that now refuses them.
 describe("readonly boundary for CLIs", () => {

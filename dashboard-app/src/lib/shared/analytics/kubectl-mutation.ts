@@ -4,7 +4,7 @@
  * Core Action #3 (rozoom_resource_action_taken) means the user changed
  * cluster state — restart, scale, delete, apply — not that they looked at it.
  * Reads (get/describe/logs/top/rollout status) must never count, otherwise
- * background pollers would inflate the metric. Spec: state/wau-c-spec.md §4.
+ * background pollers would inflate the metric.
  *
  * Callers in this app always build kubectl args verb-first (flags follow),
  * so the first argument is the verb. `rollout` is split because only some of

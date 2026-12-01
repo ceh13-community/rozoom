@@ -17,9 +17,9 @@ type ToastDescription = NonNullable<Parameters<typeof toast.info>[1]>["descripti
 let promptedThisSession = false;
 
 /**
- * Telemetry consent prompt — the opt-in gate (U_DAW decision 2026-06-10).
+ * Telemetry consent prompt — the opt-in gate (decided 2026-06-10).
  * Shown after the first scan has rendered, never during onboarding on top
- * of "Detected clusters" (Sprint 24 item 7, Сара 2026-10-06). Telemetry
+ * of "Detected clusters" (decided 2026-10-06). Telemetry
  * stays completely dark until the user clicks "Allow"; "No thanks" persists
  * the refusal and never asks again. Dismissing the toast keeps the state
  * undecided, so the prompt returns after the first scan of the next launch.
@@ -33,7 +33,7 @@ export function maybePromptTelemetryConsent(): void {
   if (promptedThisSession) return;
   promptedThisSession = true;
   toast.info("Help improve Rozoom?", {
-    // Copy from the designer spec (mM8lRQ78): processor, region and a privacy
+    // The agreed wording: processor, region and a privacy
     // link in one line; what exactly is counted is explained on that page.
     // svelte-sonner 0.3 types the component slot for Svelte 4 component classes;
     // Svelte 5 components render fine there at runtime but not in the type system.

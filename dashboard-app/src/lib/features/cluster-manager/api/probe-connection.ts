@@ -22,7 +22,7 @@ export const PROBE_TIMEOUT_MS = 35_000;
 // non-empty stdout alone proves nothing.
 const CONTROL_PLANE_ANSWERED = /is running at/i;
 
-// stderr shapes measured on the bundled kubectl (3LPAnzex 05/11, reviewer stand 09/11):
+// stderr shapes measured on the bundled kubectl (05/11, reviewer stand 09/11):
 // a server that answered 401/403 or a TLS problem, and a credential plugin that failed
 // or is missing ("Unable to connect to the server: getting credentials: exec: ...").
 // All of them are about credentials, not the network: the fix is on the user's side.

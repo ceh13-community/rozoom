@@ -627,7 +627,7 @@ export async function kubectlRawArgsFront(
   // WAU-C Core Action #3: a successful mutating kubectl command means the user
   // acted on a resource (restart/scale/delete/apply/...). Reads never count, so
   // background pollers stay invisible to the metric. Fire-and-forget; the
-  // tracker no-ops without telemetry consent. Spec: state/wau-c-spec.md §4.
+  // tracker no-ops without telemetry consent.
   const trackedClusterId = options?.clusterId;
   if (trackedClusterId && !options.housekeeping && isMutatingKubectlCommand(args)) {
     request

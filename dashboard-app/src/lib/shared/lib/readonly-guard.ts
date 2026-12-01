@@ -214,7 +214,7 @@ function readPositionals(parsed: ParsedArgs): Positionals {
 }
 
 /**
- * Read-only classification is an allow list (decision 09/11/2026, card 4ZHgH8gN): a
+ * Read-only classification is an allow list (decision 09/11/2026): a
  * command is a read only when its verb (and, where it matters, its subcommand) is
  * listed here. Everything else counts as a write and is refused on a read-only
  * cluster, including verbs nobody has thought of yet, kuberc aliases and plugins.

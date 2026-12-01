@@ -6,7 +6,7 @@
  * called `--all`. Split into argv by whitespace, such a name turns into extra flags;
  * even as one argument, a leading dash is read as a flag unless `--` precedes it.
  *
- * Two layers, decided 09/11/2026 (card cJhsVCMI):
+ * Two layers, decided 09/11/2026:
  * - every call-site builds an argument array and puts `--` before the name; that alone
  *   makes `delete role -- --all` delete only the Role literally named `--all`, so delete
  *   paths keep working for such names and do not use this guard;

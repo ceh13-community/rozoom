@@ -1,8 +1,8 @@
 /**
  * Telemetry consent — strict opt-in model.
  *
- * Decision: U_DAW 2026-06-10 (supersedes the opt-out model from
- * state/wau-c-spec.md §7.1). Public commitment: "no telemetry beyond
+ * Decided 2026-06-10, superseding the earlier opt-out model.
+ * Public commitment: "no telemetry beyond
  * opt-in" — so not a single event leaves the app (including identify)
  * until the user explicitly says yes on the first-run consent prompt.
  *
