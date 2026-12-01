@@ -155,3 +155,43 @@ describe("redactSecrets, credentials in a URL", () => {
     expect(redactSecrets("9p://user:pw@10.0.0.1")).toBe("9p://[REDACTED]@10.0.0.1");
   });
 });
+
+describe("redactSecrets, long base64", () => {
+  // The rule that was here before had a lookbehind in front: "not preceded by a base64
+  // character". A match always starts at the first character of a run, so the lookbehind
+  // never decided anything. It is built from a string here: the test runs in Node.
+  const before = (text: string) =>
+    text.replace(
+      new RegExp("(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{40,}={0,2}(?![A-Za-z0-9+/])", "g"),
+      "[REDACTED] base64",
+    );
+
+  it("gives the same text as the rule with the lookbehind", () => {
+    const corpus = samples(
+      [
+        "A",
+        "b",
+        "9",
+        "+",
+        "/",
+        "AAAAAAAAAAAAA",
+        "bbbbbbbbbbbbbbbbbbbbbbb",
+        "=",
+        "==",
+        " ",
+        "-",
+        ".",
+      ],
+      20_000,
+      14,
+      2,
+    );
+    let masked = 0;
+    for (const text of corpus) {
+      const earlier = before(text);
+      if (earlier !== text) masked++;
+      expect(redactSecrets(text)).toBe(earlier);
+    }
+    expect(masked).toBeGreaterThan(500);
+  });
+});

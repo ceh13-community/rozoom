@@ -51,8 +51,10 @@ const RULES: Array<[RegExp, string]> = [
   [new RegExp(`(--(?:${KUBECONFIG_SECRET_KEYS.join("|")})[= ])\\S+`, "gi"), `$1${REDACTED}`],
   // JSON web tokens anywhere in the line.
   [/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, REDACTED],
-  // Long base64 blobs (certificate-data, encoded kubeconfigs, secrets payloads).
-  [/(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{40,}={0,2}(?![A-Za-z0-9+/])/g, `${REDACTED} base64`],
+  // Long base64 blobs (certificate-data, encoded kubeconfigs, secrets payloads). No "not
+  // preceded by a base64 character" in front: a match always starts at the first character
+  // of a run, and WebKit before Safari 16.4 cannot compile a lookbehind at all.
+  [/[A-Za-z0-9+/]{40,}={0,2}(?![A-Za-z0-9+/])/g, `${REDACTED} base64`],
 ];
 
 export function redactSecrets(text: string): string {
