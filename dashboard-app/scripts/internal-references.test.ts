@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 const appDir = path.resolve(__dirname, "..");
 const repoDir = path.resolve(appDir, "..");
-const self = path.relative(repoDir, __filename);
+const self = path.relative(repoDir, __filename).split(path.sep).join("/");
 
 // Comments and docs here are public. A tracker id, a person, a sprint number or a file kept
 // outside the repository tells a reader nothing and cannot be followed. Write the reason
@@ -231,6 +231,7 @@ describe("internal references in public text", () => {
   const files = listFiles();
   it.skipIf(files === null && !process.env.CI)("the repository has none", () => {
     expect(files).not.toBeNull();
+    expect(files?.length).toBeGreaterThan(1000);
     const found = (files ?? []).flatMap((file) =>
       findInternalReferences(file, readFileSync(path.join(repoDir, file), "utf8")),
     );
