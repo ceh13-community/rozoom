@@ -200,7 +200,7 @@
       key: "helmcatalog",
       href: "?workload=helmcatalog",
       label: "Helm Catalog",
-      title: "Curated Helm charts catalog with one-click install to boost cluster score.",
+      title: "Curated Helm charts catalog with one-click install.",
       icon: LibraryBig,
     },
     {
