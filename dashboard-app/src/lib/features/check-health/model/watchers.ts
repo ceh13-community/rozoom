@@ -41,6 +41,14 @@ const forcePendingClusters = new Set<string>();
 const pendingClusterKinds = new Map<string, WatcherUpdateKind>();
 /** Diagnostics a person asked for: they run one at a time even where the limit is 0. */
 const manualPendingClusters = new Set<string>();
+type DiagnosticsScope = "config" | "health" | "all";
+/** The sections queued diagnostics were asked for, so the run collects those. */
+const pendingDiagnosticsScopes = new Map<string, DiagnosticsScope>();
+
+/** A diagnostics limit of 0 switches automatic diagnostics off; only a click runs them. */
+function automaticDiagnosticsOff() {
+  return get(clusterRuntimeBudget).maxConcurrentDiagnostics === 0;
+}
 let activeGlobalHealthUpdates = 0;
 
 function publishDiagnosticsActivity() {
@@ -251,6 +259,7 @@ function drainPendingGlobalHealthUpdates() {
       pendingClusters.delete(clusterId);
       forcePendingClusters.delete(clusterId);
       manualPendingClusters.delete(clusterId);
+      pendingDiagnosticsScopes.delete(clusterId);
       pendingClusterKinds.delete(clusterId);
       continue;
     }
@@ -265,17 +274,31 @@ function drainPendingGlobalHealthUpdates() {
       pendingClusters.delete(clusterId);
       forcePendingClusters.delete(clusterId);
       manualPendingClusters.delete(clusterId);
+      pendingDiagnosticsScopes.delete(clusterId);
       pendingClusterKinds.delete(clusterId);
       continue;
     }
     const kind = pendingClusterKinds.get(clusterId) ?? "refresh";
     const manual = manualPendingClusters.has(clusterId);
+    const diagnosticsScope = pendingDiagnosticsScopes.get(clusterId) ?? "all";
+    if (kind === "diagnostics" && !manual && automaticDiagnosticsOff()) {
+      // Queued before the limit turned 0, or let through by a route that lifts the limit:
+      // nobody asked for these, so they do not start.
+      void writeRuntimeDebugLog("watchers", "skip_auto_off", { clusterId, force, from: "queue" });
+      pendingClusters.delete(clusterId);
+      forcePendingClusters.delete(clusterId);
+      manualPendingClusters.delete(clusterId);
+      pendingDiagnosticsScopes.delete(clusterId);
+      pendingClusterKinds.delete(clusterId);
+      continue;
+    }
     if (!canStartUpdateKind(kind, manual)) {
       continue;
     }
     pendingClusters.delete(clusterId);
     forcePendingClusters.delete(clusterId);
     manualPendingClusters.delete(clusterId);
+    pendingDiagnosticsScopes.delete(clusterId);
     pendingClusterKinds.delete(clusterId);
     void writeRuntimeDebugLog("watchers", "pending_drain", {
       clusterId,
@@ -286,6 +309,7 @@ function drainPendingGlobalHealthUpdates() {
     void updateClusterHealthChecks(clusterId, {
       force,
       diagnostics: kind === "diagnostics",
+      diagnosticsScope,
       manual: manual && kind === "diagnostics",
     });
   }
@@ -297,7 +321,7 @@ export async function updateClusterHealthChecks(
   options: {
     force?: boolean;
     diagnostics?: boolean;
-    diagnosticsScope?: "config" | "health" | "all";
+    diagnosticsScope?: DiagnosticsScope;
     /** A person asked for this run; diagnostics then run even where the limit is 0. */
     manual?: boolean;
   } = {},
@@ -318,6 +342,7 @@ export async function updateClusterHealthChecks(
     pendingClusters.delete(clusterId);
     forcePendingClusters.delete(clusterId);
     manualPendingClusters.delete(clusterId);
+    pendingDiagnosticsScopes.delete(clusterId);
     pendingClusterKinds.delete(clusterId);
     publishDiagnosticsActivity();
     return;
@@ -327,6 +352,7 @@ export async function updateClusterHealthChecks(
     pendingClusters.delete(clusterId);
     forcePendingClusters.delete(clusterId);
     manualPendingClusters.delete(clusterId);
+    pendingDiagnosticsScopes.delete(clusterId);
     pendingClusterKinds.delete(clusterId);
     publishDiagnosticsActivity();
     return;
@@ -337,8 +363,19 @@ export async function updateClusterHealthChecks(
     return;
   }
   if (busyWithRefresh || !canStartUpdateKind(updateKind, manual)) {
+    if (diagnostics && !manual && automaticDiagnosticsOff()) {
+      // Automatic diagnostics are off: waiting would only end in a run nobody asked for.
+      void writeRuntimeDebugLog("watchers", "skip_auto_off", { clusterId, force });
+      publishDiagnosticsActivity();
+      return;
+    }
     pendingClusters.add(clusterId);
     if (manual) manualPendingClusters.add(clusterId);
+    if (diagnostics) {
+      const scope = options.diagnosticsScope ?? "all";
+      const queuedScope = pendingDiagnosticsScopes.get(clusterId);
+      pendingDiagnosticsScopes.set(clusterId, queuedScope && queuedScope !== scope ? "all" : scope);
+    }
     // A refresh asked for later must not replace diagnostics already waiting: it would drop them.
     if (pendingClusterKinds.get(clusterId) !== "diagnostics") {
       pendingClusterKinds.set(clusterId, updateKind);
@@ -364,6 +401,7 @@ export async function updateClusterHealthChecks(
     pendingClusters.delete(clusterId);
     forcePendingClusters.delete(clusterId);
     manualPendingClusters.delete(clusterId);
+    pendingDiagnosticsScopes.delete(clusterId);
     pendingClusterKinds.delete(clusterId);
   }
   activeGlobalHealthUpdates += 1;
@@ -553,6 +591,7 @@ export function stopGlobalWatcher(clusterId: string) {
   pendingClusters.delete(clusterId);
   forcePendingClusters.delete(clusterId);
   manualPendingClusters.delete(clusterId);
+  pendingDiagnosticsScopes.delete(clusterId);
   pendingClusterKinds.delete(clusterId);
   watcherErrorStreaks.delete(clusterId);
   watcherLastDurationMs.delete(clusterId);
@@ -588,6 +627,7 @@ export function stopAllWatchers() {
     pendingClusters.delete(clusterId);
     forcePendingClusters.delete(clusterId);
     manualPendingClusters.delete(clusterId);
+    pendingDiagnosticsScopes.delete(clusterId);
     pendingClusterKinds.delete(clusterId);
     watcherErrorStreaks.delete(clusterId);
     watcherLastDurationMs.delete(clusterId);
@@ -606,6 +646,7 @@ export function stopAllWatchers() {
   pendingClusters.clear();
   forcePendingClusters.clear();
   manualPendingClusters.clear();
+  pendingDiagnosticsScopes.clear();
   pendingClusterKinds.clear();
   publishDiagnosticsActivity();
   inFlight.clear();

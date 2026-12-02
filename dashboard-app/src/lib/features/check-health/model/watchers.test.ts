@@ -834,6 +834,87 @@ describe("watchers.ts", () => {
       expect(collectClusterData).not.toHaveBeenCalled();
     });
 
+    it("drops automatic diagnostics at a limit of 0, also once a cluster is opened", async () => {
+      setClusterRuntimeBudget({ maxConcurrentDiagnostics: 0, maxConcurrentConnections: 3 });
+      vi.mocked(collectClusterData).mockResolvedValue({} as any);
+
+      await updateClusterHealthChecks(clusterId1, { force: true, diagnostics: true });
+      expect(get(diagnosticsActivity)).toEqual({});
+
+      // Opening a cluster lifts the limit to 1; the drain after its run must not start the
+      // dropped request as diagnostics nobody asked for.
+      setClusterRuntimeContext({ activeClusterId: clusterId2, diagnosticsEnabled: true });
+      await updateClusterHealthChecks(clusterId2, { force: true });
+      await Promise.resolve();
+
+      expect(vi.mocked(collectClusterData).mock.calls.map(([id]) => id)).not.toContain(clusterId1);
+      expect(get(diagnosticsActivity)).toEqual({});
+    });
+
+    it("drops queued automatic diagnostics when the limit turns 0 before they start", async () => {
+      const releaseFirst = holdFirstCluster();
+
+      const firstRun = updateClusterHealthChecks(clusterId1, { force: true, diagnostics: true });
+      await Promise.resolve();
+      await updateClusterHealthChecks(clusterId2, { force: true, diagnostics: true });
+      expect(get(diagnosticsActivity)).toEqual({
+        [clusterId1]: "running",
+        [clusterId2]: "queued",
+      });
+
+      setClusterRuntimeBudget({ maxConcurrentDiagnostics: 0 });
+      releaseFirst();
+      await firstRun;
+      await Promise.resolve();
+
+      expect(collectClusterData).toHaveBeenCalledTimes(1);
+      expect(get(diagnosticsActivity)).toEqual({});
+    });
+
+    it("keeps the section a queued request asked for", async () => {
+      const releaseFirst = holdFirstCluster();
+
+      const firstRun = updateClusterHealthChecks(clusterId1, { force: true, diagnostics: true });
+      await Promise.resolve();
+      await updateClusterHealthChecks(clusterId2, {
+        force: true,
+        diagnostics: true,
+        diagnosticsScope: "config",
+      });
+
+      releaseFirst();
+      await firstRun;
+      await Promise.resolve();
+
+      expect(collectClusterData).toHaveBeenLastCalledWith(
+        clusterId2,
+        expect.objectContaining({ mode: "dashboardConfigDiagnostics" }),
+      );
+    });
+
+    it("widens a queued request to all sections when another section is asked for", async () => {
+      const releaseFirst = holdFirstCluster();
+
+      const firstRun = updateClusterHealthChecks(clusterId1, { force: true, diagnostics: true });
+      await Promise.resolve();
+      for (const diagnosticsScope of ["config", "health"] as const) {
+        await updateClusterHealthChecks(clusterId2, {
+          force: true,
+          diagnostics: true,
+          diagnosticsScope,
+        });
+      }
+
+      releaseFirst();
+      await firstRun;
+      await Promise.resolve();
+
+      expect(collectClusterData).toHaveBeenLastCalledWith(
+        clusterId2,
+        expect.objectContaining({ mode: "dashboardDiagnostics" }),
+      );
+    });
+
     it("runs checks the user asked for one at a time at a limit of 0", async () => {
       setClusterRuntimeBudget({ maxConcurrentDiagnostics: 0, maxConcurrentConnections: 3 });
       const releaseFirst = holdFirstCluster();
