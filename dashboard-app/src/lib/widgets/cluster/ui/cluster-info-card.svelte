@@ -801,8 +801,12 @@
   const CHECK_SCOPES: CardDiagnosticsScope[] = ["config", "infrastructure", "health"];
   const SECTION_GRID_CLASS = "grid grid-cols-1 items-start min-[900px]:grid-cols-2 2xl:grid-cols-3";
 
+  // Scopes a person asked for; their diagnostics run even where the automatic limit is 0.
+  const manualCardScopes = new Set<CardDiagnosticsScope>();
+
   function checkSection(scope: CardDiagnosticsScope) {
     if (scope === "infrastructure") infrastructureError = null;
+    if (activeCardDiagnosticsScope !== scope) manualCardScopes.add(scope);
     enqueueCardDiagnostics(scope);
   }
 
@@ -864,6 +868,7 @@
   );
 
   async function bootstrapCardDiagnostics(scope: CardDiagnosticsScope) {
+    const manual = manualCardScopes.delete(scope);
     if (scope === "infrastructure") {
       await bootstrapInfrastructureChecks();
       return;
@@ -872,6 +877,7 @@
       force: true,
       diagnostics: true,
       diagnosticsScope: scope,
+      manual,
     });
   }
 

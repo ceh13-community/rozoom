@@ -28,6 +28,14 @@ describe("cluster info card diagnostics queue", () => {
     expect(source).toContain("activeCardDiagnosticsScope = null;");
   });
 
+  it("marks the diagnostics a person asked for, so they run where the automatic limit is 0", () => {
+    expect(source).toContain(
+      "if (activeCardDiagnosticsScope !== scope) manualCardScopes.add(scope);",
+    );
+    expect(source).toContain("const manual = manualCardScopes.delete(scope);");
+    expect(source).toMatch(/diagnosticsScope: scope,\s+manual,/);
+  });
+
   it("derives each section state from its own run, the card queue and the fleet queue", () => {
     expect(source).toContain("activeCardDiagnosticsScope === scope ||");
     expect(source).toContain("queuedCardDiagnosticsScopes.includes(scope) ||");

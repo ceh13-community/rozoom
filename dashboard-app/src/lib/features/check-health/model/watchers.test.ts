@@ -812,6 +812,56 @@ describe("watchers.ts", () => {
       );
     });
 
+    it("runs a check the user asked for when automatic diagnostics are limited to 0", async () => {
+      setClusterRuntimeBudget({ maxConcurrentDiagnostics: 0, maxConcurrentConnections: 3 });
+      vi.mocked(collectClusterData).mockResolvedValue({} as any);
+
+      await updateClusterHealthChecks(clusterId1, { force: true, diagnostics: true, manual: true });
+
+      expect(collectClusterData).toHaveBeenCalledTimes(1);
+      expect(collectClusterData).toHaveBeenCalledWith(
+        clusterId1,
+        expect.objectContaining({ mode: "dashboardDiagnostics" }),
+      );
+    });
+
+    it("keeps automatic diagnostics off at a limit of 0", async () => {
+      setClusterRuntimeBudget({ maxConcurrentDiagnostics: 0, maxConcurrentConnections: 3 });
+      vi.mocked(collectClusterData).mockResolvedValue({} as any);
+
+      await updateClusterHealthChecks(clusterId1, { force: true, diagnostics: true });
+
+      expect(collectClusterData).not.toHaveBeenCalled();
+    });
+
+    it("runs checks the user asked for one at a time at a limit of 0", async () => {
+      setClusterRuntimeBudget({ maxConcurrentDiagnostics: 0, maxConcurrentConnections: 3 });
+      const releaseFirst = holdFirstCluster();
+
+      const firstRun = updateClusterHealthChecks(clusterId1, {
+        force: true,
+        diagnostics: true,
+        manual: true,
+      });
+      await Promise.resolve();
+      await updateClusterHealthChecks(clusterId2, { force: true, diagnostics: true, manual: true });
+      expect(collectClusterData).toHaveBeenCalledTimes(1);
+      expect(get(diagnosticsActivity)).toEqual({
+        [clusterId1]: "running",
+        [clusterId2]: "queued",
+      });
+
+      releaseFirst();
+      await firstRun;
+      await Promise.resolve();
+
+      expect(collectClusterData).toHaveBeenCalledTimes(2);
+      expect(collectClusterData).toHaveBeenLastCalledWith(
+        clusterId2,
+        expect.objectContaining({ mode: "dashboardDiagnostics" }),
+      );
+    });
+
     it("publishes which clusters wait for diagnostics and which run them", async () => {
       const releaseFirst = holdFirstCluster();
 
