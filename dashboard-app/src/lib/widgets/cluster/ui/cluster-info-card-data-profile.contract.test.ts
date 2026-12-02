@@ -81,12 +81,14 @@ describe("cluster info card data profile contract", () => {
     // UX review 03/10: the bounce is gone on purpose - the pulse ring and
     // the "refresh me" pill are the only initial-refresh attention cues.
     expect(source).not.toContain("animate-bounce");
-    expect(source).toContain("Configuration diagnostics are not loaded yet.");
-    expect(source).toContain("Health diagnostics are not loaded yet.");
-    expect(source).toContain('onclick={() => requestCardDiagnostics("config")}');
-    expect(source).toContain('onclick={() => requestCardDiagnostics("health")}');
-    expect(source).toContain("resolveClusterRuntimeBudgetForCluster(cluster.uuid)");
-    expect(source).toContain("Queued by policy");
-    expect(source).toContain("Loading<LoadingDots />");
+    // Each check section states itself in its header line; no banner above the rows and no
+    // internal policy wording in the visible text.
+    expect(source).toContain('onAction={() => checkSection("config")}');
+    expect(source).toContain('onAction={() => checkSection("infrastructure")}');
+    expect(source).toContain('onAction={() => checkSection("health")}');
+    expect(source).toContain("onclick={checkAllSections}");
+    expect(source).not.toContain("not loaded yet");
+    expect(source).not.toContain("Fleet policy");
+    expect(source).not.toContain("Queued by policy");
   });
 });

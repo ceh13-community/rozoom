@@ -250,6 +250,7 @@ export {
   stopGlobalWatcher,
   clusterStates,
   updateClusterHealthChecks,
+  diagnosticsActivity,
   getGlobalWatcherRuntimeSummary,
   listGlobalWatcherRuntimeRows,
 } from "./model/watchers";
