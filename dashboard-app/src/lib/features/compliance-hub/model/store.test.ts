@@ -293,6 +293,10 @@ describe("compliance hub store", () => {
     expect(result.jobName).toContain("dashboard-kube-bench-");
     expect(vi.mocked(kubectlRawArgsFront).mock.calls[0]?.[0]?.[0]).toBe("apply");
     expect(vi.mocked(kubectlRawArgsFront)).toHaveBeenCalledTimes(1);
+    const manifest = String(vi.mocked(writeTextFile).mock.calls.at(-1)?.[1]);
+    expect(manifest).toMatch(
+      /^ {8}image: aquasec\/kube-bench:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/m,
+    );
   });
 
   it("fetchLatestKubeBenchLogs returns clear error when no jobs exist", async () => {
