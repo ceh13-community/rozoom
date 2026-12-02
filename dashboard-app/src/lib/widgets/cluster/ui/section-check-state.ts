@@ -6,9 +6,13 @@
 /** Results older than this are labelled stale in words, not only by colour. */
 export const SECTION_STALE_AFTER_MS = 15 * 60_000;
 
+/** The page element that holds Fleet settings, where automatic checks are switched on. */
+export const FLEET_CONTROL_PLANE_ID = "fleet-control-plane";
+
 export type SectionCheckState =
   | { kind: "not-checked" }
-  | { kind: "queued"; checkedAt: number | null }
+  | { kind: "auto-off" }
+  | { kind: "queued"; checkedAt: number | null; autoChecksOff: boolean }
   | { kind: "checking"; checkedAt: number | null }
   | { kind: "error"; reason: string; checkedAt: number | null }
   | { kind: "checked"; checkedAt: number; stale: boolean };
@@ -21,14 +25,17 @@ export type SectionCheckInput = {
   /** When the section was last checked; null or 0 when it never was. */
   checkedAt: number | null;
   now: number;
+  /** Automatic checks are switched off (limit 0): only a click runs this section. */
+  autoChecksOff?: boolean;
 };
 
 export function resolveSectionCheckState(input: SectionCheckInput): SectionCheckState {
   const checkedAt = input.checkedAt && input.checkedAt > 0 ? input.checkedAt : null;
   if (input.checking) return { kind: "checking", checkedAt };
-  if (input.queued) return { kind: "queued", checkedAt };
+  const autoChecksOff = input.autoChecksOff === true;
+  if (input.queued) return { kind: "queued", checkedAt, autoChecksOff };
   if (input.error) return { kind: "error", reason: input.error, checkedAt };
-  if (checkedAt === null) return { kind: "not-checked" };
+  if (checkedAt === null) return autoChecksOff ? { kind: "auto-off" } : { kind: "not-checked" };
   return {
     kind: "checked",
     checkedAt,
@@ -38,7 +45,7 @@ export function resolveSectionCheckState(input: SectionCheckInput): SectionCheck
 
 /** Rows are shown only when there is a result to show; a section never checked shows none. */
 export function sectionHasResult(state: SectionCheckState): boolean {
-  return state.kind !== "not-checked" && state.checkedAt !== null;
+  return state.kind !== "not-checked" && state.kind !== "auto-off" && state.checkedAt !== null;
 }
 
 export function formatAge(checkedAt: number, now: number): string {
@@ -55,8 +62,11 @@ export function describeSectionState(state: SectionCheckState, now: number): str
   switch (state.kind) {
     case "not-checked":
       return "Not checked yet";
+    case "auto-off":
+      return "Automatic checks are off";
     case "queued":
-      return "Queued";
+      // With automatic checks off only clicks wait, and only for the check running now.
+      return state.autoChecksOff ? "Starts after the current check" : "Queued";
     case "checking":
       return "Checking...";
     case "error":
@@ -74,6 +84,7 @@ export function describeSectionState(state: SectionCheckState, now: number): str
 export function sectionActionLabel(state: SectionCheckState): string | null {
   switch (state.kind) {
     case "not-checked":
+    case "auto-off":
       return "Check now";
     case "error":
       return "Try again";

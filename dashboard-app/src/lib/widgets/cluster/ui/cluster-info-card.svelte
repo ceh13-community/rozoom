@@ -122,7 +122,9 @@
     hasLoadedDiagnosticsScope,
   } from "$features/check-health/model/diagnostics-scope-state";
   import ClusterCheckSection from "./cluster-check-section.svelte";
+  import { clusterRuntimeBudget } from "$shared/lib/cluster-runtime-manager";
   import {
+    FLEET_CONTROL_PLANE_ID,
     oldestCheckTime,
     resolveSectionCheckState,
     type SectionCheckState,
@@ -837,6 +839,17 @@
     ]);
   }
 
+  // A limit of 0 switches automatic Configuration and Health diagnostics off; a click still
+  // runs them. Infrastructure is not under this limit.
+  const autoChecksOff = $derived($clusterRuntimeBudget.maxConcurrentDiagnostics === 0);
+
+  function openFleetSettings() {
+    const panel = document.getElementById(FLEET_CONTROL_PLANE_ID);
+    if (!(panel instanceof HTMLDetailsElement)) return;
+    panel.open = true;
+    panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   function sectionCheckState(scope: CardDiagnosticsScope, now: number): SectionCheckState {
     const byWatcher = scope !== "infrastructure" && activeCardDiagnosticsScope === null;
     const error =
@@ -855,6 +868,7 @@
       error,
       checkedAt: sectionCheckedAt(scope),
       now,
+      autoChecksOff: scope !== "infrastructure" && autoChecksOff,
     });
   }
 
@@ -1568,6 +1582,17 @@
           Check all
         </Button>
       </div>
+      {#snippet autoOffBody()}
+        <p class="pb-2 pl-1 text-sm text-slate-600 dark:text-slate-300">
+          Not checked yet. Checks do not run on their own. Click "Check now" or change the mode in
+          <button
+            type="button"
+            class="font-semibold underline decoration-dotted underline-offset-2 hover:opacity-80"
+            data-testid="cluster-checks-fleet-settings"
+            onclick={openFleetSettings}>Fleet settings</button
+          >.
+        </p>
+      {/snippet}
       <div class={SECTION_GRID_CLASS}>
         <ClusterCheckSection
           title="Configuration check"
@@ -1577,6 +1602,7 @@
           now={nowTick}
           onToggle={(open) => setSectionOpen("configuration", open)}
           onAction={() => checkSection("config")}
+          placeholder={autoChecksOff ? autoOffBody : undefined}
           actionDisabled={sectionAuthBlocked}
           actionTitle={sectionAuthBlocked
             ? "Fix credentials first - the API server is rejecting this kubeconfig"
@@ -1639,6 +1665,7 @@
           now={nowTick}
           onToggle={(open) => setSectionOpen("health", open)}
           onAction={() => checkSection("health")}
+          placeholder={autoChecksOff ? autoOffBody : undefined}
           actionDisabled={sectionAuthBlocked}
           actionTitle={sectionAuthBlocked
             ? "Fix credentials first - the API server is rejecting this kubeconfig"

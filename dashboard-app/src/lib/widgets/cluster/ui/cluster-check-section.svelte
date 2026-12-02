@@ -21,6 +21,8 @@
     actionTitle?: string;
     /** Shown under the header in any state, such as a link to fix credentials. */
     notice?: Snippet;
+    /** The open body of a section with no result yet, in place of rows. */
+    placeholder?: Snippet;
     children: Snippet;
   }
 
@@ -35,6 +37,7 @@
     actionDisabled = false,
     actionTitle,
     notice,
+    placeholder,
     children,
   }: Props = $props();
 
@@ -76,7 +79,7 @@
       {#if actionLabel}
         <Button
           size="sm"
-          variant="outline"
+          variant={state.kind === "auto-off" ? "default" : "outline"}
           class="h-7 shrink-0 px-2.5 text-xs"
           data-testid="{testId}-action"
           disabled={actionDisabled}
@@ -99,6 +102,8 @@
         {#each { length: 3 } as _}
           <div class="mb-2 h-4 w-full animate-pulse rounded-full bg-slate-300/70"></div>
         {/each}
+      {:else if placeholder}
+        {@render placeholder()}
       {/if}
     </div>
   {/if}

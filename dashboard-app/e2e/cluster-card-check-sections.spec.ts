@@ -152,3 +152,41 @@ test("the Detailed card takes the row and the keyboard reaches header, then acti
   await page.keyboard.press("Enter");
   await expect(heading).toHaveAttribute("aria-expanded", "true");
 });
+
+test("with automatic checks off a section says so, and Check now still runs the check", async ({
+  browser,
+}) => {
+  const { page, card } = await openDetailedCard(browser, 1280);
+  const controlPlane = page.locator("#fleet-control-plane");
+  await controlPlane.locator(":scope > summary").click();
+  await page.getByLabel("Dashboard profile").selectOption("manual");
+  await controlPlane.locator(":scope > summary").click();
+  await expect(controlPlane).not.toHaveAttribute("open", "");
+
+  const state = card.getByTestId("cluster-section-configuration-state");
+  const action = card.getByTestId("cluster-section-configuration-action");
+  await expect(state).toHaveText("Automatic checks are off");
+  await expect(action).toHaveText("Check now");
+  await expect(card).not.toContainText("Queued");
+  // Infrastructure is not under the diagnostics limit and keeps its own states.
+  await expect(card.getByTestId("cluster-section-infrastructure-state")).not.toHaveText(
+    "Automatic checks are off",
+  );
+
+  // The open section explains it and leads to where the mode is changed.
+  await card.locator("#cluster-section-configuration-heading").click();
+  await expect(card.getByTestId("cluster-section-configuration")).toContainText(
+    "Checks do not run on their own.",
+  );
+  await card
+    .getByTestId("cluster-section-configuration")
+    .getByTestId("cluster-checks-fleet-settings")
+    .click();
+  await expect(controlPlane).toHaveAttribute("open", "");
+
+  // A click runs the check although the limit is 0: this cluster does not answer, so the
+  // section ends on the reason, not on a wait that never ends.
+  await action.click();
+  await expect(state).toContainText("Could not check:");
+  await expect(action).toHaveText("Try again");
+});

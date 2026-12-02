@@ -8,7 +8,7 @@
   // import { suppressCliNotifications } from "$shared/lib/cli-notification";
   import { sortClustersArrayByState } from "$shared";
   import { compareClustersByEnv, loadEnvSortPriority } from "$shared/lib/env-sort-priority";
-  import { ClusterInfoCard } from "$widgets/cluster";
+  import { ClusterInfoCard, FLEET_CONTROL_PLANE_ID } from "$widgets/cluster";
   import ClusterInfoCardV2 from "$widgets/cluster/ui/cluster-info-card-v2.svelte";
   import RotationDebugger from "./rotation-debugger.svelte";
   import {
@@ -371,7 +371,7 @@
       </div>
     </div>
   {/if}
-  <details class="group my-4">
+  <details id={FLEET_CONTROL_PLANE_ID} class="group my-4">
     <summary
       class="flex items-center gap-2 cursor-pointer py-1 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
     >

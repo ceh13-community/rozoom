@@ -1,4 +1,5 @@
 export { default as ClusterInfoCard } from "./ui/cluster-info-card.svelte";
+export { FLEET_CONTROL_PLANE_ID } from "./ui/section-check-state";
 export { default as ArmorHubPanel } from "./ui/armor-hub-panel.svelte";
 export { default as BackupAuditPanel } from "./ui/backup-audit-panel.svelte";
 export { default as AlertsHubPanel } from "./ui/alerts-hub-panel.svelte";

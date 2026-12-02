@@ -97,6 +97,32 @@ describe("section check state", () => {
     expect(label({ checking: true })).toBeNull();
   });
 
+  describe("with automatic checks off", () => {
+    const off = { ...base, autoChecksOff: true };
+
+    it("says checks are off instead of waiting in a queue that never moves", () => {
+      const state = resolveSectionCheckState(off);
+      expect(describeSectionState(state, now)).toBe("Automatic checks are off");
+      expect(sectionActionLabel(state)).toBe("Check now");
+      expect(sectionHasResult(state)).toBe(false);
+    });
+
+    it("never says Queued: a click waits only for the check running now", () => {
+      const state = resolveSectionCheckState({ ...off, queued: true });
+      expect(describeSectionState(state, now)).toBe("Starts after the current check");
+      expect(describeSectionState(state, now)).not.toContain("Queued");
+    });
+
+    it("shows a result like any other profile once there is one", () => {
+      const state = resolveSectionCheckState({ ...off, checkedAt: minutesAgo(4) });
+      expect(describeSectionState(state, now)).toBe("Checked 4 min ago");
+      expect(sectionActionLabel(state)).toBe("Refresh");
+      expect(
+        describeSectionState(resolveSectionCheckState({ ...off, checkedAt: minutesAgo(20) }), now),
+      ).toBe("Stale: checked 20 min ago");
+    });
+  });
+
   it("formats ages in whole units", () => {
     expect(formatAge(now - 30_000, now)).toBe("just now");
     expect(formatAge(minutesAgo(1), now)).toBe("1 min ago");
