@@ -829,6 +829,13 @@ export async function runKubescapeScanNow(
   return { success: true, scanName: name, namespace };
 }
 
+/**
+ * Runs with hostPID on a node of the user's cluster. Pinned to the digest of the v0.17.0
+ * multi-arch index, so the scan only changes with an app release, never with a moved tag.
+ */
+const KUBE_BENCH_IMAGE =
+  "aquasec/kube-bench:v0.17.0@sha256:6ec44f70a156bc2b622a421c6848b280bfd514fd28ae198d8e78ea1c943984ea";
+
 export async function runKubeBenchScanNow(
   clusterId: string,
   namespace: string = "kube-system",
@@ -856,7 +863,7 @@ export async function runKubeBenchScanNow(
     "      hostPID: true",
     "      containers:",
     "      - name: kube-bench",
-    "        image: aquasec/kube-bench:latest",
+    `        image: ${KUBE_BENCH_IMAGE}`,
     "        args:",
     "        - run",
     "        - --targets=node",
