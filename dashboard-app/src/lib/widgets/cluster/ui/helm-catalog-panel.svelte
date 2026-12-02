@@ -101,8 +101,7 @@
     {
       id: "security",
       title: "Security baseline",
-      description:
-        "Kubescape (compliance) + Trivy (vulnerability scans) + cert-manager.",
+      description: "Kubescape (compliance) + Trivy (vulnerability scans) + cert-manager.",
       chartIds: ["kubescape-operator", "trivy-operator", "cert-manager"],
     },
     {
@@ -256,7 +255,7 @@
       releaseName: "sealed-secrets",
       namespace: "kube-system",
       repoName: "sealed-secrets",
-      repoUrl: "https://bitnami-labs.github.io/sealed-secrets",
+      repoUrl: "https://bitnami.github.io/sealed-secrets",
       chart: "sealed-secrets/sealed-secrets",
       category: "Security & Compliance",
       description:

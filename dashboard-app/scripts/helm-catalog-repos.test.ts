@@ -60,6 +60,11 @@ describe("helm catalog repositories: parsing the real catalog", () => {
       expect(e.chart.split("/")[0], e.id).toBe(e.repoName);
     }
   });
+
+  it("points sealed-secrets at the repository upstream documents", () => {
+    const sealed = entries.find((e) => e.id === "sealed-secrets");
+    expect(sealed?.repoUrl).toBe("https://bitnami.github.io/sealed-secrets");
+  });
 });
 
 describe("helm catalog repositories: parse failures are loud", () => {
