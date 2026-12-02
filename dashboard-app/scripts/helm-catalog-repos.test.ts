@@ -1,9 +1,16 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { CURATED_CHART_SOURCES } from "$shared/api/helm";
 // eslint-disable-next-line import/no-unresolved
 import { CATALOG_FILE, checkEntry, parseCatalog, runChecks } from "./helm-catalog-repos.mjs";
 
-type Entry = { id: string; repoName: string; repoUrl: string; chart: string };
+type Entry = {
+  id: string;
+  repoName: string;
+  repoUrl: string;
+  chart: string;
+  curatedInstall?: boolean;
+};
 
 function response(status: number, body = "", headers: Record<string, string> = {}) {
   return new Response(status === 204 ? null : body, { status, headers });
@@ -67,11 +74,47 @@ describe("helm catalog repositories: parsing the real catalog", () => {
   });
 });
 
+// The panel installs entries with an installFn through shared/api/helm.ts, which adds its own
+// repository. The network check reads only the catalog, so both copies must stay equal.
+describe("helm catalog repositories: curated installs use the catalog repository", () => {
+  const entries = parseCatalog(readFileSync(CATALOG_FILE, "utf8")) as Entry[];
+  const curated = entries.filter((e) => e.curatedInstall);
+
+  it("has a repository source for exactly the entries with an installFn", () => {
+    expect(curated.length).toBeGreaterThan(0);
+    expect(curated.map((e) => e.id).sort()).toEqual(Object.keys(CURATED_CHART_SOURCES).sort());
+  });
+
+  it("installs from the same repository and first chart as the catalog lists", () => {
+    for (const e of curated) {
+      const source = CURATED_CHART_SOURCES[e.id];
+      expect(source?.repoUrl, e.id).toBe(e.repoUrl);
+      expect(source?.repoName, e.id).toBe(e.repoName);
+      expect(source?.charts[0], e.id).toBe(e.chart);
+    }
+  });
+});
+
 describe("helm catalog repositories: parse failures are loud", () => {
   it("reads a catalog with CRLF line ends", () => {
     const source = readFileSync(CATALOG_FILE, "utf8");
     const lf = parseCatalog(source.replace(/\r\n/g, "\n"));
     expect(parseCatalog(source.replace(/\r?\n/g, "\r\n"))).toEqual(lf);
+  });
+
+  it("throws when an installFn is not on its own entry line", () => {
+    const source = [
+      "  const CATALOG: CatalogChart[] = [",
+      "    {",
+      '      id: "x",',
+      '      repoName: "x",',
+      '      repoUrl: "https://x.example.test",',
+      '      chart: "x/x",',
+      "      ...{ installFn: undefined },",
+      "    },",
+      "  ];",
+    ].join("\n");
+    expect(() => parseCatalog(source)).toThrow(/installFn 1 times but 0 entries/);
   });
 
   it("throws when the CATALOG array is missing", () => {

@@ -62,6 +62,46 @@ const KUBEARMOR_CHART_CANDIDATES = [
   `${KUBEARMOR_REPO_NAME}/kubearmor-operator`,
   `${KUBEARMOR_REPO_NAME}/kubearmor`,
 ];
+
+/**
+ * Repository and charts behind each curated install function, keyed by Helm catalog id. The
+ * catalog panel installs these charts through the functions below and keeps its own copy of
+ * the addresses; a test keeps both equal, so the repository check that reads the catalog
+ * covers these installs as well.
+ */
+export const CURATED_CHART_SOURCES: Readonly<
+  Record<string, { repoName: string; repoUrl: string; charts: readonly string[] }>
+> = {
+  "kube-prometheus-stack": { repoName: REPO_NAME, repoUrl: REPO_URL, charts: [PROM_STACK_CHART] },
+  "kube-state-metrics": { repoName: REPO_NAME, repoUrl: REPO_URL, charts: [CHART_NAME] },
+  "metrics-server": {
+    repoName: METRICS_SERVER_REPO_NAME,
+    repoUrl: METRICS_SERVER_REPO_URL,
+    charts: [METRICS_SERVER_CHART],
+  },
+  "prometheus-node-exporter": {
+    repoName: REPO_NAME,
+    repoUrl: REPO_URL,
+    charts: [NODE_EXPORTER_CHART],
+  },
+  "kubescape-operator": {
+    repoName: KUBESCAPE_REPO_NAME,
+    repoUrl: KUBESCAPE_REPO_URL,
+    charts: [KUBESCAPE_CHART],
+  },
+  "trivy-operator": {
+    repoName: TRIVY_OPERATOR_REPO_NAME,
+    repoUrl: TRIVY_OPERATOR_REPO_URL,
+    charts: TRIVY_OPERATOR_CHART_CANDIDATES,
+  },
+  "kubearmor-operator": {
+    repoName: KUBEARMOR_REPO_NAME,
+    repoUrl: KUBEARMOR_REPO_URL,
+    charts: KUBEARMOR_CHART_CANDIDATES,
+  },
+  velero: { repoName: VELERO_REPO_NAME, repoUrl: VELERO_REPO_URL, charts: [VELERO_CHART] },
+};
+
 const MODELARMOR_RELEASE = "modelarmor";
 const MODELARMOR_NAMESPACE = "modelarmor";
 const MODELARMOR_CHART_CANDIDATES = [`${KUBEARMOR_REPO_NAME}/modelarmor`];

@@ -40,9 +40,12 @@ function readField(block, name) {
 }
 
 /**
- * Reads the catalog entries (id, repoName, repoUrl, chart) from the panel
- * source. Throws when the array cannot be found or an entry is incomplete,
- * so a reformatted catalog fails loudly instead of checking nothing.
+ * Reads the catalog entries (id, repoName, repoUrl, chart, curatedInstall)
+ * from the panel source. curatedInstall marks an entry with an installFn: the
+ * panel installs it through a function in shared/api/helm.ts, whose
+ * repository must match the catalog's (helm-catalog-repos.test.ts). Throws
+ * when the array cannot be found or an entry is incomplete, so a reformatted
+ * catalog fails loudly instead of checking nothing.
  */
 export function parseCatalog(source) {
   const start = source.indexOf(CATALOG_START);
@@ -60,13 +63,14 @@ export function parseCatalog(source) {
     throw new Error(`CATALOG has ${starts.length} ids but ${charts.length} chart fields`);
   }
 
-  return starts.map((from, i) => {
+  const entries = starts.map((from, i) => {
     const block = body.slice(from, starts[i + 1] ?? body.length);
     const entry = {
       id: readField(block, "id"),
       repoName: readField(block, "repoName") ?? "",
       repoUrl: readField(block, "repoUrl") ?? "",
       chart: readField(block, "chart"),
+      curatedInstall: /^ {6}installFn: /m.test(block),
     };
     if (!entry.chart) throw new Error(`catalog entry ${entry.id} has no chart`);
     if (!entry.chart.startsWith("oci://") && !entry.repoUrl) {
@@ -74,6 +78,13 @@ export function parseCatalog(source) {
     }
     return entry;
   });
+
+  const installFns = body.match(/\binstallFn\b/g)?.length ?? 0;
+  const curated = entries.filter((e) => e.curatedInstall).length;
+  if (installFns !== curated) {
+    throw new Error(`CATALOG mentions installFn ${installFns} times but ${curated} entries set it`);
+  }
+  return entries;
 }
 
 async function fetchWithTimeout(fetchImpl, url, init = {}) {
