@@ -13,10 +13,10 @@ describe("cluster info card diagnostics queue", () => {
     expect(source).toContain(
       "let queuedCardDiagnosticsScopes = $state<CardDiagnosticsScope[]>([]);",
     );
-    expect(source).toContain("function requestCardDiagnostics(scope: CardDiagnosticsScope) {");
+    expect(source).toContain("function checkSection(scope: CardDiagnosticsScope) {");
     expect(source).toContain("enqueueCardDiagnostics(scope);");
-    expect(source).toContain('onclick={() => requestCardDiagnostics("config")}');
-    expect(source).toContain('onclick={() => requestCardDiagnostics("health")}');
+    expect(source).toContain('onAction={() => checkSection("config")}');
+    expect(source).toContain('onAction={() => checkSection("health")}');
   });
 
   it("drains the queued diagnostics scopes serially instead of firing both immediately", () => {
@@ -28,12 +28,23 @@ describe("cluster info card diagnostics queue", () => {
     expect(source).toContain("activeCardDiagnosticsScope = null;");
   });
 
-  it("surfaces per-button loading and queued states in the diagnostics banners", () => {
-    expect(source).toContain('{#if activeCardDiagnosticsScope === "config"}');
-    expect(source).toContain('{:else if isDiagnosticsScopeQueued("config")}');
-    expect(source).toContain('{#if activeCardDiagnosticsScope === "health"}');
-    expect(source).toContain('{:else if isDiagnosticsScopeQueued("health")}');
-    expect(source).toContain("Queued by policy");
-    expect(source).toContain("Loading<LoadingDots />");
+  it("marks the diagnostics a person asked for, so they run where the automatic limit is 0", () => {
+    expect(source).toContain(
+      "if (activeCardDiagnosticsScope !== scope) manualCardScopes.add(scope);",
+    );
+    expect(source).toContain("const manual = manualCardScopes.delete(scope);");
+    expect(source).toMatch(/diagnosticsScope: scope,\s+manual,/);
+  });
+
+  it("derives each section state from its own run, the card queue and the fleet queue", () => {
+    expect(source).toContain("activeCardDiagnosticsScope === scope ||");
+    expect(source).toContain("queuedCardDiagnosticsScopes.includes(scope) ||");
+    expect(source).toContain('clusterDiagnosticsActivity === "queued"');
+    expect(source).toContain(
+      'const configSectionState = $derived(sectionCheckState("config", nowTick));',
+    );
+    expect(source).toContain(
+      'const healthSectionState = $derived(sectionCheckState("health", nowTick));',
+    );
   });
 });

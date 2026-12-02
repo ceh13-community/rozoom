@@ -8,7 +8,7 @@
   // import { suppressCliNotifications } from "$shared/lib/cli-notification";
   import { sortClustersArrayByState } from "$shared";
   import { compareClustersByEnv, loadEnvSortPriority } from "$shared/lib/env-sort-priority";
-  import { ClusterInfoCard } from "$widgets/cluster";
+  import { ClusterInfoCard, FLEET_CONTROL_PLANE_ID } from "$widgets/cluster";
   import ClusterInfoCardV2 from "$widgets/cluster/ui/cluster-info-card-v2.svelte";
   import RotationDebugger from "./rotation-debugger.svelte";
   import {
@@ -91,6 +91,9 @@
   let errorDetailed: string = $state("");
   let viewMode = $state<"list" | "grid">("grid");
   let cardVersion = $state<"compact" | "detailed">("compact");
+  // A Detailed card takes the whole row: in a quarter-width column its checks were cut to a
+  // narrow strip with most of the window empty beside it.
+  const DETAILED_CARD_GRID_CLASS = "grid gap-4 grid-cols-1";
   let initialLoadComplete: boolean = $state(false);
   let syntheticFleetSize: number | null = $state(null);
   let clusterOrder = $state<string[]>([]);
@@ -368,7 +371,7 @@
       </div>
     </div>
   {/if}
-  <details class="group my-4">
+  <details id={FLEET_CONTROL_PLANE_ID} class="group my-4">
     <summary
       class="flex items-center gap-2 cursor-pointer py-1 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
     >
@@ -613,9 +616,11 @@
         </h3>
         {#key `${cardVersion}-${linterEnabled}-${section.group?.id ?? "u"}`}
           <div
-            class={viewMode === "grid"
-              ? "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-              : "space-y-3"}
+            class={viewMode !== "grid"
+              ? "space-y-3"
+              : cardVersion === "compact"
+                ? "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                : DETAILED_CARD_GRID_CLASS}
           >
             {#each section.clusters as cluster, index (cluster.uuid)}
               {#if cardVersion === "compact"}
@@ -684,7 +689,11 @@
           {/snippet}
         </VirtualCardGrid>
       {:else}
-        <div class="grid gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div
+          class={cardVersion === "compact"
+            ? "grid gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+            : DETAILED_CARD_GRID_CLASS}
+        >
           {#each filteredClusters as cluster, index (cluster.uuid)}
             <div
               role="listitem"

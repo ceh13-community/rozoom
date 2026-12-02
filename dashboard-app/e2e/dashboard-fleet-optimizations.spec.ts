@@ -40,7 +40,9 @@ test.describe("fleet optimization features", () => {
     ).toBeVisible();
   });
 
-  test("synthetic fleet cards have Infrastructure section with lazy load", async ({ page }) => {
+  test("synthetic fleet cards have an Infrastructure section that is checked on demand", async ({
+    page,
+  }) => {
     await page.goto("/dashboard?syntheticFleet=50");
 
     // Linter is on by default; assert it, then switch to Detailed card mode
@@ -55,20 +57,22 @@ test.describe("fleet optimization features", () => {
     // Each card should have Infrastructure section
     const firstCard = page.locator('[data-testid="cluster-card"]').first();
 
-    // Open Infrastructure details
-    const infraSection = firstCard.locator("details:has(summary:has-text('Infrastructure'))");
+    // Infrastructure is checked on its own once the card has data. A synthetic card has no
+    // cluster behind it, so the check fails: the header says so in words with Try again, and
+    // the section shows no rows with a made-up Unknown.
+    const infraSection = firstCard.getByTestId("cluster-section-infrastructure");
     await expect(infraSection).toBeVisible();
-    await infraSection.locator("summary").click();
-
-    // Should show infrastructure indicators with Unknown status (synthetic data)
-    await expect(infraSection.getByText("Ingress:")).toBeVisible();
-    await expect(infraSection.getByText("Storage:")).toBeVisible();
-    await expect(infraSection.getByText("RBAC:")).toBeVisible();
+    await expect(infraSection.getByTestId("cluster-section-infrastructure-state")).toContainText(
+      "Could not check:",
+    );
+    await expect(infraSection.getByTestId("cluster-section-infrastructure-action")).toHaveText(
+      "Try again",
+    );
+    await infraSection.getByRole("button", { name: "Infrastructure" }).click();
+    await expect(infraSection.getByText("Ingress:")).toHaveCount(0);
   });
 
-  test("synthetic fleet cards have Configuration check with Load diagnostics button", async ({
-    page,
-  }) => {
+  test("synthetic fleet cards have a Configuration check with its results", async ({ page }) => {
     await page.goto("/dashboard?syntheticFleet=50");
 
     // Linter is on by default; assert it, then switch to Detailed card mode
@@ -80,10 +84,13 @@ test.describe("fleet optimization features", () => {
 
     const firstCard = page.locator('[data-testid="cluster-card"]').first();
 
-    // Open Configuration check details
-    const configSection = firstCard.locator("details:has(summary:has-text('Configuration check'))");
+    // Synthetic data carries configuration results: the header says when, the rows show.
+    const configSection = firstCard.getByTestId("cluster-section-configuration");
     await expect(configSection).toBeVisible();
-    await configSection.locator("summary").click();
+    await expect(configSection.getByTestId("cluster-section-configuration-state")).toContainText(
+      /checked/i,
+    );
+    await configSection.getByRole("button", { name: "Configuration check" }).click();
 
     // Should show config diagnostics indicators
     await expect(configSection.getByText("Resources hygiene:")).toBeVisible();
@@ -101,10 +108,9 @@ test.describe("fleet optimization features", () => {
 
     const firstCard = page.locator('[data-testid="cluster-card"]').first();
 
-    // Open Health checks details
-    const healthSection = firstCard.locator("details:has(summary:has-text('Health checks'))");
+    const healthSection = firstCard.getByTestId("cluster-section-health");
     await expect(healthSection).toBeVisible();
-    await healthSection.locator("summary").click();
+    await healthSection.getByRole("button", { name: "Health checks" }).click();
 
     // Should show health check indicators
     await expect(healthSection.getByText("Pod restarts")).toBeVisible();

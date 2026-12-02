@@ -23,6 +23,10 @@ type ClusterState = {
 type WatcherUpdateKind = "refresh" | "diagnostics";
 
 export const clusterStates = writable<Record<string, ClusterState>>({});
+
+export type DiagnosticsActivity = "queued" | "running";
+/** Clusters whose diagnostics wait for a free slot or run now, for the card section states. */
+export const diagnosticsActivity = writable<Record<string, DiagnosticsActivity>>({});
 const watchers = new Map<string, ReturnType<typeof setInterval>>();
 const watcherIntervals = new Map<string, number>();
 const watcherCancellationVersions = new Map<string, number>();
@@ -35,7 +39,37 @@ const inFlightKinds = new Map<string, WatcherUpdateKind>();
 const pendingClusters = new Set<string>();
 const forcePendingClusters = new Set<string>();
 const pendingClusterKinds = new Map<string, WatcherUpdateKind>();
+/** Diagnostics a person asked for: they run one at a time even where the limit is 0. */
+const manualPendingClusters = new Set<string>();
+type DiagnosticsScope = "config" | "health" | "all";
+/** The sections queued diagnostics were asked for, so the run collects those. */
+const pendingDiagnosticsScopes = new Map<string, DiagnosticsScope>();
+
+/** A diagnostics limit of 0 switches automatic diagnostics off; only a click runs them. */
+function automaticDiagnosticsOff() {
+  return get(clusterRuntimeBudget).maxConcurrentDiagnostics === 0;
+}
 let activeGlobalHealthUpdates = 0;
+
+function publishDiagnosticsActivity() {
+  const next: Record<string, DiagnosticsActivity> = {};
+  for (const clusterId of pendingClusters) {
+    if (pendingClusterKinds.get(clusterId) === "diagnostics") next[clusterId] = "queued";
+  }
+  for (const [clusterId, kind] of inFlightKinds) {
+    if (kind === "diagnostics") next[clusterId] = "running";
+  }
+  const current = get(diagnosticsActivity);
+  const keys = Object.keys(next);
+  const unchanged =
+    keys.length === Object.keys(current).length && keys.every((id) => current[id] === next[id]);
+  if (!unchanged) diagnosticsActivity.set(next);
+}
+
+/** A refresh does not collect diagnostics, so diagnostics queued for the cluster outlive it. */
+function waitsForDiagnosticsBehind(clusterId: string, runningKind: WatcherUpdateKind | undefined) {
+  return pendingClusterKinds.get(clusterId) === "diagnostics" && runningKind === "refresh";
+}
 const IMMEDIATE_RESTART_COOLDOWN_MS = 30_000;
 
 export type GlobalWatcherRuntimeSummary = {
@@ -187,11 +221,14 @@ function getMaxConcurrentGlobalHealthUpdates(kind?: WatcherUpdateKind) {
   return totalLimit;
 }
 
-function canStartUpdateKind(kind: WatcherUpdateKind) {
+function canStartUpdateKind(kind: WatcherUpdateKind, manual = false) {
   if (activeGlobalHealthUpdates >= getMaxConcurrentGlobalHealthUpdates()) {
     return false;
   }
-  return getActiveUpdatesByKind(kind) < getMaxConcurrentGlobalHealthUpdates(kind);
+  // The diagnostics limit is for automatic runs; a click still runs, one at a time.
+  const limit = getMaxConcurrentGlobalHealthUpdates(kind);
+  const effectiveLimit = manual && kind === "diagnostics" ? Math.max(1, limit) : limit;
+  return getActiveUpdatesByKind(kind) < effectiveLimit;
 }
 
 function getWatcherCancellationVersion(clusterId: string): number {
@@ -218,8 +255,12 @@ function drainPendingGlobalHealthUpdates() {
       break;
     }
     if (inFlight.has(clusterId)) {
+      if (waitsForDiagnosticsBehind(clusterId, inFlightKinds.get(clusterId))) continue;
       pendingClusters.delete(clusterId);
       forcePendingClusters.delete(clusterId);
+      manualPendingClusters.delete(clusterId);
+      pendingDiagnosticsScopes.delete(clusterId);
+      pendingClusterKinds.delete(clusterId);
       continue;
     }
     const force = forcePendingClusters.has(clusterId);
@@ -232,14 +273,32 @@ function drainPendingGlobalHealthUpdates() {
       });
       pendingClusters.delete(clusterId);
       forcePendingClusters.delete(clusterId);
+      manualPendingClusters.delete(clusterId);
+      pendingDiagnosticsScopes.delete(clusterId);
+      pendingClusterKinds.delete(clusterId);
       continue;
     }
     const kind = pendingClusterKinds.get(clusterId) ?? "refresh";
-    if (!canStartUpdateKind(kind)) {
+    const manual = manualPendingClusters.has(clusterId);
+    const diagnosticsScope = pendingDiagnosticsScopes.get(clusterId) ?? "all";
+    if (kind === "diagnostics" && !manual && automaticDiagnosticsOff()) {
+      // Queued before the limit turned 0, or let through by a route that lifts the limit:
+      // nobody asked for these, so they do not start.
+      void writeRuntimeDebugLog("watchers", "skip_auto_off", { clusterId, force, from: "queue" });
+      pendingClusters.delete(clusterId);
+      forcePendingClusters.delete(clusterId);
+      manualPendingClusters.delete(clusterId);
+      pendingDiagnosticsScopes.delete(clusterId);
+      pendingClusterKinds.delete(clusterId);
+      continue;
+    }
+    if (!canStartUpdateKind(kind, manual)) {
       continue;
     }
     pendingClusters.delete(clusterId);
     forcePendingClusters.delete(clusterId);
+    manualPendingClusters.delete(clusterId);
+    pendingDiagnosticsScopes.delete(clusterId);
     pendingClusterKinds.delete(clusterId);
     void writeRuntimeDebugLog("watchers", "pending_drain", {
       clusterId,
@@ -247,8 +306,14 @@ function drainPendingGlobalHealthUpdates() {
       kind,
       activeGlobalHealthUpdates,
     });
-    void updateClusterHealthChecks(clusterId, { force });
+    void updateClusterHealthChecks(clusterId, {
+      force,
+      diagnostics: kind === "diagnostics",
+      diagnosticsScope,
+      manual: manual && kind === "diagnostics",
+    });
   }
+  publishDiagnosticsActivity();
 }
 
 export async function updateClusterHealthChecks(
@@ -256,11 +321,14 @@ export async function updateClusterHealthChecks(
   options: {
     force?: boolean;
     diagnostics?: boolean;
-    diagnosticsScope?: "config" | "health" | "all";
+    diagnosticsScope?: DiagnosticsScope;
+    /** A person asked for this run; diagnostics then run even where the limit is 0. */
+    manual?: boolean;
   } = {},
 ) {
   const force = options.force === true;
   const diagnostics = options.diagnostics === true;
+  const manual = diagnostics && options.manual === true;
   const updateKind: WatcherUpdateKind = diagnostics ? "diagnostics" : "refresh";
   const mode = resolveCollectionMode(
     clusterId,
@@ -273,23 +341,45 @@ export async function updateClusterHealthChecks(
     void writeRuntimeDebugLog("watchers", "skip_not_eligible", { clusterId, force });
     pendingClusters.delete(clusterId);
     forcePendingClusters.delete(clusterId);
+    manualPendingClusters.delete(clusterId);
+    pendingDiagnosticsScopes.delete(clusterId);
     pendingClusterKinds.delete(clusterId);
+    publishDiagnosticsActivity();
     return;
   }
   if (!isPageVisible()) {
     void writeRuntimeDebugLog("watchers", "skip_hidden", { clusterId, force });
     pendingClusters.delete(clusterId);
     forcePendingClusters.delete(clusterId);
+    manualPendingClusters.delete(clusterId);
+    pendingDiagnosticsScopes.delete(clusterId);
     pendingClusterKinds.delete(clusterId);
+    publishDiagnosticsActivity();
     return;
   }
-  if (inFlight.has(clusterId)) {
+  const busyWithRefresh = inFlight.has(clusterId) && inFlightKinds.get(clusterId) === "refresh";
+  if (inFlight.has(clusterId) && !(diagnostics && busyWithRefresh)) {
     void writeRuntimeDebugLog("watchers", "skip_inflight", { clusterId, force });
     return;
   }
-  if (!canStartUpdateKind(updateKind)) {
+  if (busyWithRefresh || !canStartUpdateKind(updateKind, manual)) {
+    if (diagnostics && !manual && automaticDiagnosticsOff()) {
+      // Automatic diagnostics are off: waiting would only end in a run nobody asked for.
+      void writeRuntimeDebugLog("watchers", "skip_auto_off", { clusterId, force });
+      publishDiagnosticsActivity();
+      return;
+    }
     pendingClusters.add(clusterId);
-    pendingClusterKinds.set(clusterId, updateKind);
+    if (manual) manualPendingClusters.add(clusterId);
+    if (diagnostics) {
+      const scope = options.diagnosticsScope ?? "all";
+      const queuedScope = pendingDiagnosticsScopes.get(clusterId);
+      pendingDiagnosticsScopes.set(clusterId, queuedScope && queuedScope !== scope ? "all" : scope);
+    }
+    // A refresh asked for later must not replace diagnostics already waiting: it would drop them.
+    if (pendingClusterKinds.get(clusterId) !== "diagnostics") {
+      pendingClusterKinds.set(clusterId, updateKind);
+    }
     if (force) {
       forcePendingClusters.add(clusterId);
     }
@@ -301,15 +391,21 @@ export async function updateClusterHealthChecks(
       activeGlobalHealthUpdates,
       limit: getMaxConcurrentGlobalHealthUpdates(updateKind),
     });
+    publishDiagnosticsActivity();
     return;
   }
 
   inFlight.add(clusterId);
   inFlightKinds.set(clusterId, updateKind);
-  pendingClusters.delete(clusterId);
-  forcePendingClusters.delete(clusterId);
-  pendingClusterKinds.delete(clusterId);
+  if (!waitsForDiagnosticsBehind(clusterId, updateKind)) {
+    pendingClusters.delete(clusterId);
+    forcePendingClusters.delete(clusterId);
+    manualPendingClusters.delete(clusterId);
+    pendingDiagnosticsScopes.delete(clusterId);
+    pendingClusterKinds.delete(clusterId);
+  }
   activeGlobalHealthUpdates += 1;
+  publishDiagnosticsActivity();
   const runVersion = getWatcherCancellationVersion(clusterId);
   watcherLastStartedAt.set(clusterId, Date.now());
 
@@ -419,6 +515,7 @@ export async function updateClusterHealthChecks(
       activeGlobalHealthUpdates,
       pending: pendingClusters.size,
     });
+    publishDiagnosticsActivity();
     drainPendingGlobalHealthUpdates();
   }
 }
@@ -493,9 +590,12 @@ export function stopGlobalWatcher(clusterId: string) {
   bumpWatcherCancellationVersion(clusterId);
   pendingClusters.delete(clusterId);
   forcePendingClusters.delete(clusterId);
+  manualPendingClusters.delete(clusterId);
+  pendingDiagnosticsScopes.delete(clusterId);
   pendingClusterKinds.delete(clusterId);
   watcherErrorStreaks.delete(clusterId);
   watcherLastDurationMs.delete(clusterId);
+  publishDiagnosticsActivity();
 
   const interval = watchers.get(clusterId);
 
@@ -526,6 +626,8 @@ export function stopAllWatchers() {
     bumpWatcherCancellationVersion(clusterId);
     pendingClusters.delete(clusterId);
     forcePendingClusters.delete(clusterId);
+    manualPendingClusters.delete(clusterId);
+    pendingDiagnosticsScopes.delete(clusterId);
     pendingClusterKinds.delete(clusterId);
     watcherErrorStreaks.delete(clusterId);
     watcherLastDurationMs.delete(clusterId);
@@ -543,7 +645,10 @@ export function stopAllWatchers() {
   watcherLastStartedAt.clear();
   pendingClusters.clear();
   forcePendingClusters.clear();
+  manualPendingClusters.clear();
+  pendingDiagnosticsScopes.clear();
   pendingClusterKinds.clear();
+  publishDiagnosticsActivity();
   inFlight.clear();
   inFlightKinds.clear();
   activeGlobalHealthUpdates = 0;

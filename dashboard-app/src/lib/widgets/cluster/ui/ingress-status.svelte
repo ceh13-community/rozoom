@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { countNoun } from "$shared/lib/count-noun";
   import { Button } from "$shared/ui/button";
   import * as Popover from "$shared/ui/popover";
   import * as Table from "$shared/ui/table";
@@ -26,8 +27,9 @@
   const badgeLabel = $derived.by(() => {
     if (!summary) return "Unknown";
     if (summary.total === 0) return "No ingresses";
-    if (summary.withoutTls > 0) return `${summary.total} routes (${summary.withoutTls} no TLS)`;
-    return `${summary.total} routes`;
+    if (summary.withoutTls > 0)
+      return `${countNoun(summary.total, "route")} (${summary.withoutTls} no TLS)`;
+    return countNoun(summary.total, "route");
   });
 
   const statusClass = $derived.by(() => {

@@ -8,6 +8,7 @@
     stopGlobalWatcher,
     updateClusterHealthChecks,
     clusterStates,
+    diagnosticsActivity,
     clusterHealthChecks,
     selectClusterHealthCheck,
     loadClusterRefreshInterval,
@@ -115,11 +116,19 @@
     setDashboardDataProfile,
     shouldAutoRunDiagnostics,
   } from "$shared/lib/dashboard-data-profile.svelte";
-  import { resolveClusterRuntimeBudgetForCluster } from "$shared/lib/cluster-runtime-manager";
   import {
+    getDiagnosticsScopeLoadedAt,
     hasFreshDiagnosticsScope,
     hasLoadedDiagnosticsScope,
   } from "$features/check-health/model/diagnostics-scope-state";
+  import ClusterCheckSection from "./cluster-check-section.svelte";
+  import { clusterRuntimeBudget } from "$shared/lib/cluster-runtime-manager";
+  import {
+    FLEET_CONTROL_PLANE_ID,
+    oldestCheckTime,
+    resolveSectionCheckState,
+    type SectionCheckState,
+  } from "./section-check-state";
   import ClusterRuntimeTuningPanel from "./cluster-runtime-tuning-panel.svelte";
   import DriftBadge from "./drift-badge.svelte";
   import ResourceQuotasStatus from "./resource-quotas-status.svelte";
@@ -130,7 +139,6 @@
   import ServiceMeshStatus from "./service-mesh-status.svelte";
   import ImageFreshnessStatus from "./image-freshness-status.svelte";
   import NodeUtilizationStatus from "./node-utilization-status.svelte";
-  import LoadingDots from "$shared/ui/loading-dots.svelte";
   import {
     loadClusterCardSections,
     saveClusterCardSections,
@@ -556,7 +564,11 @@
   });
 
   function toggleSection(section: keyof typeof sectionOpen, e: Event) {
-    sectionOpen[section] = (e.currentTarget as HTMLDetailsElement).open;
+    setSectionOpen(section, (e.currentTarget as HTMLDetailsElement).open);
+  }
+
+  function setSectionOpen(section: keyof typeof sectionOpen, open: boolean) {
+    sectionOpen[section] = open;
     void saveClusterCardSections(cluster.uuid, { ...sectionOpen });
   }
 
@@ -626,7 +638,6 @@
   }
   const effectiveLinter = $derived(globalLinter && linterEnabled);
   const effectiveDiagnosticsEnabled = $derived(autoDiagnosticsEnabled && effectiveLinter);
-  const effectiveRuntimeBudget = $derived(resolveClusterRuntimeBudgetForCluster(cluster.uuid));
   const hasConfigDiagnosticsSnapshot = $derived.by(() =>
     lastCheck && !("errors" in lastCheck) ? hasLoadedDiagnosticsScope(lastCheck, "config") : false,
   );
@@ -789,14 +800,89 @@
     queuedCardDiagnosticsScopes = [...queuedCardDiagnosticsScopes, scope];
   }
 
-  function requestCardDiagnostics(scope: CardDiagnosticsScope) {
-    if (scope === "config" && canShowConfigDiagnostics) return;
-    if (scope === "health" && canShowHealthDiagnostics) return;
-    if (scope === "infrastructure" && hasInfrastructureSnapshot) return;
+  const CHECK_SCOPES: CardDiagnosticsScope[] = ["config", "infrastructure", "health"];
+  const SECTION_GRID_CLASS = "grid grid-cols-1 items-start min-[900px]:grid-cols-2 2xl:grid-cols-3";
+
+  // Scopes a person asked for; their diagnostics run even where the automatic limit is 0.
+  const manualCardScopes = new Set<CardDiagnosticsScope>();
+
+  function checkSection(scope: CardDiagnosticsScope) {
+    if (scope === "infrastructure") infrastructureError = null;
+    if (activeCardDiagnosticsScope !== scope) manualCardScopes.add(scope);
     enqueueCardDiagnostics(scope);
   }
 
+  function checkAllSections() {
+    for (const scope of CHECK_SCOPES) checkSection(scope);
+  }
+
+  // Diagnostics the watcher runs on its own (drained from the queue or scheduled) cover both
+  // Configuration and Health; a run this card started covers only its own section.
+  const clusterDiagnosticsActivity = $derived($diagnosticsActivity[cluster.uuid] ?? null);
+  const sectionErrorRaw = $derived(
+    checkState.error ?? (lastCheck && "errors" in lastCheck ? lastCheck.errors : null) ?? null,
+  );
+  const sectionAuthBlocked = $derived(Boolean(sectionErrorRaw && isAuthError(sectionErrorRaw)));
+  let infrastructureError = $state<string | null>(null);
+
+  function sectionCheckedAt(scope: CardDiagnosticsScope): number | null {
+    if (!lastCheck || "errors" in lastCheck) return null;
+    if (scope !== "infrastructure") return getDiagnosticsScopeLoadedAt(lastCheck, scope) || null;
+    return oldestCheckTime([
+      lastCheck.ingressStatus?.updatedAt,
+      lastCheck.storageStatus?.updatedAt,
+      lastCheck.resourceQuotas?.updatedAt,
+      lastCheck.limitRanges?.updatedAt,
+      lastCheck.rbacOverview?.updatedAt,
+      lastCheck.serviceMesh?.updatedAt,
+      lastCheck.nodeUtilization?.updatedAt,
+    ]);
+  }
+
+  // A limit of 0 switches automatic Configuration and Health diagnostics off; a click still
+  // runs them. Infrastructure is not under this limit.
+  const autoChecksOff = $derived($clusterRuntimeBudget.maxConcurrentDiagnostics === 0);
+
+  function openFleetSettings() {
+    const panel = document.getElementById(FLEET_CONTROL_PLANE_ID);
+    if (!(panel instanceof HTMLDetailsElement)) return;
+    panel.open = true;
+    panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function sectionCheckState(scope: CardDiagnosticsScope, now: number): SectionCheckState {
+    const byWatcher = scope !== "infrastructure" && activeCardDiagnosticsScope === null;
+    const error =
+      scope === "infrastructure"
+        ? infrastructureError
+        : sectionErrorRaw
+          ? humanizeClusterError(sectionErrorRaw).title
+          : null;
+    return resolveSectionCheckState({
+      checking:
+        activeCardDiagnosticsScope === scope ||
+        (byWatcher && clusterDiagnosticsActivity === "running"),
+      queued:
+        queuedCardDiagnosticsScopes.includes(scope) ||
+        (scope !== "infrastructure" && clusterDiagnosticsActivity === "queued"),
+      error,
+      checkedAt: sectionCheckedAt(scope),
+      now,
+      autoChecksOff: scope !== "infrastructure" && autoChecksOff,
+    });
+  }
+
+  const configSectionState = $derived(sectionCheckState("config", nowTick));
+  const infrastructureSectionState = $derived(sectionCheckState("infrastructure", nowTick));
+  const healthSectionState = $derived(sectionCheckState("health", nowTick));
+  const allSectionsBusy = $derived(
+    [configSectionState, infrastructureSectionState, healthSectionState].every(
+      (state) => state.kind === "checking" || state.kind === "queued",
+    ),
+  );
+
   async function bootstrapCardDiagnostics(scope: CardDiagnosticsScope) {
+    const manual = manualCardScopes.delete(scope);
     if (scope === "infrastructure") {
       await bootstrapInfrastructureChecks();
       return;
@@ -805,6 +891,7 @@
       force: true,
       diagnostics: true,
       diagnosticsScope: scope,
+      manual,
     });
   }
 
@@ -834,6 +921,16 @@
     // Merge infrastructure results directly into the in-memory store
     // instead of updateClusterCheckPartially which rebuilds a full check
     // from cache and wipes existing diagnostics/workload data
+    if ([ingress, storage, quotas, limits, rbac, mesh, nodeUtil].every((result) => !result)) {
+      infrastructureError = "the cluster returned no infrastructure data";
+      return;
+    }
+    const current = $clusterHealthChecks[cluster.uuid];
+    if (!current || "errors" in current) {
+      infrastructureError = "refresh the cluster first, it has no data to add to";
+      return;
+    }
+    infrastructureError = null;
     clusterHealthChecks.update((checks) => {
       const existing = checks[cluster.uuid];
       if (!existing || "errors" in existing) return checks;
@@ -1262,280 +1359,271 @@
         {/if}
       </div>
     {/if}
-    {#if lastCheck}
-      <details
-        class="group px-6 mb-3"
-        open={sectionOpen.workloads}
-        ontoggle={(e) => toggleSection("workloads", e)}
-      >
-        <summary class="flex items-center justify-between cursor-pointer py-1">
-          <span>Workloads</span>
-          <ChevronDown class="w-4 h-4 transition-transform group-open:rotate-180" />
-        </summary>
+    <!-- A wide card lays its sections out in columns instead of one long narrow strip. -->
+    <div class={SECTION_GRID_CLASS}>
+      {#if lastCheck}
+        <div>
+          <details
+            class="group px-6 mb-3"
+            open={sectionOpen.workloads}
+            ontoggle={(e) => toggleSection("workloads", e)}
+          >
+            <summary class="flex items-center justify-between cursor-pointer py-1">
+              <span>Workloads</span>
+              <ChevronDown class="w-4 h-4 transition-transform group-open:rotate-180" />
+            </summary>
 
-        {#if !lastCheck && isRefreshLoading}
-          {#each { length: 4 } as _}
-            <div class="h-4 w-full animate-pulse rounded-full bg-gray-300 mb-2"></div>
-          {/each}
-        {:else if lastCheck}
-          <div>
-            <div
-              class="cursor-pointer"
-              onclick={(e) => goToWorkloads("deployments")}
-              onkeydown={(e) => handleKeypress(e, () => goToWorkloads("deployments"))}
-              role="button"
-              tabindex="0"
-            >
-              <DeploymentsCount deployments={deploymentsCount} />
-            </div>
-            <div
-              class="cursor-pointer"
-              onclick={(e) => goToWorkloads("replicasets")}
-              onkeydown={(e) => handleKeypress(e, () => goToWorkloads("replicasets"))}
-              role="button"
-              tabindex="0"
-            >
-              <ReplicasetsCount replicaSets={replicaSetsCount} />
-            </div>
-            <div
-              class="cursor-pointer"
-              onclick={(e) => goToWorkloads("statefulsets")}
-              onkeydown={(e) => handleKeypress(e, () => goToWorkloads("statefulsets"))}
-              role="button"
-              tabindex="0"
-            >
-              <StatefulsetsCount statefulSets={statefulSetsCount} />
-            </div>
-            <div
-              class="cursor-pointer"
-              onclick={(e) => goToWorkloads("daemonsets")}
-              onkeydown={(e) => handleKeypress(e, () => goToWorkloads("daemonsets"))}
-              role="button"
-              tabindex="0"
-            >
-              <DaemonsetsCount daemonSets={daemonSetsCount} />
-            </div>
-            <div
-              class="cursor-pointer"
-              onclick={(e) => goToWorkloads("jobs")}
-              onkeydown={(e) => handleKeypress(e, () => goToWorkloads("jobs"))}
-              role="button"
-              tabindex="0"
-            >
-              <JobsCount jobs={jobsCount} />
-            </div>
-            <div
-              class="cursor-pointer"
-              onclick={(e) => goToWorkloads("jobs")}
-              onkeydown={(e) => handleKeypress(e, () => goToWorkloads("jobs"))}
-              role="button"
-              tabindex="0"
-            >
-              <CronjobsTotal cronJobs={cronJobCount} />
-            </div>
-            <div
-              class="cursor-pointer"
-              onclick={(e) => goToWorkloads("pods")}
-              onkeydown={(e) => handleKeypress(e, () => goToWorkloads("pods"))}
-              role="button"
-              tabindex="0"
-            >
-              <PodsCount pods={podsCount} />
-            </div>
-            <div
-              class="cursor-pointer"
-              onclick={(e) => goToWorkloads("nodesstatus")}
-              onkeydown={(e) => handleKeypress(e, () => goToWorkloads("nodesstatus"))}
-              role="button"
-              tabindex="0"
-            >
-              <NodesCount ready={nodesReadyCount} total={nodesTotalCount} />
-            </div>
-          </div>
-        {/if}
-      </details>
-      <NamespacesList namespaces={nameSpaacesList} />
-    {/if}
-    <details
-      class="group px-6 mb-3"
-      open={sectionOpen.security}
-      ontoggle={(e) => toggleSection("security", e)}
-    >
-      <summary class="flex items-center justify-between cursor-pointer py-1">
-        <span>Security & Compliance</span>
-        <ChevronDown class="w-4 h-4 transition-transform group-open:rotate-180" />
-      </summary>
-      <div class="pt-2 text-sm">
-        <div
-          class="pl-1 flex justify-between items-center gap-2 mb-1 cursor-pointer"
-          onclick={(e) => goToWorkloads("armorhub")}
-          onkeydown={(e) => handleKeypress(e, () => goToWorkloads("armorhub"))}
-          role="button"
-          tabindex="0"
-        >
-          <span>KubeArmor</span>
-          <Badge
-            class="text-white {armorSummary?.status === 'ok' ? 'bg-emerald-600' : 'bg-slate-500'}"
-          >
-            {armorSummary?.status === "ok" ? "detected" : "not detected"}
-          </Badge>
+            {#if !lastCheck && isRefreshLoading}
+              {#each { length: 4 } as _}
+                <div class="h-4 w-full animate-pulse rounded-full bg-gray-300 mb-2"></div>
+              {/each}
+            {:else if lastCheck}
+              <div>
+                <div
+                  class="cursor-pointer"
+                  onclick={(e) => goToWorkloads("deployments")}
+                  onkeydown={(e) => handleKeypress(e, () => goToWorkloads("deployments"))}
+                  role="button"
+                  tabindex="0"
+                >
+                  <DeploymentsCount deployments={deploymentsCount} />
+                </div>
+                <div
+                  class="cursor-pointer"
+                  onclick={(e) => goToWorkloads("replicasets")}
+                  onkeydown={(e) => handleKeypress(e, () => goToWorkloads("replicasets"))}
+                  role="button"
+                  tabindex="0"
+                >
+                  <ReplicasetsCount replicaSets={replicaSetsCount} />
+                </div>
+                <div
+                  class="cursor-pointer"
+                  onclick={(e) => goToWorkloads("statefulsets")}
+                  onkeydown={(e) => handleKeypress(e, () => goToWorkloads("statefulsets"))}
+                  role="button"
+                  tabindex="0"
+                >
+                  <StatefulsetsCount statefulSets={statefulSetsCount} />
+                </div>
+                <div
+                  class="cursor-pointer"
+                  onclick={(e) => goToWorkloads("daemonsets")}
+                  onkeydown={(e) => handleKeypress(e, () => goToWorkloads("daemonsets"))}
+                  role="button"
+                  tabindex="0"
+                >
+                  <DaemonsetsCount daemonSets={daemonSetsCount} />
+                </div>
+                <div
+                  class="cursor-pointer"
+                  onclick={(e) => goToWorkloads("jobs")}
+                  onkeydown={(e) => handleKeypress(e, () => goToWorkloads("jobs"))}
+                  role="button"
+                  tabindex="0"
+                >
+                  <JobsCount jobs={jobsCount} />
+                </div>
+                <div
+                  class="cursor-pointer"
+                  onclick={(e) => goToWorkloads("jobs")}
+                  onkeydown={(e) => handleKeypress(e, () => goToWorkloads("jobs"))}
+                  role="button"
+                  tabindex="0"
+                >
+                  <CronjobsTotal cronJobs={cronJobCount} />
+                </div>
+                <div
+                  class="cursor-pointer"
+                  onclick={(e) => goToWorkloads("pods")}
+                  onkeydown={(e) => handleKeypress(e, () => goToWorkloads("pods"))}
+                  role="button"
+                  tabindex="0"
+                >
+                  <PodsCount pods={podsCount} />
+                </div>
+                <div
+                  class="cursor-pointer"
+                  onclick={(e) => goToWorkloads("nodesstatus")}
+                  onkeydown={(e) => handleKeypress(e, () => goToWorkloads("nodesstatus"))}
+                  role="button"
+                  tabindex="0"
+                >
+                  <NodesCount ready={nodesReadyCount} total={nodesTotalCount} />
+                </div>
+              </div>
+            {/if}
+          </details>
+          <NamespacesList namespaces={nameSpaacesList} />
         </div>
-        <div
-          class="pl-1 flex justify-between items-center gap-2 mb-1 cursor-pointer"
-          onclick={(e) => goToWorkloads("compliancehub")}
-          onkeydown={(e) => handleKeypress(e, () => goToWorkloads("compliancehub"))}
-          role="button"
-          tabindex="0"
-        >
-          <span>Compliance Hub</span>
-          <Badge
-            class="text-white {complianceProblemCount > 0
-              ? 'bg-amber-600'
-              : complianceSummaryStatus === 'ok'
-                ? 'bg-emerald-600'
-                : 'bg-slate-500'}"
-          >
-            {complianceProblemCount > 0 ? `${complianceProblemCount} findings` : "no findings"}
-          </Badge>
-        </div>
-        <div
-          class="pl-1 flex justify-between items-center gap-2 mb-1 cursor-pointer"
-          onclick={(e) => goToWorkloads("trivyhub")}
-          onkeydown={(e) => handleKeypress(e, () => goToWorkloads("trivyhub"))}
-          role="button"
-          tabindex="0"
-        >
-          <span>Trivy</span>
-          <Badge
-            class="text-white {trivySummary?.status === 'ok' ? 'bg-emerald-600' : 'bg-slate-500'}"
-          >
-            {trivySummary?.status === "ok" ? "detected" : "not detected"}
-          </Badge>
-        </div>
-      </div>
-    </details>
-    <details
-      class="group px-6 mb-3"
-      open={sectionOpen.observability}
-      ontoggle={(e) => toggleSection("observability", e)}
-    >
-      <summary class="flex items-center justify-between cursor-pointer py-1">
-        <span>Observability</span>
-        <ChevronDown class="w-4 h-4 transition-transform group-open:rotate-180" />
-      </summary>
-      <div class="pt-2 text-sm">
-        <div
-          class="pl-1 flex justify-between items-center gap-2 mb-1 cursor-pointer"
-          onclick={(e) => goToWorkloads("alertshub")}
-          onkeydown={(e) => handleKeypress(e, () => goToWorkloads("alertshub"))}
-          role="button"
-          tabindex="0"
-        >
-          <span>Cluster Alerts</span>
-          {#if disconnected}
-            <!-- 0 would be a claim: the alerts could not be read. -->
-            <Badge class="text-white bg-slate-500">Not checked</Badge>
-          {:else}
-            <Badge class="text-white {activeAlertsCount > 0 ? 'bg-amber-600' : 'bg-emerald-600'}">
-              {activeAlertsCount} active
-            </Badge>
-          {/if}
-        </div>
-        <div
-          class="pl-1 flex justify-between items-center gap-2 mb-1 cursor-pointer"
-          onclick={(e) => goToWorkloads("metricssources")}
-          onkeydown={(e) => handleKeypress(e, () => goToWorkloads("metricssources"))}
-          role="button"
-          tabindex="0"
-        >
-          <span>Metrics Sources</span>
-          <Badge
-            class="text-white {metricsTotalCount > 0 && metricsAvailableCount === metricsTotalCount
-              ? 'bg-emerald-600'
-              : 'bg-amber-600'}"
-          >
-            {metricsAvailableCount}/{metricsTotalCount}
-          </Badge>
-        </div>
-      </div>
-    </details>
-    {#if effectiveLinter}
+      {/if}
       <details
         class="group px-6 mb-3"
-        open={sectionOpen.configuration}
-        ontoggle={(e) => toggleSection("configuration", e)}
+        open={sectionOpen.security}
+        ontoggle={(e) => toggleSection("security", e)}
       >
         <summary class="flex items-center justify-between cursor-pointer py-1">
-          <span>Configuration check</span>
+          <span>Security & Compliance</span>
           <ChevronDown class="w-4 h-4 transition-transform group-open:rotate-180" />
         </summary>
-        {#if !canShowConfigDiagnostics}
-          {@const diagnosticErrorRaw = checkState.error ?? lastCheck?.errors ?? ""}
-          {@const diagnosticError = diagnosticErrorRaw
-            ? humanizeClusterError(diagnosticErrorRaw)
-            : null}
-          {@const isAuthBlocking = Boolean(diagnosticErrorRaw && isAuthError(diagnosticErrorRaw))}
+        <div class="pt-2 text-sm">
           <div
-            class="mt-2 flex flex-col gap-2 rounded-lg border {diagnosticError
-              ? 'border-rose-300 bg-rose-100/95 text-rose-950'
-              : 'border-amber-300 bg-amber-100/95 text-amber-950'} px-3 py-2.5 text-sm font-medium leading-5 shadow-sm"
+            class="pl-1 flex justify-between items-center gap-2 mb-1 cursor-pointer"
+            onclick={(e) => goToWorkloads("armorhub")}
+            onkeydown={(e) => handleKeypress(e, () => goToWorkloads("armorhub"))}
+            role="button"
+            tabindex="0"
           >
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0 pr-2">
-                {#if diagnosticError}
-                  <div class="font-semibold">{diagnosticError.title}</div>
-                  <div class="text-xs font-normal opacity-80 mt-0.5">
-                    {diagnosticError.detail}
-                  </div>
-                  {#if isAuthBlocking}
-                    <a
-                      href="/cluster-manager"
-                      class="mt-1 inline-flex items-center gap-1 text-xs font-semibold underline decoration-dotted underline-offset-2 hover:opacity-80"
-                    >
-                      Open Cluster Manager to refresh credentials →
-                    </a>
-                  {/if}
-                {:else}
-                  <div>Configuration diagnostics are not loaded yet.</div>
-                  <div class="text-xs font-normal opacity-80">
-                    Fleet policy allows up to {effectiveRuntimeBudget.maxConcurrentDiagnostics} diagnostics
-                    at once.
-                  </div>
-                {/if}
-              </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                class="h-8 shrink-0 border-current bg-white px-2.5 text-xs font-semibold {diagnosticError
-                  ? 'text-rose-950'
-                  : 'text-amber-950'} hover:bg-slate-50"
-                disabled={isAuthBlocking}
-                onclick={() => requestCardDiagnostics("config")}
-                title={isAuthBlocking
-                  ? "Fix credentials first - the API server is rejecting this kubeconfig"
-                  : "Run kubectl + helm scans needed for Configuration checks"}
-              >
-                {#if activeCardDiagnosticsScope === "config"}
-                  Loading<LoadingDots />
-                {:else if isDiagnosticsScopeQueued("config")}
-                  Queued by policy
-                {:else if diagnosticError}
-                  Retry
-                {:else}
-                  Load diagnostics
-                {/if}
-              </Button>
-            </div>
-            {#if diagnosticErrorRaw && !isAuthBlocking}
-              <details class="text-xs font-normal opacity-80">
-                <summary class="cursor-pointer">Show raw error</summary>
-                <pre
-                  class="mt-1 max-h-24 overflow-auto whitespace-pre-wrap rounded bg-white/60 p-1.5 text-xs leading-snug">{diagnosticErrorRaw}</pre>
-              </details>
+            <span>KubeArmor</span>
+            <Badge
+              class="text-white {armorSummary?.status === 'ok' ? 'bg-emerald-600' : 'bg-slate-500'}"
+            >
+              {armorSummary?.status === "ok" ? "detected" : "not detected"}
+            </Badge>
+          </div>
+          <div
+            class="pl-1 flex justify-between items-center gap-2 mb-1 cursor-pointer"
+            onclick={(e) => goToWorkloads("compliancehub")}
+            onkeydown={(e) => handleKeypress(e, () => goToWorkloads("compliancehub"))}
+            role="button"
+            tabindex="0"
+          >
+            <span>Compliance Hub</span>
+            <Badge
+              class="text-white {complianceProblemCount > 0
+                ? 'bg-amber-600'
+                : complianceSummaryStatus === 'ok'
+                  ? 'bg-emerald-600'
+                  : 'bg-slate-500'}"
+            >
+              {complianceProblemCount > 0 ? `${complianceProblemCount} findings` : "no findings"}
+            </Badge>
+          </div>
+          <div
+            class="pl-1 flex justify-between items-center gap-2 mb-1 cursor-pointer"
+            onclick={(e) => goToWorkloads("trivyhub")}
+            onkeydown={(e) => handleKeypress(e, () => goToWorkloads("trivyhub"))}
+            role="button"
+            tabindex="0"
+          >
+            <span>Trivy</span>
+            <Badge
+              class="text-white {trivySummary?.status === 'ok' ? 'bg-emerald-600' : 'bg-slate-500'}"
+            >
+              {trivySummary?.status === "ok" ? "detected" : "not detected"}
+            </Badge>
+          </div>
+        </div>
+      </details>
+      <details
+        class="group px-6 mb-3"
+        open={sectionOpen.observability}
+        ontoggle={(e) => toggleSection("observability", e)}
+      >
+        <summary class="flex items-center justify-between cursor-pointer py-1">
+          <span>Observability</span>
+          <ChevronDown class="w-4 h-4 transition-transform group-open:rotate-180" />
+        </summary>
+        <div class="pt-2 text-sm">
+          <div
+            class="pl-1 flex justify-between items-center gap-2 mb-1 cursor-pointer"
+            onclick={(e) => goToWorkloads("alertshub")}
+            onkeydown={(e) => handleKeypress(e, () => goToWorkloads("alertshub"))}
+            role="button"
+            tabindex="0"
+          >
+            <span>Cluster Alerts</span>
+            {#if disconnected}
+              <!-- 0 would be a claim: the alerts could not be read. -->
+              <Badge class="text-white bg-slate-500">Not checked</Badge>
+            {:else}
+              <Badge class="text-white {activeAlertsCount > 0 ? 'bg-amber-600' : 'bg-emerald-600'}">
+                {activeAlertsCount} active
+              </Badge>
             {/if}
           </div>
-        {/if}
-        <div>
+          <div
+            class="pl-1 flex justify-between items-center gap-2 mb-1 cursor-pointer"
+            onclick={(e) => goToWorkloads("metricssources")}
+            onkeydown={(e) => handleKeypress(e, () => goToWorkloads("metricssources"))}
+            role="button"
+            tabindex="0"
+          >
+            <span>Metrics Sources</span>
+            <Badge
+              class="text-white {metricsTotalCount > 0 &&
+              metricsAvailableCount === metricsTotalCount
+                ? 'bg-emerald-600'
+                : 'bg-amber-600'}"
+            >
+              {metricsAvailableCount}/{metricsTotalCount}
+            </Badge>
+          </div>
+        </div>
+      </details>
+    </div>
+    {#if effectiveLinter}
+      <div
+        class="px-6 mb-2 flex flex-wrap items-center justify-between gap-2"
+        data-testid="cluster-checks-toolbar"
+      >
+        <span class="font-medium">Checks</span>
+        <Button
+          size="sm"
+          variant="outline"
+          class="h-7 shrink-0 px-2.5 text-xs"
+          data-testid="cluster-checks-check-all"
+          disabled={sectionAuthBlocked || allSectionsBusy}
+          title={sectionAuthBlocked
+            ? "Fix credentials first - the API server is rejecting this kubeconfig"
+            : "Check Configuration, Infrastructure and Health"}
+          onclick={checkAllSections}
+        >
+          Check all
+        </Button>
+      </div>
+      {#snippet autoOffBody()}
+        <p class="pb-2 pl-1 text-sm text-slate-600 dark:text-slate-300">
+          Not checked yet. Checks do not run on their own. Click "Check now" or change the mode in
+          <button
+            type="button"
+            class="font-semibold underline decoration-dotted underline-offset-2 hover:opacity-80"
+            data-testid="cluster-checks-fleet-settings"
+            onclick={openFleetSettings}>Fleet settings</button
+          >.
+        </p>
+      {/snippet}
+      <div class={SECTION_GRID_CLASS}>
+        <ClusterCheckSection
+          title="Configuration check"
+          testId="cluster-section-configuration"
+          open={sectionOpen.configuration}
+          state={configSectionState}
+          now={nowTick}
+          onToggle={(open) => setSectionOpen("configuration", open)}
+          onAction={() => checkSection("config")}
+          placeholder={autoChecksOff ? autoOffBody : undefined}
+          actionDisabled={sectionAuthBlocked}
+          actionTitle={sectionAuthBlocked
+            ? "Fix credentials first - the API server is rejecting this kubeconfig"
+            : "Run the kubectl and helm scans behind the Configuration checks"}
+        >
+          {#snippet notice()}
+            {#if sectionAuthBlocked}
+              <a
+                href="/cluster-manager"
+                class="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-rose-700 underline decoration-dotted underline-offset-2 hover:opacity-80 dark:text-rose-300"
+              >
+                Open Cluster Manager to refresh credentials
+              </a>
+            {:else if sectionErrorRaw}
+              <details class="mb-1 text-xs text-slate-600 dark:text-slate-300">
+                <summary class="cursor-pointer">Show raw error</summary>
+                <pre
+                  class="mt-1 max-h-24 overflow-auto whitespace-pre-wrap rounded bg-white/60 p-1.5 text-xs leading-snug dark:bg-slate-800/60">{sectionErrorRaw}</pre>
+              </details>
+            {/if}
+          {/snippet}
           <ResourcesHygiene report={resourcesHygiene} clusterId={cluster.uuid} />
           <HpaStatus report={hpaStatus} clusterId={cluster.uuid} />
           <ProbesHealth report={probesHealth} clusterId={cluster.uuid} />
@@ -1548,45 +1636,18 @@
           <NetworkIsolation report={networkIsolation} clusterId={cluster.uuid} />
           <SecretsHygiene report={secretsHygiene} clusterId={cluster.uuid} />
           <SecurityHardening report={securityHardening} clusterId={cluster.uuid} />
-        </div>
-      </details>
-      <details
-        class="group px-6 mb-3"
-        open={sectionOpen.infrastructure}
-        ontoggle={(e) => toggleSection("infrastructure", e)}
-      >
-        <summary class="flex items-center justify-between cursor-pointer py-1">
-          <span>Infrastructure</span>
-          <ChevronDown class="w-4 h-4 transition-transform group-open:rotate-180" />
-        </summary>
-        {#if !hasInfrastructureSnapshot}
-          <div
-            class="mt-2 flex items-center justify-between gap-3 rounded-lg border border-teal-300 bg-teal-100/95 px-3 py-2.5 text-sm font-medium leading-5 text-teal-950 shadow-sm"
-          >
-            <div class="pr-2">
-              <div>Infrastructure checks are not loaded yet.</div>
-              <div class="text-xs font-normal text-teal-900/80">
-                Fleet policy allows up to {effectiveRuntimeBudget.maxConcurrentDiagnostics} diagnostics
-                at once.
-              </div>
-            </div>
-            <Button
-              size="sm"
-              variant="secondary"
-              class="h-8 shrink-0 border-teal-400 bg-white px-2.5 text-xs font-semibold text-teal-950 hover:bg-teal-50"
-              onclick={() => requestCardDiagnostics("infrastructure")}
-            >
-              {#if activeCardDiagnosticsScope === "infrastructure"}
-                Loading<LoadingDots />
-              {:else if isDiagnosticsScopeQueued("infrastructure")}
-                Queued by policy
-              {:else}
-                Load infrastructure
-              {/if}
-            </Button>
-          </div>
-        {/if}
-        <div>
+        </ClusterCheckSection>
+        <ClusterCheckSection
+          title="Infrastructure"
+          testId="cluster-section-infrastructure"
+          open={sectionOpen.infrastructure}
+          state={infrastructureSectionState}
+          now={nowTick}
+          onToggle={(open) => setSectionOpen("infrastructure", open)}
+          onAction={() => checkSection("infrastructure")}
+          actionDisabled={sectionAuthBlocked}
+          actionTitle="Read ingress, storage, quotas, RBAC, service mesh and node use"
+        >
           <IngressStatus report={ingressStatus} clusterId={cluster.uuid} />
           <StorageStatus report={storageStatus} clusterId={cluster.uuid} />
           <NodeUtilizationStatus report={nodeUtilization} clusterId={cluster.uuid} />
@@ -1595,91 +1656,64 @@
           <RbacOverviewStatus report={rbacOverview} clusterId={cluster.uuid} />
           <ServiceMeshStatus report={serviceMesh} clusterId={cluster.uuid} />
           <ImageFreshnessStatus report={imageFreshness} />
-        </div>
-      </details>
-      {#if lastCheck}
-        <details
-          class="group px-6 mb-3"
+        </ClusterCheckSection>
+        <ClusterCheckSection
+          title="Health checks"
+          testId="cluster-section-health"
           open={sectionOpen.health}
-          ontoggle={(e) => toggleSection("health", e)}
+          state={healthSectionState}
+          now={nowTick}
+          onToggle={(open) => setSectionOpen("health", open)}
+          onAction={() => checkSection("health")}
+          placeholder={autoChecksOff ? autoOffBody : undefined}
+          actionDisabled={sectionAuthBlocked}
+          actionTitle={sectionAuthBlocked
+            ? "Fix credentials first - the API server is rejecting this kubeconfig"
+            : "Run the API server, certificate, event and probe checks"}
         >
-          <summary class="flex items-center justify-between cursor-pointer py-1">
-            <span>Health checks</span>
-            <ChevronDown class="w-4 h-4 transition-transform group-open:rotate-180" />
-          </summary>
-          {#if !canShowHealthDiagnostics}
-            <div
-              class="mt-2 flex items-center justify-between gap-3 rounded-lg border border-sky-300 bg-sky-100/95 px-3 py-2.5 text-sm font-medium leading-5 text-sky-950 shadow-sm"
-            >
-              <div class="pr-2">
-                <div>Health diagnostics are not loaded yet.</div>
-                <div class="text-xs font-normal text-sky-900/80">
-                  Fleet policy allows up to {effectiveRuntimeBudget.maxConcurrentDiagnostics} diagnostics
-                  at once.
-                </div>
-              </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                class="h-8 shrink-0 border-sky-400 bg-white px-2.5 text-xs font-semibold text-sky-950 hover:bg-sky-50"
-                onclick={() => requestCardDiagnostics("health")}
-              >
-                {#if activeCardDiagnosticsScope === "health"}
-                  Loading<LoadingDots />
-                {:else if isDiagnosticsScopeQueued("health")}
-                  Queued by policy
-                {:else}
-                  Load diagnostics
-                {/if}
-              </Button>
-            </div>
-          {/if}
-
-          <div>
-            <div
-              class="pl-1 flex justify-between items-center gap-2 mb-1 text-sm cursor-pointer"
-              onclick={handlePodsClick}
-              onkeydown={(e) => handleKeypress(e, handlePodsClick)}
-              role="button"
-              tabindex="0"
-            >
-              <PodrestartsCount {podRestarts} />
-            </div>
-            <div
-              class="pl-1 flex justify-between items-center gap-2 mb-1 text-sm cursor-pointer"
-              onclick={(e) => goToWorkloads("cronjobshealth")}
-              onkeydown={(e) => handleKeypress(e, () => goToWorkloads("cronjobshealth"))}
-              role="button"
-              tabindex="0"
-            >
-              <CronjobsCount {cronJobCount} {cronJobsHealth} />
-            </div>
-            <div
-              class="pl-1 flex justify-between items-center gap-2 mb-1 text-sm cursor-pointer"
-              onclick={handleNodesClick}
-              onkeydown={(e) => handleKeypress(e, handleNodesClick)}
-              role="button"
-              tabindex="0"
-            >
-              <NodesStatus checks={lastCheck as ClusterHealthChecks} />
-            </div>
-            <CertificatesHealth health={certificatesHealth} clusterId={cluster.uuid} />
-            <PodIssues health={podIssues} clusterId={cluster.uuid} />
-            <WarningEvents health={warningEvents} clusterId={cluster.uuid} />
-            <BlackboxProbes health={blackboxProbes} clusterId={cluster.uuid} />
-            {#if lastCheck && "metricsChecks" in lastCheck}
-              {#each Object.values(sortedMetrics) as metric (metric.title)}
-                <MetricsStatus metrics={metric} clusterId={cluster.uuid} onRefresh={refreshData} />
-              {/each}
-            {/if}
-            <ApiServerHealth health={apiServerHealth} />
-            <ApiServerLatency health={apiServerLatency} clusterId={cluster.uuid} />
-            <AdmissionWebhooks health={admissionWebhooks} clusterId={cluster.uuid} />
-            <ApfHealth health={apfHealth} clusterId={cluster.uuid} />
-            <EtcdHealth health={etcdHealth} clusterId={cluster.uuid} />
+          <div
+            class="pl-1 flex justify-between items-center gap-2 mb-1 text-sm cursor-pointer"
+            onclick={handlePodsClick}
+            onkeydown={(e) => handleKeypress(e, handlePodsClick)}
+            role="button"
+            tabindex="0"
+          >
+            <PodrestartsCount {podRestarts} />
           </div>
-        </details>
-      {/if}
+          <div
+            class="pl-1 flex justify-between items-center gap-2 mb-1 text-sm cursor-pointer"
+            onclick={(e) => goToWorkloads("cronjobshealth")}
+            onkeydown={(e) => handleKeypress(e, () => goToWorkloads("cronjobshealth"))}
+            role="button"
+            tabindex="0"
+          >
+            <CronjobsCount {cronJobCount} {cronJobsHealth} />
+          </div>
+          <div
+            class="pl-1 flex justify-between items-center gap-2 mb-1 text-sm cursor-pointer"
+            onclick={handleNodesClick}
+            onkeydown={(e) => handleKeypress(e, handleNodesClick)}
+            role="button"
+            tabindex="0"
+          >
+            <NodesStatus checks={lastCheck as ClusterHealthChecks} />
+          </div>
+          <CertificatesHealth health={certificatesHealth} clusterId={cluster.uuid} />
+          <PodIssues health={podIssues} clusterId={cluster.uuid} />
+          <WarningEvents health={warningEvents} clusterId={cluster.uuid} />
+          <BlackboxProbes health={blackboxProbes} clusterId={cluster.uuid} />
+          {#if lastCheck && "metricsChecks" in lastCheck}
+            {#each Object.values(sortedMetrics) as metric (metric.title)}
+              <MetricsStatus metrics={metric} clusterId={cluster.uuid} onRefresh={refreshData} />
+            {/each}
+          {/if}
+          <ApiServerHealth health={apiServerHealth} />
+          <ApiServerLatency health={apiServerLatency} clusterId={cluster.uuid} />
+          <AdmissionWebhooks health={admissionWebhooks} clusterId={cluster.uuid} />
+          <ApfHealth health={apfHealth} clusterId={cluster.uuid} />
+          <EtcdHealth health={etcdHealth} clusterId={cluster.uuid} />
+        </ClusterCheckSection>
+      </div>
       <div class="px-6 mb-3 cursor-pointer">
         <ClusterHealthScore checks={scoredChecks} />
       </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { countNoun } from "$shared/lib/count-noun";
   import { Button } from "$shared/ui/button";
   import * as Popover from "$shared/ui/popover";
   import * as Table from "$shared/ui/table";
@@ -41,7 +42,7 @@
 
   function formatDays(days?: number): string {
     if (days === undefined || !Number.isFinite(days)) return "-";
-    return `${Math.floor(days)} days`;
+    return countNoun(Math.floor(days), "day");
   }
 
   async function refreshCertificatesNow() {
