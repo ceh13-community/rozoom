@@ -1,8 +1,3 @@
-export const DEBUG_SHELL_IMAGE_CANDIDATES = [
-  "dtzar/helm-kubectl:3.14.4",
-  "nicolaka/netshoot:latest",
-] as const;
-
 export const METRICS_SERVER_INSTALL_PROFILES = {
   standard: {
     id: "standard",
