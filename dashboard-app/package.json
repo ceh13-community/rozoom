@@ -13,6 +13,7 @@
     "surface:write": "node ./scripts/surface-inventory.mjs --write",
     "licenses:check": "node ./scripts/third-party-licenses.mjs --check",
     "licenses:write": "node ./scripts/third-party-licenses.mjs --write",
+    "catalog:repos": "node ./scripts/helm-catalog-repos.mjs",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "tauri",
     "tauri:dev:rozoom": "VITE_ENABLE_WORKSPACE_DEBUG_PANEL=true VITE_ENABLE_RUNTIME_FILE_LOGS=true VITE_ENABLE_DEVTOOLS_CONSOLE=true VITE_ENABLE_PODS_STREAM_WATCH=true tauri dev",

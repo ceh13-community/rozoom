@@ -1,0 +1,41 @@
+name: Helm catalog repositories
+
+# Network check: every chart the in-app Helm catalog offers must still be
+# reachable (repository index answers and lists the chart, or the OCI
+# reference has tags). Upstreams move their chart repositories without
+# notice, so besides catalog changes this also runs weekly and on demand
+# before a release. Kept out of pr_checks, which stays hermetic. Curated
+# installs in shared/api/helm.ts carry their own copy of some repository
+# addresses; a unit test in pr_checks keeps it equal to the catalog.
+
+on:
+  pull_request:
+    paths:
+      - "dashboard-app/src/lib/widgets/cluster/ui/helm-catalog-panel.svelte"
+      - "dashboard-app/src/lib/shared/api/helm.ts"
+      - "dashboard-app/scripts/helm-catalog-repos.mjs"
+      - ".github/workflows/helm-catalog-repos.yml"
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  catalog-repos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ./dashboard-app
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Check chart repositories
+        run: pnpm run catalog:repos
