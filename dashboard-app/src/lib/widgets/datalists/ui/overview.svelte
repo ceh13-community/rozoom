@@ -1224,7 +1224,11 @@
     }
   }
 
-  async function loadClusterHealthScore(token: RefreshRunToken = activeRefreshToken) {
+  // manual: a person clicked for this, so the diagnostics run even where automatic ones are off.
+  async function loadClusterHealthScore(
+    token: RefreshRunToken = activeRefreshToken,
+    { manual = false }: { manual?: boolean } = {},
+  ) {
     if (!data?.slug) return;
     const clusterId = data.slug;
     const startedAt = Date.now();
@@ -1258,6 +1262,7 @@
                   force: true,
                   diagnostics: true,
                   diagnosticsScope: scope,
+                  manual,
                 }),
               );
             }
@@ -1526,7 +1531,7 @@
     topRisksRefreshing = true;
     markOverviewSyncLoading(clusterId);
     try {
-      await loadClusterHealthScore(token);
+      await loadClusterHealthScore(token, { manual: true });
       if (!isRefreshTokenActive(token, clusterId)) return;
       persistOverviewSnapshot(scopeKey);
       showingCachedOverview = false;

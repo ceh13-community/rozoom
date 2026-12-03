@@ -168,10 +168,11 @@ test("with automatic checks off a section says so, and Check now still runs the 
   await expect(state).toHaveText("Automatic checks are off");
   await expect(action).toHaveText("Check now");
   await expect(card).not.toContainText("Queued");
-  // Infrastructure is not under the diagnostics limit and keeps its own states.
-  await expect(card.getByTestId("cluster-section-infrastructure-state")).not.toHaveText(
+  // Infrastructure does not read the cluster on its own either.
+  await expect(card.getByTestId("cluster-section-infrastructure-state")).toHaveText(
     "Automatic checks are off",
   );
+  await expect(card.getByTestId("cluster-section-infrastructure-action")).toHaveText("Check now");
 
   // The open section explains it and leads to where the mode is changed.
   await card.locator("#cluster-section-configuration-heading").click();

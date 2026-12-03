@@ -851,6 +851,26 @@ describe("watchers.ts", () => {
       expect(get(diagnosticsActivity)).toEqual({});
     });
 
+    it("does not start automatic diagnostics on an open cluster at a limit of 0", async () => {
+      setClusterRuntimeBudget({ maxConcurrentDiagnostics: 0, maxConcurrentConnections: 3 });
+      vi.mocked(collectClusterData).mockResolvedValue({} as any);
+      // An open cluster lifts the limit to 1, so the run would start straight away, not queue.
+      setClusterRuntimeContext({ activeClusterId: clusterId1, diagnosticsEnabled: true });
+
+      await updateClusterHealthChecks(clusterId1, { force: true, diagnostics: true });
+
+      expect(collectClusterData).not.toHaveBeenCalled();
+      expect(get(diagnosticsActivity)).toEqual({});
+
+      await updateClusterHealthChecks(clusterId1, { force: true, diagnostics: true, manual: true });
+
+      expect(collectClusterData).toHaveBeenCalledTimes(1);
+      expect(collectClusterData).toHaveBeenCalledWith(
+        clusterId1,
+        expect.objectContaining({ mode: "dashboardDiagnostics" }),
+      );
+    });
+
     it("drops queued automatic diagnostics when the limit turns 0 before they start", async () => {
       const releaseFirst = holdFirstCluster();
 
