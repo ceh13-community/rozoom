@@ -362,13 +362,14 @@ export async function updateClusterHealthChecks(
     void writeRuntimeDebugLog("watchers", "skip_inflight", { clusterId, force });
     return;
   }
+  if (diagnostics && !manual && automaticDiagnosticsOff()) {
+    // Automatic diagnostics are off: nobody asked for this run, so it neither waits nor
+    // starts, also where an open cluster lifts the limit to 1.
+    void writeRuntimeDebugLog("watchers", "skip_auto_off", { clusterId, force });
+    publishDiagnosticsActivity();
+    return;
+  }
   if (busyWithRefresh || !canStartUpdateKind(updateKind, manual)) {
-    if (diagnostics && !manual && automaticDiagnosticsOff()) {
-      // Automatic diagnostics are off: waiting would only end in a run nobody asked for.
-      void writeRuntimeDebugLog("watchers", "skip_auto_off", { clusterId, force });
-      publishDiagnosticsActivity();
-      return;
-    }
     pendingClusters.add(clusterId);
     if (manual) manualPendingClusters.add(clusterId);
     if (diagnostics) {

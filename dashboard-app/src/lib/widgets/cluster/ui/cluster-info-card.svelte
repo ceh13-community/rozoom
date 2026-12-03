@@ -839,8 +839,7 @@
     ]);
   }
 
-  // A limit of 0 switches automatic Configuration and Health diagnostics off; a click still
-  // runs them. Infrastructure is not under this limit.
+  // A limit of 0 switches automatic checks off in every section; a click still runs them.
   const autoChecksOff = $derived($clusterRuntimeBudget.maxConcurrentDiagnostics === 0);
 
   function openFleetSettings() {
@@ -868,7 +867,7 @@
       error,
       checkedAt: sectionCheckedAt(scope),
       now,
-      autoChecksOff: scope !== "infrastructure" && autoChecksOff,
+      autoChecksOff,
     });
   }
 
@@ -956,6 +955,7 @@
   // Auto-queue infrastructure after first successful refresh
   $effect(() => {
     if (infrastructureAutoQueued) return;
+    if (!autoDiagnosticsEnabled || autoChecksOff) return;
     if (!lastCheck || "errors" in lastCheck) return;
     if (hasInfrastructureSnapshot) return;
     infrastructureAutoQueued = true;
@@ -1645,6 +1645,7 @@
           now={nowTick}
           onToggle={(open) => setSectionOpen("infrastructure", open)}
           onAction={() => checkSection("infrastructure")}
+          placeholder={autoChecksOff ? autoOffBody : undefined}
           actionDisabled={sectionAuthBlocked}
           actionTitle="Read ingress, storage, quotas, RBAC, service mesh and node use"
         >

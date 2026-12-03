@@ -47,4 +47,22 @@ describe("cluster info card diagnostics queue", () => {
       'const healthSectionState = $derived(sectionCheckState("health", nowTick));',
     );
   });
+
+  it("does not run the infrastructure reads on its own when automatic checks are off", () => {
+    const effect = source.match(
+      /\/\/ Auto-queue infrastructure[^\n]*\n\s*\$effect\(\(\) => \{([\s\S]*?)\n\s*\}\);/,
+    );
+    expect(effect?.[1]).toBeDefined();
+    const body = effect?.[1] ?? "";
+    const gate = body.indexOf("if (!autoDiagnosticsEnabled || autoChecksOff) return;");
+    expect(gate).toBeGreaterThan(-1);
+    expect(gate).toBeLessThan(body.indexOf('enqueueCardDiagnostics("infrastructure");'));
+    // The Infrastructure section says so, like Configuration and Health.
+    expect(source).toMatch(/now,\s+autoChecksOff,\s+\}\);/);
+    expect(source).not.toContain('scope !== "infrastructure" && autoChecksOff');
+    const infraSection = source.match(
+      /state=\{infrastructureSectionState\}((?:(?!<\/ClusterCheckSection>)[\s\S])*)<\/ClusterCheckSection>/,
+    );
+    expect(infraSection?.[1]).toContain("placeholder={autoChecksOff ? autoOffBody : undefined}");
+  });
 });

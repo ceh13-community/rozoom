@@ -28,4 +28,11 @@ describe("overview sync controls contract", () => {
     // (staleTimer setInterval for UI counter is OK - not a sync loop)
     expect(source).toContain("overviewSyncTimeout = setTimeout");
   });
+
+  it("marks the diagnostics behind Refresh Top Risks now as asked for, the sync loop not", () => {
+    const refreshNow = source.match(/async function refreshTopRisksNow\(\) \{([\s\S]*?)\n {2}\}/);
+    expect(refreshNow?.[1]).toContain("await loadClusterHealthScore(token, { manual: true });");
+    expect(source).toContain('runRefreshTask("health", () => loadClusterHealthScore(token))');
+    expect(source).toMatch(/diagnosticsScope: scope,\s+manual,\s+\}\),/);
+  });
 });
