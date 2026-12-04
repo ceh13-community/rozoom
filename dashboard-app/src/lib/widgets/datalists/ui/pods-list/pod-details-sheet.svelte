@@ -14,8 +14,8 @@
   import ScrollText from "@lucide/svelte/icons/scroll-text";
   import UserX from "@lucide/svelte/icons/user-x";
   import Trash from "@lucide/svelte/icons/trash";
-  import type { Writable } from "svelte/store";
-  import { tick } from "svelte";
+  import { get, type Writable } from "svelte/store";
+  import { tick, untrack } from "svelte";
   import { loadPodEvents, type PodEvent } from "$features/pod-details";
   import type { PodItem } from "$shared/model/clusters";
   import { getStringPodStatus } from "$entities/pod";
@@ -27,6 +27,7 @@
   import ResourceMetricsBadge from "../common/resource-metrics-badge.svelte";
   import DetailsEventsList from "../common/details-events-list.svelte";
   import DetailsExplainState from "../common/details-explain-state.svelte";
+  import { createTrailingThrottle } from "../common/workload-details-model";
   import DetailsSheetPortal from "$shared/ui/details-sheet-portal.svelte";
   import { trackCoreAction } from "$shared/analytics/wau-c";
 
@@ -193,32 +194,73 @@
     }
   });
 
+  // Events load when the panel opens, then follow the pod while it changes (the panel
+  // follows the list, and a crash loop changes the pod every few seconds): at most every
+  // 5 s, plus once after the last change.
+  let eventsKeyRequested: string | null = null;
+  let eventsVersionRequested: string | null = null;
+  const eventsReload = createTrailingThrottle(() => {
+    const pod = get(data);
+    if (pod) void refreshPodEvents(pod, { quiet: true });
+  }, 5_000);
+
   $effect(() => {
     const selected = $data;
     const open = $isOpen;
-    if (!open || !selected?.metadata?.name || !selected?.metadata?.namespace || !clusterId) {
-      podEvents = [];
-      eventsLoading = false;
-      eventsError = null;
-      return;
-    }
-    void refreshPodEvents(selected);
+    const name = selected?.metadata?.name;
+    const namespace = selected?.metadata?.namespace;
+    const key = open && name && namespace && clusterId ? `${clusterId}/${namespace}/${name}` : null;
+    const version =
+      (selected?.metadata as { resourceVersion?: string } | undefined)?.resourceVersion ?? "";
+    untrack(() => {
+      if (!key || !selected) {
+        eventsReload.cancel();
+        eventsKeyRequested = null;
+        podEvents = [];
+        eventsLoading = false;
+        eventsError = null;
+        return;
+      }
+      if (key !== eventsKeyRequested) {
+        eventsReload.cancel();
+        eventsReload.markRan();
+        eventsKeyRequested = key;
+        eventsVersionRequested = version;
+        void refreshPodEvents(selected);
+        return;
+      }
+      if (version !== eventsVersionRequested) {
+        eventsVersionRequested = version;
+        eventsReload.call();
+      }
+    });
   });
 
-  async function refreshPodEvents(pod: Partial<PodItem>) {
+  $effect(() => () => {
+    eventsReload.cancel();
+  });
+
+  async function refreshPodEvents(pod: Partial<PodItem>, options: { quiet?: boolean } = {}) {
     const currentRequest = ++eventsRequestId;
-    eventsLoading = true;
-    eventsError = null;
+    // A reload while the panel is open keeps what it shows until the new events are in.
+    if (!options.quiet) {
+      eventsLoading = true;
+      eventsError = null;
+    }
     try {
       const result = await loadPodEvents(clusterId, pod);
       if (currentRequest !== eventsRequestId) return;
       podEvents = result;
+      eventsError = null;
       eventsLoading = false;
     } catch (error) {
       if (currentRequest !== eventsRequestId) return;
+      eventsLoading = false;
+      // A quiet reload that fails keeps the events on screen: a flaky API must not blink
+      // the list to an error on every watch change of a crash-looping pod.
+      if (options.quiet && podEvents.length > 0) return;
       eventsError = error instanceof Error ? error.message : "Failed to load pod events.";
       podEvents = [];
-      eventsLoading = false;
     }
   }
 </script>
