@@ -100,11 +100,18 @@ describe("WAU-C on the wire (real posthog-js)", () => {
     const eventRequests = findEventRequests();
     // No /flags or /decide call at all.
     expect(sent.some((s) => /\/(flags|decide)\//.test(s.url))).toBe(false);
-    // The client asks the server not to record the IP.
-    expect(eventRequests[0]?.url).toMatch(/[?&]ip=0(&|$)/);
+    // The client sends no IP of its own. The server sees the connection's address, and the
+    // project's "Discard client IP data" setting drops it: the SDK's ip=0 flag is gone
+    // since posthog-js 1.456 and is not relied on.
 
     const decoded = await decodeBody(eventRequests[0]?.body);
-    const events = (Array.isArray(decoded) ? decoded : [decoded]) as Record<string, unknown>[];
+    // posthog-js 1.457 wraps the batch: { api_key, batch: [...], sent_at }; older ones sent
+    // the bare array.
+    const batch =
+      decoded && typeof decoded === "object" && "batch" in decoded
+        ? (decoded as { batch: unknown }).batch
+        : decoded;
+    const events = (Array.isArray(batch) ? batch : [batch]) as Record<string, unknown>[];
     const ours = events.find((e) => e.event === "rozoom_dashboard_viewed");
     expect(ours).toBeDefined();
     const props = ours?.properties as Record<string, unknown>;
@@ -122,7 +129,7 @@ describe("WAU-C on the wire (real posthog-js)", () => {
       (k) =>
         /(^|\.)\$(set|set_once)(\.|$)/.test(k) ||
         /\$initial_/.test(k) ||
-        /(^|\.)\$(current_url|pathname|host|referrer|referring_domain|device_id|session_id|window_id)$/.test(
+        /(^|\.)\$(ip|current_url|pathname|host|referrer|referring_domain|device_id|session_id|window_id)$/.test(
           k,
         ) ||
         /\$session_entry_/.test(k),
