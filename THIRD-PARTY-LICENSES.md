@@ -2746,7 +2746,7 @@ SOFTWARE.
 
 ## JavaScript packages
 
-Production dependencies of the web app (dashboard-app), 274 packages, as reported by `pnpm licenses list --prod`. Development-only packages are not part of the released app and are not listed.
+Production dependencies of the web app (dashboard-app), 275 packages, as reported by `pnpm licenses list --prod`. Development-only packages are not part of the released app and are not listed.
 
 | Package | Version | License | Copyright |
 | --- | --- | --- | --- |
@@ -2820,8 +2820,9 @@ Production dependencies of the web app (dashboard-app), 274 packages, as reporte
 | [@opentelemetry/semantic-conventions](https://github.com/open-telemetry/opentelemetry-js/tree/main/semantic-conventions) | 1.28.0, 1.39.0 | Apache-2.0 | Author: OpenTelemetry Authors |
 | [@opentelemetry/sql-common](https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/packages/sql-common#readme) | 0.40.1 | Apache-2.0 | Author: OpenTelemetry Authors |
 | [@polka/url](https://github.com/lukeed/polka#readme) | 1.0.0-next.29 | MIT | Author: Luke Edwards |
-| [@posthog/core](https://github.com/PostHog/posthog-js#readme) | 1.30.14 | MIT |  |
-| [@posthog/types](https://github.com/PostHog/posthog-js#readme) | 1.383.3 | MIT | Copyright 2020 Posthog / Hiberly, Inc. |
+| [@posthog/browser-common](https://github.com/PostHog/posthog-js#readme) | 0.15.2 | MIT |  |
+| [@posthog/core](https://github.com/PostHog/posthog-js#readme) | 1.70.0 | MIT | Copyright 2020 Posthog / Hiberly, Inc. |
+| [@posthog/types](https://github.com/PostHog/posthog-js#readme) | 1.428.1 | MIT | Copyright 2020 Posthog / Hiberly, Inc. |
 | [@prisma/instrumentation](https://www.prisma.io) | 6.11.1 | Apache-2.0 |  |
 | [@rollup/rollup-linux-x64-gnu](https://rollupjs.org/) | 4.69.1 | MIT | Copyright (c) 2017 [these people](https://github.com/rollup/rollup/graphs/contributors) |
 | [@sentry-internal/browser-utils](https://github.com/getsentry/sentry-javascript/tree/master/packages/browser-utils) | 9.47.1 | MIT | Copyright (c) 2020 Functional Software, Inc. dba Sentry |
@@ -2971,7 +2972,7 @@ Production dependencies of the web app (dashboard-app), 274 packages, as reporte
 | [postgres-bytea](https://github.com/bendrucker/postgres-bytea#readme) | 1.0.1 | MIT | Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me) |
 | [postgres-date](https://github.com/bendrucker/postgres-date#readme) | 1.0.7 | MIT | Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me) |
 | [postgres-interval](https://github.com/bendrucker/postgres-interval#readme) | 1.2.0 | MIT | Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me) |
-| [posthog-js](https://posthog.com/docs/libraries/js) | 1.383.3 | MIT | Copyright 2020 Posthog / Hiberly, Inc. |
+| [posthog-js](https://posthog.com/docs/libraries/js) | 1.457.2 | (Apache-2.0 AND MIT) | Copyright 2020 Posthog / Hiberly, Inc. |
 | [preact](https://preactjs.com) | 10.29.8 | MIT | Copyright (c) 2015-present Jason Miller |
 | [process-nextick-args](https://github.com/calvinmetcalf/process-nextick-args) | 2.0.1 | MIT | Copyright (c) 2015 Calvin Metcalf |
 | [progress](https://github.com/visionmedia/node-progress#readme) | 2.0.3 | MIT | Copyright (c) 2017 TJ Holowaychuk <tj@vision-media.ca> |
@@ -3013,7 +3014,7 @@ Production dependencies of the web app (dashboard-app), 274 packages, as reporte
 | [vite](https://vite.dev) | 6.4.6 | MIT | Copyright (c) 2019-present, VoidZero Inc. and Vite contributors |
 | [vitefu](https://github.com/svitejs/vitefu#readme) | 1.1.1 | MIT | Copyright (c) 2025 Bjorn and Dominik |
 | [w3c-keyname](https://github.com/marijnh/w3c-keyname#readme) | 2.2.8 | MIT | Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
-| [web-vitals](https://github.com/GoogleChrome/web-vitals#readme) | 5.3.0 | Apache-2.0 | Copyright 2020 Google LLC |
+| [web-vitals](https://github.com/GoogleChrome/web-vitals#readme) | 6.2.1 | Apache-2.0 | Copyright 2020 Google LLC |
 | [webidl-conversions](https://github.com/jsdom/webidl-conversions#readme) | 3.0.1 | BSD-2-Clause | Copyright (c) 2014, Domenic Denicola |
 | [webpack-sources](https://github.com/webpack/webpack-sources#readme) | 3.3.3 | MIT | Copyright (c) 2017 JS Foundation and other contributors |
 | [webpack-virtual-modules](https://github.com/sysgears/webpack-virtual-modules#readme) | 0.5.0 | MIT | Copyright (c) 2017 SysGears |

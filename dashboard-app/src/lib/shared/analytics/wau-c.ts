@@ -133,8 +133,9 @@ export async function ensureAnalytics(): Promise<boolean> {
         before_send: stripPersonPayload,
         // We define no feature flags, so never call /flags (also skips remote config).
         advanced_disable_flags: true,
-        // Ask the server not to record the client IP; the EU project discards it anyway.
-        ip: false,
+        // No `ip` option: posthog-js stopped sending ip=0 in 1.391.7, and the capture
+        // service never read that parameter. The project's "Discard client IP data"
+        // setting drops the IP on the server; stored events carry no $ip.
         autocapture: false,
         capture_pageview: false,
         capture_pageleave: false,

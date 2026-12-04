@@ -12,6 +12,49 @@ vi.mock("./install-identity", () => ({
     `hash:${clusterId}:${installId}`,
 }));
 
+// Every property a WAU-C event may carry, sorted: our three (cluster_id, source, distinct_id via
+// the bootstrap) and the SDK's technical ones.
+const ALLOWED_EVENT_PROPERTIES = [
+  "$browser",
+  "$browser_language",
+  "$browser_language_prefix",
+  "$browser_version",
+  "$config_defaults",
+  "$configured_session_timeout_ms",
+  "$device_type",
+  "$geoip_disable",
+  "$initialization_time",
+  "$insert_id",
+  "$is_identified",
+  "$lib",
+  "$lib_rate_limit_remaining_tokens",
+  "$lib_version",
+  "$os",
+  "$process_person_profile",
+  "$raw_user_agent",
+  "$recording_status",
+  "$screen_height",
+  "$screen_width",
+  "$sdk_debug_extensions_init_method",
+  "$sdk_debug_extensions_init_time_ms",
+  "$sdk_dist_channel",
+  "$time",
+  "$timezone",
+  "$timezone_offset",
+  "$viewport_height",
+  "$viewport_width",
+  "cluster_id",
+  "distinct_id",
+  "source",
+  "token",
+];
+// The SDK adds these only once its extensions have finished loading, so an early event goes
+// without them.
+const LATE_EVENT_PROPERTIES = new Set([
+  "$sdk_debug_extensions_init_method",
+  "$sdk_debug_extensions_init_time_ms",
+]);
+
 type Sent = { url: string; body: unknown };
 const sent: Sent[] = [];
 
@@ -98,16 +141,45 @@ describe("WAU-C on the wire (real posthog-js)", () => {
       interval: 100,
     });
     const eventRequests = findEventRequests();
-    // No /flags or /decide call at all.
-    expect(sent.some((s) => /\/(flags|decide)\//.test(s.url))).toBe(false);
-    // The client asks the server not to record the IP.
-    expect(eventRequests[0]?.url).toMatch(/[?&]ip=0(&|$)/);
+    // One endpoint, one host, no query string: no /flags or /decide, no remote config, no
+    // script loads, and no parameters riding on the URL. The client sends no IP of its own.
+    // The server sees the connection's address, and the project's "Discard client IP data"
+    // setting drops it (the SDK's ip=0 flag is gone since posthog-js 1.391.7, and the
+    // capture service never read it).
+    for (const request of sent) {
+      const url = new URL(request.url);
+      expect(`${url.origin}${url.pathname}`).toBe("https://eu.i.posthog.com/e/");
+      expect(url.search).toBe("");
+    }
 
     const decoded = await decodeBody(eventRequests[0]?.body);
-    const events = (Array.isArray(decoded) ? decoded : [decoded]) as Record<string, unknown>[];
+    // The envelope is exactly { api_key, batch: [...], sent_at }; api_key is the same public
+    // project token the event carries as `token`.
+    expect(Object.keys(decoded as object).sort()).toEqual(["api_key", "batch", "sent_at"]);
+    const events = (decoded as { batch: Record<string, unknown>[] }).batch;
     const ours = events.find((e) => e.event === "rozoom_dashboard_viewed");
     expect(ours).toBeDefined();
     const props = ours?.properties as Record<string, unknown>;
+
+    // Exactly these keys and nothing else: a new SDK field, or our own, fails here until it
+    // is looked at and added on purpose. Read off posthog-js 1.457.2; the privacy page lists
+    // what they are.
+    expect(Object.keys(ours as object).sort()).toEqual([
+      "event",
+      "properties",
+      "timestamp",
+      "uuid",
+    ]);
+    expect(
+      Object.keys(props)
+        .filter((key) => !LATE_EVENT_PROPERTIES.has(key))
+        .sort(),
+    ).toEqual(ALLOWED_EVENT_PROPERTIES.filter((key) => !LATE_EVENT_PROPERTIES.has(key)));
+    // No address of any kind in any value, under whatever key.
+    const urlLike = Object.entries(props).filter(
+      ([, value]) => typeof value === "string" && value.includes("://"),
+    );
+    expect(urlLike).toEqual([]);
 
     expect(props.distinct_id ?? ours?.distinct_id).toBe("install-hash:install-1");
     expect(props.$geoip_disable).toBe(true);
@@ -122,7 +194,7 @@ describe("WAU-C on the wire (real posthog-js)", () => {
       (k) =>
         /(^|\.)\$(set|set_once)(\.|$)/.test(k) ||
         /\$initial_/.test(k) ||
-        /(^|\.)\$(current_url|pathname|host|referrer|referring_domain|device_id|session_id|window_id)$/.test(
+        /(^|\.)\$(ip|current_url|pathname|host|referrer|referring_domain|device_id|session_id|window_id)$/.test(
           k,
         ) ||
         /\$session_entry_/.test(k),

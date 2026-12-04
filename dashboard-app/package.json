@@ -83,7 +83,7 @@
     "ansi_up": "^6.0.6",
     "codemirror": "^6.0.2",
     "js-yaml": "^4.3.2",
-    "posthog-js": "~1.383.3",
+    "posthog-js": "~1.457.2",
     "tauri-plugin-cache-api": "^0.1.5",
     "unzipper": "^0.12.3"
   },

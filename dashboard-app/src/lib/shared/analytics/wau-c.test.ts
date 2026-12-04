@@ -89,12 +89,14 @@ describe("WAU-C stays dark without a PostHog key", () => {
       persistence: "memory",
       bootstrap: { distinctID: "install-hash:install-1", isIdentifiedID: true },
       advanced_disable_flags: true,
-      ip: false,
       autocapture: false,
       capture_pageview: false,
       disable_session_recording: true,
       person_profiles: "never",
     });
+    // The `ip` option does nothing since posthog-js 1.391.7 (the server never read it);
+    // the project setting discards the IP.
+    expect(options).not.toHaveProperty("ip");
     expect(options?.property_denylist).toBe(PROPERTY_DENYLIST);
     // The screen address, referrers and the SDK's own ids never leave the app.
     expect(PROPERTY_DENYLIST).toEqual(
