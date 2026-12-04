@@ -323,9 +323,14 @@
 
   // The open details follow the list, as the workload panels do. A pod opened while its
   // container was up stayed Running and Ready in the panel while it crash-looped.
+  // Not while a load is running or has failed: the list then holds the persisted cache,
+  // which can lack the pod (the panel would close) or show its older state. The effect
+  // reads the refresh state too, so it runs again once the load has settled.
   $effect(() => {
     const pods = sourcePods;
+    const refreshState = snapshotRefreshState;
     untrack(() => {
+      if (refreshState !== "idle") return;
       if (!$detailsOpen) return;
       const current = $selectedPod;
       // Deleted while the panel was open: close it instead of showing what is gone.

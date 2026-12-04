@@ -243,18 +243,24 @@
   async function refreshPodEvents(pod: Partial<PodItem>, options: { quiet?: boolean } = {}) {
     const currentRequest = ++eventsRequestId;
     // A reload while the panel is open keeps what it shows until the new events are in.
-    if (!options.quiet) eventsLoading = true;
-    eventsError = null;
+    if (!options.quiet) {
+      eventsLoading = true;
+      eventsError = null;
+    }
     try {
       const result = await loadPodEvents(clusterId, pod);
       if (currentRequest !== eventsRequestId) return;
       podEvents = result;
+      eventsError = null;
       eventsLoading = false;
     } catch (error) {
       if (currentRequest !== eventsRequestId) return;
+      eventsLoading = false;
+      // A quiet reload that fails keeps the events on screen: a flaky API must not blink
+      // the list to an error on every watch change of a crash-looping pod.
+      if (options.quiet && podEvents.length > 0) return;
       eventsError = error instanceof Error ? error.message : "Failed to load pod events.";
       podEvents = [];
-      eventsLoading = false;
     }
   }
 </script>

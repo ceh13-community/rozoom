@@ -4,7 +4,9 @@ import { selectedNamespace } from "$features/namespace-management";
 
 // The open pod details follow the list. Opened in the seconds the container was up, the panel
 // kept saying Running and Ready while the pod crash-looped and the list moved on.
-const { firstSnapshot, loadPodEvents } = vi.hoisted(() => ({
+const { firstSnapshot, loadPodEvents, snapshotFetch, snapshotHang } = vi.hoisted(() => ({
+  snapshotHang: { on: false },
+  snapshotFetch: vi.fn(),
   firstSnapshot: [
     {
       metadata: {
@@ -29,7 +31,13 @@ vi.mock("$shared/api/kubectl-proxy", () => ({
 }));
 
 vi.mock("../common/namespaced-snapshot", () => ({
-  fetchNamespacedSnapshotItems: vi.fn(async () => firstSnapshot),
+  fetchNamespacedSnapshotItems: snapshotFetch,
+}));
+
+// The browser preview answers loads from the cache with an error; the app runs in Tauri.
+vi.mock("$shared/lib/tauri-runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("$shared/lib/tauri-runtime")>()),
+  isTauriAvailable: () => true,
 }));
 
 vi.mock("$features/pod-details", () => ({ loadPodEvents }));
@@ -94,15 +102,23 @@ function panelOpen() {
   return document.querySelector("aside[data-details-panel]");
 }
 
+const CACHE_KEY = `dashboard.workloads.cache.v1:${encodeURIComponent(`${CLUSTER}::pods::all::none`)}`;
+
 describe("pod details follow the list", () => {
   beforeEach(() => {
     selectedNamespace.set("all");
     setInitialPods(CLUSTER, []);
     loadPodEvents.mockClear();
+    snapshotHang.on = false;
+    snapshotFetch.mockReset();
+    snapshotFetch.mockImplementation(() =>
+      snapshotHang.on ? new Promise(() => {}) : Promise.resolve(firstSnapshot),
+    );
   });
 
   afterEach(() => {
     setInitialPods(CLUSTER, []);
+    window.localStorage.clear();
   });
 
   it("shows the crash loop the list has now, not the pod as it was when the panel opened", async () => {
@@ -152,5 +168,72 @@ describe("pod details follow the list", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("keeps the shown events when a quiet reload fails", async () => {
+    const backOff = {
+      reason: "BackOff",
+      type: "Warning",
+      message: "Back-off restarting failed container",
+      count: 6,
+      lastTimestamp: "2026-12-04T10:00:00Z",
+      source: "kubelet",
+    };
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      loadPodEvents.mockResolvedValueOnce([backOff]).mockRejectedValueOnce(new Error("api down"));
+      const { panel } = await openCheckoutDetails();
+      await waitFor(() => expect(within(panel).getByText(backOff.message)).toBeInTheDocument());
+
+      setInitialPods(CLUSTER, [crashLooping("2", 6) as never]);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await waitFor(() => expect(loadPodEvents).toHaveBeenCalledTimes(2));
+
+      expect(within(panel).getByText(backOff.message)).toBeInTheDocument();
+      expect(within(panel).queryByText("api down")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // A reload starts from the persisted cache of the pods list. The open panel must not follow
+  // that cache: it can lack the pod (the panel would close) or hold an older state of it.
+  describe("while a reload runs from the cache", () => {
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+    it("keeps the panel open when the cache does not have the pod", async () => {
+      window.localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify({
+          cachedAt: Date.now() - 3_600_000,
+          data: [
+            {
+              metadata: { name: "older-0", namespace: "shop", uid: "x", resourceVersion: "0" },
+              status: { phase: "Running" },
+            },
+          ],
+        }),
+      );
+      await openCheckoutDetails();
+      await settle();
+      snapshotHang.on = true;
+      document.dispatchEvent(new Event("visibilitychange"));
+      await settle();
+      expect(panelOpen()).not.toBeNull();
+    });
+
+    it("does not show the older state from the cache", async () => {
+      window.localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify({ cachedAt: Date.now() - 3_600_000, data: [crashLooping("0", 1)] }),
+      );
+      const { panel } = await openCheckoutDetails();
+      expect(within(panel).queryByText("Not ready")).toBeNull();
+      await settle();
+      snapshotHang.on = true;
+      document.dispatchEvent(new Event("visibilitychange"));
+      await settle();
+      expect(within(panel).queryByText("Not ready")).toBeNull();
+    });
   });
 });
