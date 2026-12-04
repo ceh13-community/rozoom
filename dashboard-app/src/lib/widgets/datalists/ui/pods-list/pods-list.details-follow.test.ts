@@ -4,26 +4,47 @@ import { selectedNamespace } from "$features/namespace-management";
 
 // The open pod details follow the list. Opened in the seconds the container was up, the panel
 // kept saying Running and Ready while the pod crash-looped and the list moved on.
-const { firstSnapshot, loadPodEvents, snapshotFetch, snapshotHang } = vi.hoisted(() => ({
-  snapshotHang: { on: false },
-  snapshotFetch: vi.fn(),
-  firstSnapshot: [
-    {
-      metadata: {
-        name: "checkout-0",
-        namespace: "shop",
-        uid: "shop-checkout-0-uid",
-        resourceVersion: "1",
-      },
-      spec: { nodeName: "node-1", containers: [{ name: "app", image: "app:1" }] },
-      status: {
-        phase: "Running",
-        containerStatuses: [{ name: "app", ready: true, restartCount: 5, state: { running: {} } }],
-      },
+const { firstSnapshot, loadPodEvents, snapshotFetch, snapshotHang, streamLive } = vi.hoisted(() => {
+  // A hand-made store: whether the pods watch stream is live.
+  let live = false;
+  const subscribers = new Set<(value: boolean) => void>();
+  const streamLive = {
+    set(value: boolean) {
+      live = value;
+      subscribers.forEach((notify) => notify(live));
     },
-  ],
-  loadPodEvents: vi.fn(async (_clusterId: string, _pod: unknown): Promise<unknown[]> => []),
-}));
+    subscribe(notify: (value: boolean) => void) {
+      notify(live);
+      subscribers.add(notify);
+      return () => {
+        subscribers.delete(notify);
+      };
+    },
+  };
+  return {
+    streamLive,
+    snapshotHang: { on: false },
+    snapshotFetch: vi.fn(),
+    firstSnapshot: [
+      {
+        metadata: {
+          name: "checkout-0",
+          namespace: "shop",
+          uid: "shop-checkout-0-uid",
+          resourceVersion: "1",
+        },
+        spec: { nodeName: "node-1", containers: [{ name: "app", image: "app:1" }] },
+        status: {
+          phase: "Running",
+          containerStatuses: [
+            { name: "app", ready: true, restartCount: 5, state: { running: {} } },
+          ],
+        },
+      },
+    ],
+    loadPodEvents: vi.fn(async (_clusterId: string, _pod: unknown): Promise<unknown[]> => []),
+  };
+});
 
 vi.mock("$shared/api/kubectl-proxy", () => ({
   kubectlRawFront: vi.fn(async () => ({ output: "", errors: "" })),
@@ -47,6 +68,7 @@ vi.mock("$features/check-health", async (importOriginal) => {
   return {
     ...actual,
     initPodsSync: vi.fn(),
+    selectPodsStreamLive: () => streamLive,
     destroyPodsSync: vi.fn(),
     setPodsSyncEnabled: vi.fn(),
   };
@@ -234,6 +256,53 @@ describe("pod details follow the list", () => {
       document.dispatchEvent(new Event("visibilitychange"));
       await settle();
       expect(within(panel).queryByText("Not ready")).toBeNull();
+    });
+  });
+
+  // With the watch stream live the store is the cluster's current state; a snapshot load must
+  // neither replace it with the persisted copy nor stop the panel from following it.
+  describe("with a live stream", () => {
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+    async function openThenGoLive() {
+      const opened = await openCheckoutDetails();
+      streamLive.set(true);
+      // The stream delivers the crash loop.
+      setInitialPods(CLUSTER, [crashLooping("2", 6) as never]);
+      await waitFor(() => expect(within(opened.panel).getByText("Not ready")).toBeInTheDocument());
+      return opened;
+    }
+
+    afterEach(() => {
+      streamLive.set(false);
+    });
+
+    it("keeps the live state when the user comes back to the window", async () => {
+      // The persisted copy is an hour old: the pod was still Running and Ready then.
+      window.localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify({ cachedAt: Date.now() - 3_600_000, data: firstSnapshot }),
+      );
+      const { view, panel } = await openThenGoLive();
+      snapshotFetch.mockImplementation(() => Promise.resolve([crashLooping("2", 6)]));
+
+      document.dispatchEvent(new Event("visibilitychange"));
+      await settle();
+
+      expect(within(panel).getByText("Not ready")).toBeInTheDocument();
+      expect(view.getAllByText("CrashLoopBackOff").length).toBeGreaterThan(0);
+      expect(within(panel).queryByText("5")).toBeNull();
+    });
+
+    it("follows the stream after a reload has failed", async () => {
+      const { panel } = await openThenGoLive();
+      snapshotFetch.mockImplementation(() => Promise.reject(new Error("timed out")));
+
+      document.dispatchEvent(new Event("visibilitychange"));
+      await settle();
+      setInitialPods(CLUSTER, [crashLooping("3", 7) as never]);
+
+      await waitFor(() => expect(within(panel).getAllByText("7").length).toBeGreaterThan(0));
     });
   });
 });

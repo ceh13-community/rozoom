@@ -323,14 +323,15 @@
 
   // The open details follow the list, as the workload panels do. A pod opened while its
   // container was up stayed Running and Ready in the panel while it crash-looped.
-  // Not while a load is running or has failed: the list then holds the persisted cache,
-  // which can lack the pod (the panel would close) or show its older state. The effect
-  // reads the refresh state too, so it runs again once the load has settled.
+  // Without a live stream, not while a load is running or has failed: the list then holds the
+  // persisted cache, which can lack the pod (the panel would close) or show its older state.
+  // A live stream keeps the list current whatever the snapshot load does, so the panel follows
+  // it even after a failed load. The effect reads both, so it runs again when either changes.
   $effect(() => {
     const pods = sourcePods;
-    const refreshState = snapshotRefreshState;
+    const listIsLive = podsStreamLive || snapshotRefreshState === "idle";
     untrack(() => {
-      if (refreshState !== "idle") return;
+      if (!listIsLive) return;
       if (!$detailsOpen) return;
       const current = $selectedPod;
       // Deleted while the panel was open: close it instead of showing what is gone.
@@ -465,6 +466,11 @@
 
   function hydratePodsFromPersistedSnapshot() {
     if (!data.slug) return false;
+    // A live stream already holds the current pods. The persisted copy can be hours old, and
+    // a fresh snapshot does not replace the store while the stream is live, so writing the
+    // copy over it would show the old state until each pod changes again. Read untracked:
+    // the effects that call this must not run again when the stream goes up or down.
+    if (untrack(() => podsStreamLive)) return false;
     const namespaces = getSelectedNamespaceList($selectedNamespace);
     const scopeKey = buildPodsSnapshotScopeKey(data.slug, namespaces);
     const snapshot = loadPersistedPodsSnapshot(scopeKey);
