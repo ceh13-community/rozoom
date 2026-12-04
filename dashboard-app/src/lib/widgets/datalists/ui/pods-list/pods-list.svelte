@@ -61,6 +61,7 @@
     safeAppLog,
   } from "$shared/lib/tauri-runtime";
   import { fetchNamespacedSnapshotItems } from "../common/namespaced-snapshot";
+  import { isLiveItemGone, pickLiveItem } from "../common/workload-details-model";
   import {
     buildMetricsRecommendationText,
     buildMetricsSourcesHref,
@@ -319,6 +320,23 @@
   function getPodByUid(uid: string) {
     return sourcePodByUid.get(uid) ?? null;
   }
+
+  // The open details follow the list, as the workload panels do. A pod opened while its
+  // container was up stayed Running and Ready in the panel while it crash-looped.
+  $effect(() => {
+    const pods = sourcePods;
+    untrack(() => {
+      if (!$detailsOpen) return;
+      const current = $selectedPod;
+      // Deleted while the panel was open: close it instead of showing what is gone.
+      if (isLiveItemGone(current, pods)) {
+        detailsOpen.set(false);
+        return;
+      }
+      const next = pickLiveItem(current, pods);
+      if (next) selectedPod.set(next);
+    });
+  });
 
   function clearRefreshTimer() {
     if (refreshTimer) {
