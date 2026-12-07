@@ -21,6 +21,12 @@ describe("cluster check panel order contract", () => {
     }
   });
 
+  it("reads quotas, limit ranges and the mesh by the colour their badge shows", () => {
+    expect(source).toMatch(/severity:\s+okOnlySeverity\(resourceQuotas\?\.summary\?\.status\)/);
+    expect(source).toMatch(/severity:\s+okOnlySeverity\(limitRanges\?\.summary\?\.status\)/);
+    expect(source).toMatch(/severity:\s+meshSeverity\(serviceMesh\)/);
+  });
+
   it("counts only sections that show rows", () => {
     for (const state of [
       "configSectionState",

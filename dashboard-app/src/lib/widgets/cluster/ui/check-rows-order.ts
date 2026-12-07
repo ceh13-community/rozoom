@@ -27,6 +27,21 @@ export function rowSeverity(status: unknown): CheckRowSeverity {
 }
 
 /**
+ * Severity of a row whose badge is green on "ok" and a neutral grey on anything else
+ * (resource quotas, limit ranges). The check reports a cluster without them as "warning",
+ * but the row shows a grey "none": that is not a finding, so it is neither counted as a
+ * warning nor moved up.
+ */
+export function okOnlySeverity(status: unknown): CheckRowSeverity {
+  return rowSeverity(status) === "ok" ? "ok" : "none";
+}
+
+/** Severity of the service mesh row: green when a mesh is detected, neutral otherwise. */
+export function meshSeverity(report: { detected?: boolean } | null | undefined): CheckRowSeverity {
+  return report?.detected === true ? "ok" : "none";
+}
+
+/**
  * Critical rows first, then Warning rows, then every other row in its usual place.
  * Stable: rows of the same severity keep their order, so the panel does not reshuffle
  * on every refresh.

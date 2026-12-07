@@ -131,6 +131,8 @@
     type SectionCheckState,
   } from "./section-check-state";
   import {
+    meshSeverity,
+    okOnlySeverity,
     rowSeverity,
     summarizeRows,
     summaryTotal,
@@ -925,11 +927,21 @@
     checkRow("ingress", ingressStatus?.summary?.status, ingressRow),
     checkRow("storage", storageStatus?.summary?.status, storageRow),
     checkRow("node-utilization", nodeUtilization?.status, nodeUtilizationRow),
-    checkRow("resource-quotas", resourceQuotas?.summary?.status, resourceQuotasRow),
-    checkRow("limit-ranges", limitRanges?.summary?.status, limitRangesRow),
+    // No quota or limit range is reported as "warning", but the badge is a grey "none":
+    // these two are green on "ok" and carry no severity otherwise.
+    {
+      key: "resource-quotas",
+      severity: okOnlySeverity(resourceQuotas?.summary?.status),
+      render: resourceQuotasRow,
+    },
+    {
+      key: "limit-ranges",
+      severity: okOnlySeverity(limitRanges?.summary?.status),
+      render: limitRangesRow,
+    },
     checkRow("rbac-overview", rbacOverview?.summary?.status, rbacOverviewRow),
-    // The service mesh badge names the mesh; it carries no severity.
-    { key: "service-mesh", severity: "none", render: serviceMeshRow },
+    // Green when a mesh is detected, a neutral badge otherwise.
+    { key: "service-mesh", severity: meshSeverity(serviceMesh), render: serviceMeshRow },
     checkRow("image-freshness", imageFreshness?.status, imageFreshnessRow),
   ]);
 
