@@ -9,10 +9,15 @@
  * The field and the reason sit at the two ends of a long line. This finds them, so the
  * message can start with "spec.replicas: "abc" is not valid (unrecognized type: int32)".
  *
- * The server quotes every field the edit changed, not the one it rejected. With
- * `replicas: abc` and a correct `minReadySeconds: 5` in one edit it quotes
- * "spec:map[minReadySeconds:5 replicas:abc]". So a field is called not valid only when
- * it is the only changed one; several are listed without blaming any of them.
+ * The server quotes every change of the edit, not the one it rejected:
+ * - `replicas: abc` with a correct `minReadySeconds: 5` is quoted as
+ *   "spec:map[minReadySeconds:5 replicas:abc]";
+ * - a change inside a list (a container's image or ports) is quoted as an empty map at
+ *   the list's parent, "template:map[spec:map[]]": the server merges list entries and
+ *   takes them out of the patch before it prints it. A map written empty by hand
+ *   (`nodeSelector: {}`) looks the same.
+ * So a field is called not valid only when it is the only change; several changes are
+ * listed without blaming any of them.
  */
 
 const LAST_APPLIED_KEY = "kubectl.kubernetes.io/last-applied-configuration";
@@ -23,15 +28,35 @@ const LONG_VALUE = 200;
  * $retainKeys, $deleteFromPrimitiveList): not a value a person wrote.
  */
 const MERGE_DIRECTIVE = /(^|\.)\$/;
+/** What a key is made of: field names, annotation and label keys, merge directives. */
+const KEY = /^[\w.$/-]+$/;
 /** The Go-quoted value after "Invalid value:", then the reason after it. */
 const INVALID_VALUE = /Invalid value: "((?:[^"\\]|\\.)*)": ([^\n]+)/;
+
+/** The value of a change the server does not show: see the note on lists above. */
+export const EMPTY_MAP = "map[]";
 
 type Leaf = { path: string; value: string };
 
 /**
- * Leaves of a Go map literal ("map[a:map[b:1] c:x]") as dotted paths. The last-applied
- * annotation is skipped whole: it is the object as it was, not the change. Returns null
- * when the text is not a map literal this reads.
+ * Index just past the newline that ends the last-applied JSON. The text is Go-quoted:
+ * that newline is `\n`, while a line break inside a string of the manifest (a script in
+ * `command`) is `\\n`, an escaped backslash and a letter.
+ */
+function endOfLastApplied(text: string, from: number): number {
+  for (let i = from; i < text.length - 1; i += 1) {
+    if (text[i] !== "\\") continue;
+    if (text[i + 1] === "n") return i + 2;
+    i += 1;
+  }
+  return -1;
+}
+
+/**
+ * Leaves of a Go map literal ("map[a:map[b:1] c:x]") as dotted paths; an empty map is a
+ * leaf with the value EMPTY_MAP. The last-applied annotation is skipped whole: it is the
+ * object as it was, not the change. Returns null when the text is not a map literal this
+ * reads; a value with a space in it is one such case, because its tail reads as a key.
  */
 export function goMapLeaves(text: string): Leaf[] | null {
   const leaves: Leaf[] = [];
@@ -40,23 +65,26 @@ export function goMapLeaves(text: string): Leaf[] | null {
   const readMap = (prefix: string): boolean => {
     if (!text.startsWith("map[", i)) return false;
     i += 4;
+    let entries = 0;
     for (;;) {
       while (text[i] === " ") i += 1;
       if (i >= text.length) return false;
       if (text[i] === "]") {
         i += 1;
+        if (entries === 0 && prefix) leaves.push({ path: prefix, value: EMPTY_MAP });
         return true;
       }
+      entries += 1;
       const colon = text.indexOf(":", i);
       if (colon < 0) return false;
       const key = text.slice(i, colon);
+      if (!KEY.test(key)) return false;
       const path = prefix ? `${prefix}.${key}` : key;
       i = colon + 1;
       if (key === LAST_APPLIED_KEY) {
-        // JSON of the whole object, closed by kubectl's trailing newline (quoted as \n).
-        const end = text.indexOf("\\n", i);
+        const end = endOfLastApplied(text, i);
         if (end < 0) return false;
-        i = end + 2;
+        i = end;
         continue;
       }
       if (text.startsWith("map[", i)) {
@@ -85,9 +113,11 @@ export function goMapLeaves(text: string): Leaf[] | null {
 
 /**
  * One line for the top of the message, or null when the error is not a quoted patch:
- * - one changed field: `spec.replicas: "abc" is not valid (unrecognized type: int32).`
- * - several: `One of the changed values is not valid (reason): spec.a, spec.b`
- * - none it can read: `The server rejected a value in the YAML: reason.`
+ * - one change, a field with its value:
+ *   `spec.replicas: "abc" is not valid (unrecognized type: int32).`
+ * - several changes:
+ *   `One of the changed values is not valid (reason): spec.replicas, a change in spec.template.spec`
+ * - no field it can name: `The server rejected a value in the YAML: reason.`
  */
 export function summarizeInvalidPatchValue(raw: string): string | null {
   const match = INVALID_VALUE.exec(raw);
@@ -95,14 +125,15 @@ export function summarizeInvalidPatchValue(raw: string): string | null {
   const [, quoted, reason] = match;
   if (quoted.length < LONG_VALUE) return null;
   const why = reason.trim();
-  const changed = goMapLeaves(quoted)?.filter(
-    (leaf) => !leaf.path.startsWith("metadata.annotations") && !MERGE_DIRECTIVE.test(leaf.path),
-  );
-  if (!changed || changed.length === 0) return `The server rejected a value in the YAML: ${why}.`;
-  if (changed.length === 1) {
-    const [only] = changed;
+  const changes = goMapLeaves(quoted)?.filter((leaf) => !MERGE_DIRECTIVE.test(leaf.path));
+  const fields = changes?.filter((leaf) => leaf.value !== EMPTY_MAP) ?? [];
+  if (!changes || fields.length === 0) return `The server rejected a value in the YAML: ${why}.`;
+  if (changes.length === 1) {
+    const [only] = fields;
     return `${only.path}: "${only.value}" is not valid (${why}).`;
   }
-  const paths = changed.map((leaf) => leaf.path).join(", ");
-  return `One of the changed values is not valid (${why}): ${paths}`;
+  const list = changes
+    .map((leaf) => (leaf.value === EMPTY_MAP ? `a change in ${leaf.path}` : leaf.path))
+    .join(", ");
+  return `One of the changed values is not valid (${why}): ${list}`;
 }
