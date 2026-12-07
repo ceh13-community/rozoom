@@ -31,4 +31,11 @@ describe("cluster check panel order contract", () => {
     }
     expect(source).toContain('data-testid="cluster-checks-summary"');
   });
+
+  it("gives each count its own list item, so it is read on its own", () => {
+    const start = source.indexOf('data-testid="cluster-checks-summary"');
+    const list = source.slice(source.lastIndexOf("<ul", start), source.indexOf("</ul>", start));
+    expect(list).toContain('aria-label="Check results"');
+    expect(list).toMatch(/<li\b/);
+  });
 });

@@ -1801,20 +1801,26 @@
         <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <span class="font-medium">Checks</span>
           {#if summaryTotal(checkSummary) > 0}
-            <p
+            <!-- A list, so a screen reader reads each count on its own ("8 Critical",
+                 "2 Warning") instead of one run of text. -->
+            <ul
               class="flex flex-wrap items-center gap-1.5 text-xs font-medium"
+              aria-label="Check results"
               data-testid="cluster-checks-summary"
             >
               {#each SUMMARY_ITEMS as item (item.key)}
                 {@const count = checkSummary[item.key]}
-                <span
+                <li
                   class="rounded px-1.5 py-0.5 {count > 0
                     ? item.tone
                     : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}"
-                  data-testid="cluster-checks-summary-{item.key}">{count} {item.label}</span
+                  data-testid="cluster-checks-summary-{item.key}"
                 >
+                  {count}
+                  {item.label}
+                </li>
               {/each}
-            </p>
+            </ul>
           {/if}
         </div>
         <Button
