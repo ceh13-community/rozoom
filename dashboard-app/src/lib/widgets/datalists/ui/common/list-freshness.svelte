@@ -1,5 +1,6 @@
 <script lang="ts">
   import { liveNowMs } from "$shared/lib/live-age.svelte";
+  import StableWidthText from "$shared/ui/stable-width-text.svelte";
   import { formatAgeMs } from "$shared/lib/timeFormatters";
   import { describeListFreshness, type ListFreshnessTone } from "./list-freshness";
   import { readListFreshness } from "./list-freshness-context.svelte";
@@ -38,6 +39,6 @@
     data-testid="list-freshness"
   >
     <span aria-hidden="true">●</span>
-    {view.label}
+    <StableWidthText text={view.label} />
   </span>
 {/if}
