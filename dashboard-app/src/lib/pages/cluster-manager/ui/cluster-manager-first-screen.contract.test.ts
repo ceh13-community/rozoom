@@ -45,7 +45,7 @@ describe("cluster manager first screen", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // A scan that found nothing renders no cloud panel: then the group is hidden, not bare.
     expect(fold).toMatch(
-      /\{#if cloudPanelHasContent\}\s*<section aria-labelledby="first-screen-more-cloud"/,
+      /\{#if cloudPanelHasContent\}\s*<section\s+aria-labelledby="first-screen-more-cloud"/,
     );
     // Every group is a labelled region, so a screen reader announces the group name.
     for (const id of [
