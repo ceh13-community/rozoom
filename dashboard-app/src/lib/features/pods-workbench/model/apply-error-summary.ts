@@ -8,11 +8,21 @@
  *
  * The field and the reason sit at the two ends of a long line. This finds them, so the
  * message can start with "spec.replicas: "abc" is not valid (unrecognized type: int32)".
+ *
+ * The server quotes every field the edit changed, not the one it rejected. With
+ * `replicas: abc` and a correct `minReadySeconds: 5` in one edit it quotes
+ * "spec:map[minReadySeconds:5 replicas:abc]". So a field is called not valid only when
+ * it is the only changed one; several are listed without blaming any of them.
  */
 
 const LAST_APPLIED_KEY = "kubectl.kubernetes.io/last-applied-configuration";
 /** A quoted value shorter than this reads fine as it is. */
 const LONG_VALUE = 200;
+/**
+ * Keys of a strategic merge patch that say how to merge ($setElementOrder, $patch,
+ * $retainKeys, $deleteFromPrimitiveList): not a value a person wrote.
+ */
+const MERGE_DIRECTIVE = /(^|\.)\$/;
 /** The Go-quoted value after "Invalid value:", then the reason after it. */
 const INVALID_VALUE = /Invalid value: "((?:[^"\\]|\\.)*)": ([^\n]+)/;
 
@@ -73,17 +83,26 @@ export function goMapLeaves(text: string): Leaf[] | null {
   return leaves;
 }
 
-/** "spec.replicas: "abc" is not valid (unrecognized type: int32)", or null. */
+/**
+ * One line for the top of the message, or null when the error is not a quoted patch:
+ * - one changed field: `spec.replicas: "abc" is not valid (unrecognized type: int32).`
+ * - several: `One of the changed values is not valid (reason): spec.a, spec.b`
+ * - none it can read: `The server rejected a value in the YAML: reason.`
+ */
 export function summarizeInvalidPatchValue(raw: string): string | null {
   const match = INVALID_VALUE.exec(raw);
   if (!match) return null;
   const [, quoted, reason] = match;
   if (quoted.length < LONG_VALUE) return null;
-  const leaves = goMapLeaves(quoted)?.filter(
-    (leaf) => !leaf.path.startsWith("metadata.annotations"),
-  );
   const why = reason.trim();
-  if (!leaves || leaves.length === 0) return `The server rejected a value in the YAML: ${why}.`;
-  const fields = leaves.map((leaf) => `${leaf.path}: "${leaf.value}"`).join(", ");
-  return `${fields} ${leaves.length === 1 ? "is" : "are"} not valid (${why}).`;
+  const changed = goMapLeaves(quoted)?.filter(
+    (leaf) => !leaf.path.startsWith("metadata.annotations") && !MERGE_DIRECTIVE.test(leaf.path),
+  );
+  if (!changed || changed.length === 0) return `The server rejected a value in the YAML: ${why}.`;
+  if (changed.length === 1) {
+    const [only] = changed;
+    return `${only.path}: "${only.value}" is not valid (${why}).`;
+  }
+  const paths = changed.map((leaf) => leaf.path).join(", ");
+  return `One of the changed values is not valid (${why}): ${paths}`;
 }
