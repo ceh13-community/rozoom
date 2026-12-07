@@ -127,8 +127,21 @@
     FLEET_CONTROL_PLANE_ID,
     oldestCheckTime,
     resolveSectionCheckState,
+    sectionHasResult,
     type SectionCheckState,
   } from "./section-check-state";
+  import {
+    meshSeverity,
+    okOnlySeverity,
+    rowSeverity,
+    summarizeRows,
+    summaryTotal,
+    worstFirst,
+    type CheckRowSeverity,
+  } from "./check-rows-order";
+  import type { Snippet } from "svelte";
+  import { STATUS_CLASSES } from "$entities/cluster";
+  import type { CheckMetricResult } from "$features/check-health/model/types";
   import ClusterRuntimeTuningPanel from "./cluster-runtime-tuning-panel.svelte";
   import DriftBadge from "./drift-badge.svelte";
   import ResourceQuotasStatus from "./resource-quotas-status.svelte";
@@ -880,6 +893,105 @@
     ),
   );
 
+  // Rows of each check section with the severity their badge shows. Sections render
+  // them worst first, and the toolbar counts them, so the worst finding is on top.
+  type CheckRow = {
+    key: string;
+    severity: CheckRowSeverity;
+    render?: Snippet;
+    metric?: CheckMetricResult;
+  };
+
+  const checkRow = (key: string, status: unknown, render: Snippet): CheckRow => ({
+    key,
+    severity: rowSeverity(status),
+    render,
+  });
+
+  const configRows = $derived<CheckRow[]>([
+    checkRow("resources-hygiene", resourcesHygiene?.summary?.status, resourcesHygieneRow),
+    checkRow("hpa", hpaStatus?.summary?.status, hpaRow),
+    checkRow("probes", probesHealth?.summary?.status, probesRow),
+    checkRow("pod-qos", podQos?.summary?.status, podQosRow),
+    checkRow("vpa", vpaStatus?.summary?.status, vpaRow),
+    checkRow("topology-ha", topologyHa?.summary?.status, topologyHaRow),
+    checkRow("pdb", pdbStatus?.summary?.status, pdbRow),
+    checkRow("priority", priorityStatus?.summary?.status, priorityRow),
+    checkRow("pod-security", podSecurity?.summary?.status, podSecurityRow),
+    checkRow("network-isolation", networkIsolation?.summary?.status, networkIsolationRow),
+    checkRow("secrets-hygiene", secretsHygiene?.summary?.status, secretsHygieneRow),
+    checkRow("security-hardening", securityHardening?.summary?.status, securityHardeningRow),
+  ]);
+
+  const infrastructureRows = $derived<CheckRow[]>([
+    checkRow("ingress", ingressStatus?.summary?.status, ingressRow),
+    checkRow("storage", storageStatus?.summary?.status, storageRow),
+    checkRow("node-utilization", nodeUtilization?.status, nodeUtilizationRow),
+    // No quota or limit range is reported as "warning", but the badge is a grey "none":
+    // these two are green on "ok" and carry no severity otherwise.
+    {
+      key: "resource-quotas",
+      severity: okOnlySeverity(resourceQuotas?.summary?.status),
+      render: resourceQuotasRow,
+    },
+    {
+      key: "limit-ranges",
+      severity: okOnlySeverity(limitRanges?.summary?.status),
+      render: limitRangesRow,
+    },
+    checkRow("rbac-overview", rbacOverview?.summary?.status, rbacOverviewRow),
+    // Green when a mesh is detected, a neutral badge otherwise.
+    { key: "service-mesh", severity: meshSeverity(serviceMesh), render: serviceMeshRow },
+    checkRow("image-freshness", imageFreshness?.status, imageFreshnessRow),
+  ]);
+
+  // Same rules as the CronJobs badge: an error reads amber, like a warning.
+  const cronJobsSeverity = $derived.by<CheckRowSeverity>(() => {
+    if (cronJobsHealth?.error) return "warning";
+    if ((cronJobsHealth?.summary.critical ?? 0) > 0) return "critical";
+    if ((cronJobsHealth?.summary.warning ?? 0) > 0) return "warning";
+    return "ok";
+  });
+
+  const healthRows = $derived<CheckRow[]>([
+    { key: "pod-restarts", severity: podRestarts > 0 ? "warning" : "ok", render: podRestartsRow },
+    { key: "cronjobs", severity: cronJobsSeverity, render: cronJobsRow },
+    checkRow("nodes", nodesSummary?.status, nodesRow),
+    checkRow("certificates", certificatesHealth?.status, certificatesRow),
+    checkRow("pod-issues", podIssues?.status, podIssuesRow),
+    checkRow("warning-events", warningEvents?.status, warningEventsRow),
+    checkRow("blackbox-probes", blackboxProbes?.status, blackboxProbesRow),
+    // Metrics sources show their state in words on a neutral badge, without severity.
+    ...(lastCheck && "metricsChecks" in lastCheck
+      ? Object.values(sortedMetrics).map((metric) => ({
+          key: `metrics-${metric.title}`,
+          severity: "none" as const,
+          metric,
+        }))
+      : []),
+    checkRow("api-server", apiServerHealth?.status, apiServerRow),
+    checkRow("api-server-latency", apiServerLatency?.status, apiServerLatencyRow),
+    checkRow("admission-webhooks", admissionWebhooks?.status, admissionWebhooksRow),
+    checkRow("apf", apfHealth?.status, apfRow),
+    checkRow("etcd", etcdHealth?.status, etcdRow),
+  ]);
+
+  // Each count says its severity in words, colour only adds to it.
+  const SUMMARY_ITEMS = [
+    { key: "critical", label: "Critical", tone: STATUS_CLASSES.error },
+    { key: "warning", label: "Warning", tone: STATUS_CLASSES.warning },
+    { key: "ok", label: "OK", tone: STATUS_CLASSES.ok },
+  ] as const;
+
+  // Only rows a person can see count: a section without a result shows no rows.
+  const checkSummary = $derived(
+    summarizeRows([
+      ...(sectionHasResult(configSectionState) ? configRows : []),
+      ...(sectionHasResult(infrastructureSectionState) ? infrastructureRows : []),
+      ...(sectionHasResult(healthSectionState) ? healthRows : []),
+    ]),
+  );
+
   async function bootstrapCardDiagnostics(scope: CardDiagnosticsScope) {
     const manual = manualCardScopes.delete(scope);
     if (scope === "infrastructure") {
@@ -1048,6 +1160,137 @@
     stopGlobalWatcher(cluster.uuid);
   });
 </script>
+
+<!-- One snippet per check row, so each section can render its rows worst first. -->
+{#snippet resourcesHygieneRow()}
+  <ResourcesHygiene report={resourcesHygiene} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet hpaRow()}
+  <HpaStatus report={hpaStatus} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet probesRow()}
+  <ProbesHealth report={probesHealth} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet podQosRow()}
+  <PodQos report={podQos} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet vpaRow()}
+  <VpaStatus report={vpaStatus} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet topologyHaRow()}
+  <TopologyHa report={topologyHa} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet pdbRow()}
+  <PdbStatus report={pdbStatus} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet priorityRow()}
+  <PriorityStatus report={priorityStatus} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet podSecurityRow()}
+  <PodSecurity report={podSecurity} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet networkIsolationRow()}
+  <NetworkIsolation report={networkIsolation} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet secretsHygieneRow()}
+  <SecretsHygiene report={secretsHygiene} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet securityHardeningRow()}
+  <SecurityHardening report={securityHardening} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet ingressRow()}
+  <IngressStatus report={ingressStatus} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet storageRow()}
+  <StorageStatus report={storageStatus} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet nodeUtilizationRow()}
+  <NodeUtilizationStatus report={nodeUtilization} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet resourceQuotasRow()}
+  <ResourceQuotasStatus report={resourceQuotas} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet limitRangesRow()}
+  <LimitRangesStatus report={limitRanges} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet rbacOverviewRow()}
+  <RbacOverviewStatus report={rbacOverview} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet serviceMeshRow()}
+  <ServiceMeshStatus report={serviceMesh} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet imageFreshnessRow()}
+  <ImageFreshnessStatus report={imageFreshness} />
+{/snippet}
+{#snippet podRestartsRow()}
+  <div
+    class="pl-1 flex justify-between items-center gap-2 mb-1 text-sm cursor-pointer"
+    onclick={handlePodsClick}
+    onkeydown={(e) => handleKeypress(e, handlePodsClick)}
+    role="button"
+    tabindex="0"
+  >
+    <PodrestartsCount {podRestarts} />
+  </div>
+{/snippet}
+{#snippet cronJobsRow()}
+  <div
+    class="pl-1 flex justify-between items-center gap-2 mb-1 text-sm cursor-pointer"
+    onclick={(e) => goToWorkloads("cronjobshealth")}
+    onkeydown={(e) => handleKeypress(e, () => goToWorkloads("cronjobshealth"))}
+    role="button"
+    tabindex="0"
+  >
+    <CronjobsCount {cronJobCount} {cronJobsHealth} />
+  </div>
+{/snippet}
+{#snippet nodesRow()}
+  <div
+    class="pl-1 flex justify-between items-center gap-2 mb-1 text-sm cursor-pointer"
+    onclick={handleNodesClick}
+    onkeydown={(e) => handleKeypress(e, handleNodesClick)}
+    role="button"
+    tabindex="0"
+  >
+    <NodesStatus checks={lastCheck as ClusterHealthChecks} />
+  </div>
+{/snippet}
+{#snippet certificatesRow()}
+  <CertificatesHealth health={certificatesHealth} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet podIssuesRow()}
+  <PodIssues health={podIssues} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet warningEventsRow()}
+  <WarningEvents health={warningEvents} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet blackboxProbesRow()}
+  <BlackboxProbes health={blackboxProbes} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet apiServerRow()}
+  <ApiServerHealth health={apiServerHealth} />
+{/snippet}
+{#snippet apiServerLatencyRow()}
+  <ApiServerLatency health={apiServerLatency} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet admissionWebhooksRow()}
+  <AdmissionWebhooks health={admissionWebhooks} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet apfRow()}
+  <ApfHealth health={apfHealth} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet etcdRow()}
+  <EtcdHealth health={etcdHealth} clusterId={cluster.uuid} />
+{/snippet}
+{#snippet checkRows(rows: CheckRow[])}
+  {#each worstFirst(rows) as row (row.key)}
+    {#if row.metric}
+      <MetricsStatus metrics={row.metric} clusterId={cluster.uuid} onRefresh={refreshData} />
+    {:else if row.render}
+      {@render row.render()}
+    {/if}
+  {/each}
+{/snippet}
 
 {#if cluster.name}
   <Card.Root
@@ -1567,7 +1810,31 @@
         class="px-6 mb-2 flex flex-wrap items-center justify-between gap-2"
         data-testid="cluster-checks-toolbar"
       >
-        <span class="font-medium">Checks</span>
+        <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="font-medium">Checks</span>
+          {#if summaryTotal(checkSummary) > 0}
+            <!-- A list, so a screen reader reads each count on its own ("8 Critical",
+                 "2 Warning") instead of one run of text. -->
+            <ul
+              class="flex flex-wrap items-center gap-1.5 text-xs font-medium"
+              aria-label="Check results"
+              data-testid="cluster-checks-summary"
+            >
+              {#each SUMMARY_ITEMS as item (item.key)}
+                {@const count = checkSummary[item.key]}
+                <li
+                  class="rounded px-1.5 py-0.5 {count > 0
+                    ? item.tone
+                    : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}"
+                  data-testid="cluster-checks-summary-{item.key}"
+                >
+                  {count}
+                  {item.label}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
         <Button
           size="sm"
           variant="outline"
@@ -1624,18 +1891,7 @@
               </details>
             {/if}
           {/snippet}
-          <ResourcesHygiene report={resourcesHygiene} clusterId={cluster.uuid} />
-          <HpaStatus report={hpaStatus} clusterId={cluster.uuid} />
-          <ProbesHealth report={probesHealth} clusterId={cluster.uuid} />
-          <PodQos report={podQos} clusterId={cluster.uuid} />
-          <VpaStatus report={vpaStatus} clusterId={cluster.uuid} />
-          <TopologyHa report={topologyHa} clusterId={cluster.uuid} />
-          <PdbStatus report={pdbStatus} clusterId={cluster.uuid} />
-          <PriorityStatus report={priorityStatus} clusterId={cluster.uuid} />
-          <PodSecurity report={podSecurity} clusterId={cluster.uuid} />
-          <NetworkIsolation report={networkIsolation} clusterId={cluster.uuid} />
-          <SecretsHygiene report={secretsHygiene} clusterId={cluster.uuid} />
-          <SecurityHardening report={securityHardening} clusterId={cluster.uuid} />
+          {@render checkRows(configRows)}
         </ClusterCheckSection>
         <ClusterCheckSection
           title="Infrastructure"
@@ -1649,14 +1905,7 @@
           actionDisabled={sectionAuthBlocked}
           actionTitle="Read ingress, storage, quotas, RBAC, service mesh and node use"
         >
-          <IngressStatus report={ingressStatus} clusterId={cluster.uuid} />
-          <StorageStatus report={storageStatus} clusterId={cluster.uuid} />
-          <NodeUtilizationStatus report={nodeUtilization} clusterId={cluster.uuid} />
-          <ResourceQuotasStatus report={resourceQuotas} clusterId={cluster.uuid} />
-          <LimitRangesStatus report={limitRanges} clusterId={cluster.uuid} />
-          <RbacOverviewStatus report={rbacOverview} clusterId={cluster.uuid} />
-          <ServiceMeshStatus report={serviceMesh} clusterId={cluster.uuid} />
-          <ImageFreshnessStatus report={imageFreshness} />
+          {@render checkRows(infrastructureRows)}
         </ClusterCheckSection>
         <ClusterCheckSection
           title="Health checks"
@@ -1672,47 +1921,7 @@
             ? "Fix credentials first - the API server is rejecting this kubeconfig"
             : "Run the API server, certificate, event and probe checks"}
         >
-          <div
-            class="pl-1 flex justify-between items-center gap-2 mb-1 text-sm cursor-pointer"
-            onclick={handlePodsClick}
-            onkeydown={(e) => handleKeypress(e, handlePodsClick)}
-            role="button"
-            tabindex="0"
-          >
-            <PodrestartsCount {podRestarts} />
-          </div>
-          <div
-            class="pl-1 flex justify-between items-center gap-2 mb-1 text-sm cursor-pointer"
-            onclick={(e) => goToWorkloads("cronjobshealth")}
-            onkeydown={(e) => handleKeypress(e, () => goToWorkloads("cronjobshealth"))}
-            role="button"
-            tabindex="0"
-          >
-            <CronjobsCount {cronJobCount} {cronJobsHealth} />
-          </div>
-          <div
-            class="pl-1 flex justify-between items-center gap-2 mb-1 text-sm cursor-pointer"
-            onclick={handleNodesClick}
-            onkeydown={(e) => handleKeypress(e, handleNodesClick)}
-            role="button"
-            tabindex="0"
-          >
-            <NodesStatus checks={lastCheck as ClusterHealthChecks} />
-          </div>
-          <CertificatesHealth health={certificatesHealth} clusterId={cluster.uuid} />
-          <PodIssues health={podIssues} clusterId={cluster.uuid} />
-          <WarningEvents health={warningEvents} clusterId={cluster.uuid} />
-          <BlackboxProbes health={blackboxProbes} clusterId={cluster.uuid} />
-          {#if lastCheck && "metricsChecks" in lastCheck}
-            {#each Object.values(sortedMetrics) as metric (metric.title)}
-              <MetricsStatus metrics={metric} clusterId={cluster.uuid} onRefresh={refreshData} />
-            {/each}
-          {/if}
-          <ApiServerHealth health={apiServerHealth} />
-          <ApiServerLatency health={apiServerLatency} clusterId={cluster.uuid} />
-          <AdmissionWebhooks health={admissionWebhooks} clusterId={cluster.uuid} />
-          <ApfHealth health={apfHealth} clusterId={cluster.uuid} />
-          <EtcdHealth health={etcdHealth} clusterId={cluster.uuid} />
+          {@render checkRows(healthRows)}
         </ClusterCheckSection>
       </div>
       <div class="px-6 mb-3 cursor-pointer">
