@@ -939,6 +939,18 @@
     field?.focus();
   }
 
+  const MORE_GROUP_LABEL_CLASS = "mb-2 text-sm font-semibold text-slate-800 dark:text-slate-100";
+
+  // The cloud providers panel renders nothing after a scan that found no CLI and no
+  // credentials; the first screen then hides the group instead of showing a bare label.
+  // The Cloud Provider method stays reachable in the wizard below.
+  const cloudPanelHasContent = $derived(
+    providersScanAt === null ||
+      $detectedClis.length > 0 ||
+      $detectedCloudConfigs.length > 0 ||
+      $isCliDetectionLoading,
+  );
+
   async function findCloudClusters() {
     firstScreenMoreOpen = true;
     await handleProvidersRefresh();
@@ -1769,11 +1781,39 @@
           localScanHint={showLocalScanHint}
           bind:moreOpen={firstScreenMoreOpen}
         >
-          {@render cloudProvidersPanel()}
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {@render uploadPasteCards()}
-          </div>
-          <ConnectClusterWizard />
+          <!-- Grouped by what the person has: a file, a cloud account, a local cluster or a
+               specific auth method. Every method stays here, two clicks from the first screen.
+               The group names are labels, not headings: the cards inside carry their own h2. -->
+          <section aria-labelledby="first-screen-more-file" data-testid="first-screen-more-file">
+            <p id="first-screen-more-file" class={MORE_GROUP_LABEL_CLASS}>
+              Another kubeconfig file
+            </p>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {@render uploadPasteCards()}
+            </div>
+          </section>
+          {#if cloudPanelHasContent}
+            <section
+              aria-labelledby="first-screen-more-cloud"
+              data-testid="first-screen-more-cloud"
+            >
+              <p id="first-screen-more-cloud" class={MORE_GROUP_LABEL_CLASS}>Cloud providers</p>
+              {@render cloudProvidersPanel()}
+            </section>
+          {/if}
+          <section
+            aria-labelledby="first-screen-more-advanced"
+            data-testid="first-screen-more-advanced"
+          >
+            <p id="first-screen-more-advanced" class={MORE_GROUP_LABEL_CLASS}>
+              Local clusters and advanced methods
+            </p>
+            <p class="mb-2 text-xs text-slate-600 dark:text-slate-300">
+              Local scan (asks for your consent first), exec plugin, HashiCorp Vault, X.509
+              certificate, OIDC and bearer token.
+            </p>
+            <ConnectClusterWizard />
+          </section>
         </FirstScreen>
       {:else}
         {@render cloudProvidersPanel()}
