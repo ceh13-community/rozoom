@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StableWidthText from "$shared/ui/stable-width-text.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { toast } from "svelte-sonner";
@@ -1744,10 +1745,9 @@
                 <span class="text-red-500">● Error</span>
               {:else if headerSyncDisplayText === "partial" && headerSyncDisplayUpdatedAt}
                 <span class="text-amber-600 dark:text-amber-400">
-                  ● Partial {formatSyncUpdatedAt(
-                    headerSyncDisplayUpdatedAt,
-                    headerSyncDisplayEnabled,
-                  )}
+                  ● <StableWidthText
+                    text={`Partial ${formatSyncUpdatedAt(headerSyncDisplayUpdatedAt, headerSyncDisplayEnabled)}`}
+                  />
                 </span>
               {:else if headerSyncDisplayText === "loading"}
                 <span class="flex items-center gap-1">
@@ -1763,9 +1763,11 @@
                     ? "text-green-600 dark:text-green-400"
                     : "text-gray-500 dark:text-gray-400"}
                 >
-                  ● {headerSyncDisplayUpdatedAt
-                    ? formatSyncUpdatedAt(headerSyncDisplayUpdatedAt, headerSyncDisplayEnabled)
-                    : "just now"}
+                  ● <StableWidthText
+                    text={headerSyncDisplayUpdatedAt
+                      ? formatSyncUpdatedAt(headerSyncDisplayUpdatedAt, headerSyncDisplayEnabled)
+                      : "just now"}
+                  />
                 </span>
               {/if}
             </div>

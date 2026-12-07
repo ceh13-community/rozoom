@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StableWidthText from "$shared/ui/stable-width-text.svelte";
   import { Badge } from "$shared/ui/badge";
   import { Button } from "$shared/ui/button";
   import { showRuntimeDiagnostics } from "$features/check-health/model/runtime-diagnostics-preferences";
@@ -83,7 +84,10 @@
       </div>
       <div class="flex items-start gap-2">
         {#if lastUpdatedLabel}
-          <span class="text-xs tabular-nums text-muted-foreground">{lastUpdatedLabel}</span>
+          <StableWidthText
+            text={lastUpdatedLabel}
+            class="text-xs tabular-nums text-muted-foreground"
+          />
         {/if}
         {#if detail}
           <div class="max-w-[32rem] text-xs text-muted-foreground text-right">{detail}</div>
