@@ -8,6 +8,82 @@ the user-facing change in plain language. The in-app update notification
 deliberately shows fixed copy and never displays these notes.
 The release build fails if the section for the released version is missing.
 
+## [0.26.7] - 2026-12-10
+
+A first run without a cluster opens on one screen that lists the clusters in
+your kubeconfig and opens them with one click. The cluster checks panel says the
+state of each section in words, counts Critical, Warning and OK on top and puts
+the worst rows first. Triage, the traffic chain, Deployment conditions and the
+pod details panel now show what kubectl shows. Copy details for support masks a
+login in more kinds of URL, and the log files are readable by you only. On Linux
+(.deb, .rpm) install the new package by hand.
+
+### Added
+
+- Cluster Manager with no cluster added opens on one screen: the contexts in
+  your kubeconfig, all ticked, and one button that opens them. Without a
+  kubeconfig it shows four next steps instead of three empty panels. Every other
+  way to connect sits behind More ways to connect, grouped as another kubeconfig
+  file, cloud providers, and local clusters and advanced methods.
+- Cluster checks panel: one line on top counts Critical, Warning and OK rows,
+  and each section lists its critical rows first, then warnings.
+
+### Changed
+
+- Each check section (Configuration, Infrastructure, Health) says its state in
+  words: not checked, queued, checking, checked N min ago (stale after 15), or
+  could not check and why. A section never checked shows no rows instead of rows
+  marked Unknown. One Check all button; a Detailed card takes the full width.
+- In the Manual profile nothing reads the cluster on its own: Infrastructure and
+  an open cluster wait for a click, and each section says "Automatic checks are
+  off" with Check now and a link to Fleet settings. A click runs the check even
+  though the automatic limit is 0.
+- Edit YAML: Ctrl+G goes to a line. When the server rejects a value, the message
+  starts with the field and the reason, for example `spec.replicas: "abc" is not
+  valid (unrecognized type: int32).`, with kubectl's text below it.
+
+### Fixed
+
+- Traffic chain of a workload counts pods the way kubectl does: a crash-looping
+  pod is not ready, another Deployment's pods with a similar name are not
+  counted, evicted and terminating pods are left out, a completed Job is green.
+- Global Triage: a Deployment with nothing available no longer reads "1/1
+  available", a pod whose container just crashed no longer reads "Running", and
+  a DaemonSet with its pods down is in the list.
+- Deployment details, Conditions: a condition that does not hold is a rose chip
+  with ": False" and an unknown one is amber; before, every condition was a
+  green chip, even Available next to 0 available.
+- The pod details panel follows the list: it shows the pod as it is now, closes
+  when the pod is gone and reloads its events while the pod changes. Before, it
+  kept the pod as it was when opened.
+- Detailed card: after Refresh now the sections no longer say "diagnostics are
+  not loaded yet" above data that is there, and Infrastructure rows no longer
+  turn Unknown.
+- On a cluster without Prometheus, Blackbox probes no longer take the kubelet
+  Service or a node exporter for the server and start port-forwards that fail;
+  it says "Prometheus service not found".
+- Helm Catalog installs Sealed Secrets again: its chart repository moved and the
+  old address answered 404.
+- Health card: "Fixing these gives +N" says why it is less than the rows add up
+  to, the Namespaces row lines up, and Helm Catalog no longer promises a higher
+  score for installing a chart.
+- Masking secrets for Copy details for support no longer freezes the window on a
+  long token.
+- Live "N ago" labels keep their width, so the buttons beside them no longer
+  move every time the number gains a digit.
+
+### Security
+
+- Copy details for support left a login and password inside a URL unmasked when
+  a letter, a digit or an underscore stood right before the scheme, as in
+  `proxy_http://user:pw@host` (0.23.0 to 0.26.6). They are masked now.
+- The log folder and log files are readable by the owner only. Before, other
+  users of the machine could read them; they hold kubectl command lines with
+  context names and kubeconfig paths. Logs from earlier releases are closed on
+  the first launch.
+- The kube-bench scan runs a fixed kube-bench build (v0.17.0, pinned by digest)
+  instead of whatever latest was that day.
+
 ## [0.26.6] - 2026-11-26
 
 Questions the app asks (stop a port-forward, delete, node shell, rollout
