@@ -40,15 +40,9 @@ kubectl shows. On Linux (.deb, .rpm) install the new package by hand.
 - Helm Catalog no longer promises a higher score for installing a chart.
 - Health card says why "Fixing these gives +N" is below the sum of rows.
 - Health card: the Namespaces row lines up.
+- Copy details for support masks a login in more kinds of URL (0.23.0-0.26.6).
 - Copy details for support no longer freezes the window on a long token.
 - Live "N ago" labels keep their width, so buttons beside them no longer move.
-
-### Security
-
-- Copy details for support now masks a login in URLs like
-  `proxy_http://user:pw@host` (0.23.0-0.26.6).
-- Log files are readable by the owner only, logs from earlier releases too.
-- The kube-bench scan runs a pinned build instead of latest.
 
 ## [0.26.6] - 2026-11-26
 
