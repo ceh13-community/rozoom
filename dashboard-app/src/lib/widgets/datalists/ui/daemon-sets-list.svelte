@@ -32,6 +32,7 @@
   import {
     buildIncidentTimeline,
     buildYamlFilename,
+    formatApplyErrorMessage,
     openStreamWithOptionalFallback,
     orderPinnedTabs,
     recoverWorkbenchTabs,
@@ -1791,7 +1792,12 @@
       });
 
       if (response.errors || response.code !== 0) {
-        throw new Error(response.errors || "Failed to apply daemon set YAML.");
+        throw new Error(
+          formatApplyErrorMessage(
+            response.errors || "Failed to apply daemon set YAML.",
+            `${tab.target.namespace}/${tab.target.name}`,
+          ),
+        );
       }
 
       updateYamlTab(tabId, (current) => ({
