@@ -11,9 +11,9 @@ The release build fails if the section for the released version is missing.
 ## [0.26.7] - 2026-12-10
 
 A first run without a cluster lists the clusters in your kubeconfig and opens
-them with one click. Cluster checks count Critical, Warning and OK on top with
-the worst rows first, and Triage, the traffic chain and the pod panel show what
-kubectl shows. On Linux (.deb, .rpm) install the new package by hand.
+them with one click. Cluster checks are counted on top, and Triage, the traffic
+chain and the pod panel show what kubectl shows. On Linux (.deb, .rpm) install
+the new package by hand.
 
 ### Added
 
@@ -32,17 +32,17 @@ kubectl shows. On Linux (.deb, .rpm) install the new package by hand.
 
 - Traffic chain counts pods the way kubectl does.
 - Global Triage matches kubectl for failing Deployments, pods and DaemonSets.
-- Deployment details: a condition that does not hold is no longer a green chip.
-- Pod details panel follows the list; before, it kept the pod as opened.
+- Deployment details no longer show a green chip for an unmet condition.
+- Pod details panel follows the list selection.
 - Detailed card: sections keep their data after Refresh now.
-- Blackbox probes: without Prometheus they say so and start no port-forwards.
+- Blackbox probes say so when Prometheus is missing and start nothing.
 - Helm Catalog installs Sealed Secrets again.
 - Helm Catalog no longer promises a higher score for installing a chart.
-- Health card says why "Fixing these gives +N" is below the sum of rows.
+- Health card explains why its fix total is lower than the sum of rows.
 - Health card: the Namespaces row lines up.
-- Copy details for support masks a login in more kinds of URL (0.23.0-0.26.6).
+- Copy details for support masks a login in more kinds of URL.
 - Copy details for support no longer freezes the window on a long token.
-- Live "N ago" labels keep their width, so buttons beside them no longer move.
+- Live age labels keep their width, so buttons beside them stop jumping.
 
 ## [0.26.6] - 2026-11-26
 
