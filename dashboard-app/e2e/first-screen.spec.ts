@@ -178,6 +178,20 @@ test("C: every method is two clicks from the first screen, none is on it", async
   await expect(page.getByRole("button", { name: "Scan cloud providers" })).toBeHidden();
   await expect(page.getByTestId("first-screen-open-note")).toContainText("credential plugin");
   await page.getByText("More ways to connect").click(); // click 1
+  // Grouped by what the person has, in this order: a file, a cloud, local and advanced.
+  const groups = [
+    "Another kubeconfig file",
+    "Cloud providers",
+    "Local clusters and advanced methods",
+  ];
+  const tops: number[] = [];
+  for (const name of groups) {
+    const region = page.getByRole("region", { name, exact: true });
+    await expect(region).toBeVisible();
+    tops.push((await region.boundingBox())?.y ?? -1);
+  }
+  expect(tops.every((top) => top >= 0)).toBe(true);
+  expect([...tops].sort((a, b) => a - b)).toEqual(tops);
   await expect(page.getByRole("button", { name: "Scan cloud providers" })).toBeVisible(); // click 2
   for (const method of [
     "Exec Plugin",
