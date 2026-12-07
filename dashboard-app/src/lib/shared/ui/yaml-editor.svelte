@@ -23,27 +23,25 @@
     hoverTooltip,
     type Tooltip,
   } from "@codemirror/view";
-  import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+  import { history } from "@codemirror/commands";
+  import { yamlEditorKeyBindings } from "./yaml-editor-keys";
   import { yaml } from "@codemirror/lang-yaml";
   import {
     syntaxHighlighting,
     indentOnInput,
     bracketMatching,
     foldGutter,
-    foldKeymap,
     indentUnit,
   } from "@codemirror/language";
-  import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
+  import { highlightSelectionMatches } from "@codemirror/search";
   import {
     autocompletion,
-    completionKeymap,
     type CompletionContext,
     type CompletionResult,
   } from "@codemirror/autocomplete";
   import {
     linter,
     lintGutter,
-    lintKeymap,
     openLintPanel,
     closeLintPanel,
     type Diagnostic,
@@ -922,26 +920,12 @@
       linter((editorView) => editorView.state.field(kubeconformField), { delay: 100 }),
       lintGutter(),
       hoverTooltip(k8sHoverTooltip, { hoverTime: 300 }),
-      keymap.of([
-        ...defaultKeymap,
-        ...historyKeymap,
-        ...searchKeymap,
-        ...foldKeymap,
-        ...completionKeymap,
-        ...lintKeymap,
-        indentWithTab,
-        {
-          key: "Mod-s",
-          run: () => {
-            onSave?.();
-            return true;
-          },
-        },
-        {
-          key: "Mod-Shift-c",
-          run: (v) => copyYamlPath(v),
-        },
-      ]),
+      keymap.of(
+        yamlEditorKeyBindings({
+          onSave: () => onSave?.(),
+          copyPath: (v) => copyYamlPath(v),
+        }),
+      ),
       EditorView.updateListener.of((update: ViewUpdate) => {
         if (update.docChanged && !skipNextUpdate) {
           onChange?.(update.state.doc.toString());
