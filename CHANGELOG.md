@@ -40,7 +40,7 @@ the new package by hand.
 - Helm Catalog no longer promises a higher score for installing a chart.
 - Health card explains why its fix total is lower than the sum of rows.
 - Health card: the Namespaces row lines up.
-- Copy details for support masks a login in more kinds of URL.
+- Copy details for support masks a login in more kinds of URL (0.23.0-0.26.6).
 - Copy details for support no longer freezes the window on a long token.
 - Live age labels keep their width, so buttons beside them stop jumping.
 
