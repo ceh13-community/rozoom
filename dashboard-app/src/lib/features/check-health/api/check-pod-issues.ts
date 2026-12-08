@@ -5,7 +5,6 @@ import type { PodIssueItem, PodIssuesReport, PodIssueStatus } from "../model/typ
 
 const CACHE_MS = 60 * 1000;
 const PENDING_THRESHOLD_MINUTES = 10;
-const RESTART_THRESHOLD = 5;
 const WARNING_RATIO = 0.05;
 const CRITICAL_RATIO = 0.1;
 
@@ -136,10 +135,12 @@ function mapPods(pods: PodItem[]): PodIssuesReport {
     const ageMinutes = computeAgeMinutes(pod.metadata.creationTimestamp);
     const containerStatuses = pod.status.containerStatuses ?? [];
     const restarts = getRestartCount(containerStatuses);
+    // Only a container that is backing off right now counts, as in kubectl's STATUS.
+    // restartCount is a lifetime total: after a node reboot every pod carries one.
     const hasCrashLoop = containerStatuses.some(
       (item) => item.state.waiting?.reason === "CrashLoopBackOff",
     );
-    if (hasCrashLoop || restarts >= RESTART_THRESHOLD) {
+    if (hasCrashLoop) {
       const reason = findCrashReason(containerStatuses) ?? "CrashLoopBackOff";
       items.push({
         namespace,
@@ -188,7 +189,7 @@ function mapRawPods(pods: RawPodList["items"]): PodIssuesReport {
     const hasCrashLoop = pod.status?.containerStatuses?.some(
       (item) => item.state?.waiting?.reason === "CrashLoopBackOff",
     );
-    if (hasCrashLoop || restarts >= RESTART_THRESHOLD) {
+    if (hasCrashLoop) {
       const reason = findCrashReason(pod.status?.containerStatuses) ?? "CrashLoopBackOff";
       items.push({
         namespace,
