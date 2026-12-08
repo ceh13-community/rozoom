@@ -24,7 +24,7 @@ the new package by hand.
 ### Changed
 
 - Cluster checks: each section says its state in words; one Check all button.
-- Detailed card takes the full width.
+- Detailed card takes the full width, and two cards share a row on a wide window.
 - Manual profile: nothing reads the cluster on its own; a click runs the check.
 - Edit YAML: Ctrl+G goes to a line; an apply error starts with the reason.
 
@@ -41,7 +41,7 @@ the new package by hand.
 - Helm Catalog no longer promises a higher score for installing a chart.
 - Health card explains why its fix total is lower than the sum of rows.
 - Health card: the Namespaces row lines up.
-- Restart warning and its score penalty no longer appear when no pod has restarted.
+- Restart warning appears only when a pod has restarted, and is named "Pods have restarted".
 - Copy details for support masks a login in more kinds of URL (0.23.0-0.26.6).
 - Copy details for support no longer freezes the window on a long token.
 - Live age labels keep their width, so buttons beside them stop jumping.
