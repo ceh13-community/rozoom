@@ -1,8 +1,8 @@
 import { expect, test, type Browser, type Locator } from "@playwright/test";
 
 // The Detailed fleet card states each check section in one header line: the state in
-// words and one action beside it, never a button laid over the text, and the card takes
-// the row instead of a quarter of it.
+// words and one action beside it, never a button laid over the text. The card takes the
+// row on a narrow window and half of it on a wide one, never a quarter.
 
 const CLUSTER_ID = "dev";
 const NO_ROUTE =
@@ -13,21 +13,19 @@ const SECTIONS = [
   "cluster-section-health",
 ];
 
-async function openDetailedCard(browser: Browser, width: number) {
+async function openDetailedCard(browser: Browser, width: number, clusterCount = 1) {
   const context = await browser.newContext({ viewport: { width, height: 800 } });
   await context.addInitScript(
-    ([noRoute, clusterId]) => {
+    ([noRoute, clusterId, count]) => {
       (window as typeof window & { __TAURI__?: object }).__TAURI__ = {};
       const files: Record<string, Record<string, unknown>> = {
         "clusters.json": {
-          clusters: [
-            {
-              uuid: clusterId,
-              name: "minikube",
-              addedAt: new Date("2026-11-01T00:00:00.000Z").toISOString(),
-              needsInitialRefreshHint: false,
-            },
-          ],
+          clusters: Array.from({ length: count }, (_, i) => ({
+            uuid: i === 0 ? clusterId : `${clusterId}-${i + 1}`,
+            name: i === 0 ? "minikube" : `minikube-${i + 1}`,
+            addedAt: new Date("2026-11-01T00:00:00.000Z").toISOString(),
+            needsInitialRefreshHint: false,
+          })),
         },
       };
       const handles = new Map<number, Record<string, unknown>>();
@@ -72,7 +70,7 @@ async function openDetailedCard(browser: Browser, width: number) {
         },
       };
     },
-    [NO_ROUTE, CLUSTER_ID] as const,
+    [NO_ROUTE, CLUSTER_ID, clusterCount] as const,
   );
   const page = await context.newPage();
   await page.goto("/dashboard");
@@ -134,13 +132,60 @@ for (const width of [984, 1024, 1280]) {
   }
 }
 
-test("the Detailed card takes the row and the keyboard reaches header, then action", async ({
+test("on a wide window Detailed cards sit two in a row, each as tall as its own content", async ({
   browser,
 }) => {
-  const { page, card } = await openDetailedCard(browser, 1280);
+  const { page } = await openDetailedCard(browser, 1440, 3);
+  const cards = page.getByTestId("cluster-card");
+  await expect(cards).toHaveCount(3);
+  const [first, second, third] = [cards.nth(0), cards.nth(1), cards.nth(2)];
+  const firstBox = await first.boundingBox();
+  const secondBox = await second.boundingBox();
+  const thirdBox = await third.boundingBox();
+
+  // Two in a row, the third below the first; a card is half the row, not all of it.
+  expect(secondBox!.y).toBe(firstBox!.y);
+  expect(secondBox!.x).toBeGreaterThan(firstBox!.x + firstBox!.width);
+  expect(thirdBox!.x).toBe(firstBox!.x);
+  expect(thirdBox!.y).toBeGreaterThan(firstBox!.y + firstBox!.height);
+  expect(firstBox!.width).toBeLessThan(1440 / 2);
+  expect(firstBox!.width).toBeGreaterThan(1440 * 0.4);
+
+  // Opening a section in one card does not stretch the card beside it.
+  const security = first.locator("details", { hasText: "Security & Compliance" });
+  await security.locator("summary").click();
+  await expect(security).toHaveAttribute("open", "");
+  const firstOpenBox = await first.boundingBox();
+  const secondAfterBox = await second.boundingBox();
+  expect(firstOpenBox!.height).toBeGreaterThan(firstBox!.height);
+  expect(secondAfterBox!.height).toBe(secondBox!.height);
+});
+
+// A card that is half the row has room for two columns of check sections; the third one
+// waits for a window where a half-row card is as wide as a whole row used to be.
+for (const [width, columns] of [
+  [1024, 2],
+  [1536, 2],
+  [1920, 3],
+] as const) {
+  test(`check sections sit in ${columns} columns at ${width} px`, async ({ browser }) => {
+    const { card } = await openDetailedCard(browser, width);
+    const lefts = new Set<number>();
+    for (const section of SECTIONS) {
+      const box = await card.getByTestId(section).boundingBox();
+      lefts.add(Math.round(box!.x));
+    }
+    expect(lefts.size).toBe(columns);
+  });
+}
+
+test("the Detailed card takes the row on a narrow window and the keyboard reaches header, then action", async ({
+  browser,
+}) => {
+  const { page, card } = await openDetailedCard(browser, 1024);
   const cardBox = await card.boundingBox();
   // The sidebar keeps its column; the card is no longer a quarter of what is left.
-  expect(cardBox!.width).toBeGreaterThan(1280 * 0.6);
+  expect(cardBox!.width).toBeGreaterThan(1024 * 0.6);
 
   const heading = card.locator("#cluster-section-configuration-heading");
   await heading.focus();

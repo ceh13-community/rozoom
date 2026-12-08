@@ -91,9 +91,10 @@
   let errorDetailed: string = $state("");
   let viewMode = $state<"list" | "grid">("grid");
   let cardVersion = $state<"compact" | "detailed">("compact");
-  // A Detailed card takes the whole row: in a quarter-width column its checks were cut to a
-  // narrow strip with most of the window empty beside it.
-  const DETAILED_CARD_GRID_CLASS = "grid gap-4 grid-cols-1";
+  // A Detailed card takes the whole row, and half of it on a wide window: in a quarter-width
+  // column its checks were cut to a narrow strip, and across a wide window one card was all
+  // the row. items-start keeps a card as tall as its own content when its neighbour opens.
+  const DETAILED_CARD_GRID_CLASS = "grid gap-4 grid-cols-1 xl:grid-cols-2 items-start";
   let initialLoadComplete: boolean = $state(false);
   let syntheticFleetSize: number | null = $state(null);
   let clusterOrder = $state<string[]>([]);

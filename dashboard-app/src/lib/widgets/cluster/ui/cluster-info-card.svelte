@@ -814,7 +814,10 @@
   }
 
   const CHECK_SCOPES: CardDiagnosticsScope[] = ["config", "infrastructure", "health"];
-  const SECTION_GRID_CLASS = "grid grid-cols-1 items-start min-[900px]:grid-cols-2 2xl:grid-cols-3";
+  // From 1280 px the card is half the row, so the third column of sections waits for 1920 px,
+  // where half a row is as wide as the whole row was: at 1536 px it left 238 px a section.
+  const SECTION_GRID_CLASS =
+    "grid grid-cols-1 items-start min-[900px]:grid-cols-2 min-[1920px]:grid-cols-3";
 
   // Scopes a person asked for; their diagnostics run even where the automatic limit is 0.
   const manualCardScopes = new Set<CardDiagnosticsScope>();
