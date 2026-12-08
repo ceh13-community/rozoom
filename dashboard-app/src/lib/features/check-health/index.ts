@@ -254,7 +254,7 @@ export {
   getGlobalWatcherRuntimeSummary,
   listGlobalWatcherRuntimeRows,
 } from "./model/watchers";
-export { countTotalPodRestarts } from "./model/get-statuses";
+export { countPodsWithRestarts, countTotalPodRestarts } from "./model/get-statuses";
 export { buildClusterScore, CLUSTER_SCORE_RULES } from "./model/cluster-score";
 export type { ClusterRuleId, ClusterRuleResult, ClusterRuleStatus } from "./model/cluster-score";
 export { buildClusterHealthScore } from "./model/cluster-health-score";

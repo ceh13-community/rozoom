@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { PodRestart } from "./types";
-import { countTotalPodRestarts } from "./get-statuses";
+import { countPodsWithRestarts, countTotalPodRestarts } from "./get-statuses";
 
 describe("getStatuses", () => {
   describe("countTotalPodRestarts", () => {
@@ -47,6 +47,35 @@ describe("getStatuses", () => {
       const podRestarts: PodRestart[] = [{ pod: "pod-1", namespace: "default", containers: [] }];
 
       expect(countTotalPodRestarts(podRestarts)).toBe(0);
+    });
+  });
+
+  describe("countPodsWithRestarts", () => {
+    const container = (restartCount: number): PodRestart["containers"][number] => ({
+      containerName: "app",
+      namespace: "default",
+      ready: true,
+      restartCount,
+      state: {},
+    });
+
+    it("counts pods, not restarts, and skips pods that never restarted", () => {
+      const podRestarts: PodRestart[] = [
+        { pod: "a", namespace: "default", containers: [container(0)] },
+        { pod: "b", namespace: "default", containers: [container(6), container(2)] },
+        { pod: "c", namespace: "default", containers: [container(0), container(1)] },
+      ];
+      expect(countPodsWithRestarts(podRestarts)).toBe(2);
+    });
+
+    it("is zero for a cluster where nothing restarted, and for missing data", () => {
+      const podRestarts: PodRestart[] = [
+        { pod: "a", namespace: "default", containers: [container(0)] },
+        { pod: "b", namespace: "default", containers: [] },
+      ];
+      expect(countPodsWithRestarts(podRestarts)).toBe(0);
+      expect(countPodsWithRestarts([])).toBe(0);
+      expect(countPodsWithRestarts(null)).toBe(0);
     });
   });
 });

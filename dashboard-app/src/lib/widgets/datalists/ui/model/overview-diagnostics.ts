@@ -1,4 +1,8 @@
-import { buildClusterHealthScore, type ClusterHealthChecks } from "$features/check-health";
+import {
+  buildClusterHealthScore,
+  countPodsWithRestarts,
+  type ClusterHealthChecks,
+} from "$features/check-health";
 import type { ClusterCheckError, WarningEventItem } from "$features/check-health/model/types";
 import { buildControlPlaneChecks, detectManagedProvider } from "./overview-insights";
 
@@ -238,10 +242,10 @@ function buildRiskEvidence(checks: ClusterHealthChecks, riskId: string): string 
       return checks.podIssues
         ? `${checks.podIssues.pendingCount} pod(s) currently pending.`
         : undefined;
-    case "pod-restarts":
-      return checks.podRestarts.length > 0
-        ? `${checks.podRestarts.length} workload(s) crossed restart thresholds.`
-        : undefined;
+    case "pod-restarts": {
+      const restarted = countPodsWithRestarts(checks.podRestarts);
+      return restarted > 0 ? `${restarted} pod(s) restarted at least once.` : undefined;
+    }
     case "warning-events":
       return checks.warningEvents?.items.length
         ? `${checks.warningEvents.items.length} warning event(s) in the latest window.`
