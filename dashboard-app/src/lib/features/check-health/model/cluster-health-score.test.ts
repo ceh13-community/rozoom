@@ -106,7 +106,10 @@ describe("buildClusterHealthScore", () => {
 
     const summary = buildClusterHealthScore(checks);
 
-    expect(summary.risks.some((risk) => risk.id === "pod-restarts")).toBe(true);
+    // It says what is known: pods restarted. Nothing here measures a spike or a rate.
+    const risk = summary.risks.find((item) => item.id === "pod-restarts");
+    expect(risk?.title).toBe("Pods have restarted");
+    expect(risk?.reason).toBe("Restarts can point to unstable workloads.");
   });
 
   it("penalizes critical API health failures", () => {
