@@ -84,6 +84,66 @@ describe("check-pod-issues", () => {
     expect(report.items[0].pod).toBe("crash-pod");
   });
 
+  it("does not count a restarted pod as CrashLoopBackOff", async () => {
+    // After a node reboot every pod carries restarts, and none of them is backing off.
+    const pods = Array.from({ length: 28 }, (_, i) =>
+      makePodItem(`restarted-${i}`, "default", "Running", { restartCount: 6 }),
+    );
+
+    const { checkPodIssues } = await import("./check-pod-issues");
+    const report = await checkPodIssues("cluster-restarted", {
+      force: true,
+      pods: pods as never[],
+    });
+
+    expect(report.crashLoopCount).toBe(0);
+    expect(report.items).toHaveLength(0);
+    expect(report.status).toBe("ok");
+  });
+
+  it("counts the pods kubectl shows as CrashLoopBackOff, whatever the others restarted", async () => {
+    const pods = [
+      ...Array.from({ length: 27 }, (_, i) =>
+        makePodItem(`restarted-${i}`, "kube-system", "Running", { restartCount: 6 }),
+      ),
+      makePodItem("payments-api", "demo", "Running", { crashLoop: true, restartCount: 249 }),
+      ...Array.from({ length: 6 }, (_, i) => makePodItem(`fresh-${i}`, "default", "Running")),
+    ];
+
+    const { checkPodIssues } = await import("./check-pod-issues");
+    const report = await checkPodIssues("cluster-mixed", { force: true, pods: pods as never[] });
+
+    expect(report.crashLoopCount).toBe(1);
+    expect(report.items.map((item) => item.pod)).toEqual(["payments-api"]);
+    expect(report.status).toBe("critical");
+  });
+
+  it("does not count a restarted pod from raw kubectl JSON as CrashLoopBackOff", async () => {
+    kubectlRawFrontMock.mockResolvedValueOnce({
+      output: JSON.stringify({
+        items: [
+          {
+            metadata: { name: "raw-restarted", namespace: "default" },
+            status: {
+              phase: "Running",
+              containerStatuses: [
+                { restartCount: 6, state: { running: { startedAt: new Date().toISOString() } } },
+              ],
+            },
+          },
+        ],
+      }),
+      errors: "",
+      code: 0,
+    });
+
+    const { checkPodIssues } = await import("./check-pod-issues");
+    const report = await checkPodIssues("cluster-raw-restarted", { force: true });
+
+    expect(report.crashLoopCount).toBe(0);
+    expect(report.status).toBe("ok");
+  });
+
   it("detects long-pending pods", async () => {
     const oldTimestamp = new Date(Date.now() - 15 * 60 * 1000).toISOString();
     const pods = [
