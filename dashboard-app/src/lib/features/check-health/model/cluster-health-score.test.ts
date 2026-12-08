@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildClusterHealthScore } from "./cluster-health-score";
-import type { ClusterHealthChecks } from "./types";
+import type { ClusterHealthChecks, ContainerInfo } from "./types";
 
 const baseHealthChecks = (): ClusterHealthChecks => ({
   daemonSets: 0,
@@ -65,6 +65,14 @@ const baseHealthChecks = (): ClusterHealthChecks => ({
   timestamp: 0,
 });
 
+const restartedContainer = (restartCount: number): ContainerInfo => ({
+  containerName: "app",
+  namespace: "default",
+  ready: true,
+  restartCount,
+  state: {},
+});
+
 describe("buildClusterHealthScore", () => {
   it("returns a healthy score when no degradations are present", () => {
     const summary = buildClusterHealthScore(baseHealthChecks());
@@ -72,6 +80,33 @@ describe("buildClusterHealthScore", () => {
     expect(summary.score).toBe(100);
     expect(summary.status).toBe("healthy");
     expect(summary.risks).toHaveLength(0);
+  });
+
+  it("does not report restarts when no pod has restarted", () => {
+    const checks = baseHealthChecks();
+    checks.pods = 2;
+    checks.podRestarts = [
+      { pod: "api", namespace: "default", containers: [restartedContainer(0)] },
+      { pod: "db", namespace: "default", containers: [restartedContainer(0)] },
+    ];
+
+    const summary = buildClusterHealthScore(checks);
+
+    expect(summary.risks.some((risk) => risk.id === "pod-restarts")).toBe(false);
+    expect(summary.score).toBe(buildClusterHealthScore(baseHealthChecks()).score);
+  });
+
+  it("reports restarts when a pod has restarted", () => {
+    const checks = baseHealthChecks();
+    checks.pods = 2;
+    checks.podRestarts = [
+      { pod: "api", namespace: "default", containers: [restartedContainer(0)] },
+      { pod: "db", namespace: "default", containers: [restartedContainer(3)] },
+    ];
+
+    const summary = buildClusterHealthScore(checks);
+
+    expect(summary.risks.some((risk) => risk.id === "pod-restarts")).toBe(true);
   });
 
   it("penalizes critical API health failures", () => {

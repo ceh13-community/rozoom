@@ -74,3 +74,12 @@ export const countTotalPodRestarts = (podRestarts: PodRestart[] | null) => {
     return total + podRestarts;
   }, 0);
 };
+
+/** Pods with at least one container restart. The list holds every pod, restarted or not. */
+export const countPodsWithRestarts = (podRestarts: PodRestart[] | null) => {
+  if (!podRestarts || !Array.isArray(podRestarts)) {
+    return 0;
+  }
+
+  return podRestarts.filter((pod) => countTotalPodRestarts([pod]) > 0).length;
+};

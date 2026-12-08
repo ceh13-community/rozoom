@@ -142,6 +142,27 @@ describe("overview-diagnostics", () => {
     );
   });
 
+  it("says how many pods restarted, not how many pods there are", () => {
+    const container = (restartCount: number) => ({
+      containerName: "app",
+      namespace: "default",
+      ready: true,
+      restartCount,
+      state: {},
+    });
+    const checks = makeChecks({
+      podRestarts: [
+        { pod: "a", namespace: "default", containers: [container(0)] },
+        { pod: "b", namespace: "default", containers: [container(0)] },
+        { pod: "c", namespace: "default", containers: [container(4)] },
+      ],
+    });
+
+    const risk = buildOverviewTopRisks(checks).find((item) => item.id === "pod-restarts");
+
+    expect(risk?.evidence).toBe("1 pod(s) restarted at least once.");
+  });
+
   it("attaches investigate routes for workload-scoped risks", () => {
     const checks = makeChecks();
     const risks = buildOverviewTopRisks(checks);

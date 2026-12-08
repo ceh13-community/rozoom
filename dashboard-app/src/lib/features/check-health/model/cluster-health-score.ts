@@ -7,6 +7,7 @@ import type {
   EtcdHealthStatus,
   WarningEventsStatus,
 } from "./types";
+import { countPodsWithRestarts } from "./get-statuses";
 import { describeScoreGain, scoreGain } from "./score-gain";
 
 const DOMAIN_WEIGHTS = {
@@ -406,7 +407,7 @@ export const buildClusterHealthScore = (
     }
   }
 
-  if (checks.podRestarts.length > 0) {
+  if (countPodsWithRestarts(checks.podRestarts) > 0) {
     risks.push(
       createRisk({
         id: "pod-restarts",
