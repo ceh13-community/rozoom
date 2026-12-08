@@ -30,6 +30,7 @@ the new package by hand.
 
 ### Fixed
 
+- CrashLoopBackOff alert counts pods that are backing off, not every pod that restarted.
 - Traffic chain counts pods the way kubectl does.
 - Global Triage matches kubectl for failing Deployments, pods and DaemonSets.
 - Deployment details no longer show a green chip for an unmet condition.
