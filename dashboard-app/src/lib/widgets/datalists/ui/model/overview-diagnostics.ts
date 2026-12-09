@@ -16,7 +16,6 @@ export type OverviewTopRisk = {
   fix: string;
   evidence?: string;
   command: string;
-  actionLabel: string;
   /**
    * In-app route segment the user can jump to in order to investigate
    * the failing resource directly. Appended to `/dashboard/clusters/<slug>`
@@ -77,80 +76,62 @@ const SEVERITY_RANK: Record<DiagnosticsSeverity, number> = {
   ok: 1,
 };
 
-function commandForRisk(id: string): { command: string; actionLabel: string } {
+function commandForRisk(id: string): string {
   switch (id) {
     case "crashloops":
     case "pending-pods":
     case "pod-restarts":
-      return { command: "kubectl get pods -A", actionLabel: "Show failing pods" };
+      return "kubectl get pods -A";
     case "warning-events":
-      return {
-        command: "kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp",
-        actionLabel: "Open warning events",
-      };
+      return "kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp";
     case "nodes-not-ready":
     case "node-disk-pressure":
     case "node-memory-pressure":
     case "node-pid-pressure":
     case "node-network-unavailable":
-      return { command: "kubectl describe nodes", actionLabel: "View node pressure" };
+      return "kubectl describe nodes";
     case "cert-expiry":
-      return {
-        command: "kubectl get certificatesigningrequests",
-        actionLabel: "Review certificates",
-      };
+      return "kubectl get certificatesigningrequests";
     case "etcd-health":
-      return {
-        command: "kubectl get pods -n kube-system | grep etcd",
-        actionLabel: "Inspect etcd",
-      };
+      return "kubectl get pods -n kube-system | grep etcd";
     case "metrics-server":
-      return {
-        command:
-          "kubectl get deployment,pods -n kube-system | grep metrics-server && kubectl get --raw /apis/metrics.k8s.io/v1beta1/nodes && kubectl top nodes",
-        actionLabel: "Inspect metrics-server",
-      };
+      return "kubectl get deployment,pods -n kube-system | grep metrics-server && kubectl get --raw /apis/metrics.k8s.io/v1beta1/nodes && kubectl top nodes";
     default:
-      return {
-        command: "kubectl get --raw='/readyz?verbose'",
-        actionLabel: "Inspect control plane",
-      };
+      return "kubectl get --raw='/readyz?verbose'";
   }
 }
 
 /**
- * Map a risk id to an in-app route the Investigate button can navigate
- * to. Keeping this beside commandForRisk so adding a new risk keeps
- * both UX affordances in sync.
+ * Map a risk id to the page its Open button navigates to. Kept beside commandForRisk so adding a
+ * new risk keeps both affordances in sync.
+ *
+ * The route is a bare workload slug, appended to `/dashboard/clusters/<slug>?workload=` by the
+ * Overview template. The cluster page reads no other parameter, so a filter here would be promised
+ * and not applied; the label is the name of the page the button opens.
  */
-/**
- * Route values are appended to `/dashboard/clusters/<slug>?workload=`
- * in the Overview template, so each entry is just the workload slug
- * plus any query-string suffix (leading `&` starts the suffix).
- */
-function investigateForRisk(id: string): { route: string | null; label: string | null } {
+export function investigateForRisk(id: string): { route: string | null; label: string | null } {
   switch (id) {
     case "crashloops":
-      return { route: "pods&filter=crashloop", label: "Open failing pods" };
     case "pending-pods":
-      return { route: "pods&filter=pending", label: "Open pending pods" };
+      return { route: "pods", label: "Open Pods" };
     case "pod-restarts":
-      return { route: "podsrestarts", label: "Open pod restarts" };
-    case "warning-events":
-      return { route: "events&filter=warning", label: "Open warning events" };
+      return { route: "podsrestarts", label: "Open Pod Restarts" };
     case "nodes-not-ready":
+      return { route: "nodesstatus", label: "Open Nodes" };
     case "node-disk-pressure":
     case "node-memory-pressure":
     case "node-pid-pressure":
     case "node-network-unavailable":
-      return { route: "nodes", label: "Open nodes" };
+      return { route: "nodespressures", label: "Open Nodes Pressure" };
     case "cert-expiry":
-      return { route: "certificates", label: "Open certificates" };
+      return { route: "rotatecerts", label: "Open Rotate Certificates" };
     case "metrics-server":
-      return { route: "metricssources", label: "Open metrics sources" };
+      return { route: "metricssources", label: "Open Metrics Sources" };
     case "deprecations":
-      return { route: "deprecationscan", label: "Open deprecation scan" };
-    // Control-plane-only risks have no per-workload page.
+      return { route: "deprecationscan", label: "Open API Deprecation Scan" };
+    // Warning events live on the Overview events tab, not on a page of their own (Safe Actions
+    // has the button). Control-plane-only risks have no page either.
+    case "warning-events":
     case "etcd-health":
     case "api-health":
     case "api-latency":
@@ -312,8 +293,7 @@ export function buildOverviewTopRisks(checks: ClusterHealthChecks | null): Overv
         reason: risk.reason,
         fix: risk.fix,
         evidence: buildRiskEvidence(checks, risk.id),
-        command: command.command,
-        actionLabel: command.actionLabel,
+        command,
         investigateRoute: investigate.route,
         investigateLabel: investigate.label,
       };
@@ -748,8 +728,8 @@ export function buildOverviewSafeActions(params: {
   if ((checks.podIssues?.crashLoopCount ?? 0) > 0 || (checks.podIssues?.pendingCount ?? 0) > 0) {
     actions.push({
       id: "failing-pods",
-      label: "Show failing pods",
-      detail: "Open pods diagnostics for crash loops and pending workloads.",
+      label: "Open Pod Restarts",
+      detail: "Pods that restarted, crash loops among them.",
       mode: "goto",
       target: "podsrestarts",
     });

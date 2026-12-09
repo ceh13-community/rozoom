@@ -35,6 +35,7 @@ the new package by hand.
 ### Fixed
 
 - CrashLoopBackOff alert counts pods that are backing off, not every pod that restarted.
+- Top Risks: each Open button names the page it opens, and none leads to an error page; the button that only copied a command, such as "Show failing pods", is gone; Copy confirms on itself.
 - Primary Alert names the critical problem first, not the one that costs the most points.
 - "API latency is high" no longer appears after an open shell, port-forward or log stream.
 - Traffic chain counts pods the way kubectl does.

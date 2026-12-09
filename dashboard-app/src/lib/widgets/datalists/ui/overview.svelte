@@ -112,6 +112,7 @@
   } from "./model/overview-runtime";
   import SectionRuntimeStatus from "./common/section-runtime-status.svelte";
   import { writeRuntimeDebugLog } from "$shared/lib/runtime-debug";
+  import { copyToClipboard as writeClipboardText } from "$shared/lib/support-diagnostics";
   import LoadingDots from "$shared/ui/loading-dots.svelte";
 
   interface OverviewProps {
@@ -287,6 +288,7 @@
   let overviewHistory = $state<OverviewHealthHistoryEntry[]>([]);
   let timelineWindow = $state<"1h" | "24h">("1h");
   let safeActionFeedback = $state<string | null>(null);
+  let riskCopyFeedback = $state.raw<{ riskId: string; label: string } | null>(null);
   let usageLoading = $state(false);
   let accessProfileRefreshing = $state(false);
   let topRisksRefreshing = $state(false);
@@ -611,11 +613,23 @@
   }
 
   async function copyToClipboard(text: string, successMessage: string) {
-    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) return;
-    await navigator.clipboard.writeText(text);
-    safeActionFeedback = successMessage;
+    const message = (await writeClipboardText(text)) ? successMessage : "Copy failed";
+    safeActionFeedback = message;
     setTimeout(() => {
-      if (safeActionFeedback === successMessage) safeActionFeedback = null;
+      if (safeActionFeedback === message) safeActionFeedback = null;
+    }, 2_000);
+  }
+
+  // The Top Risks card can sit a screen above Safe Actions, so its copy result is shown on the
+  // button that was clicked.
+  async function copyRiskCommand(riskId: string, command: string) {
+    const feedback = {
+      riskId,
+      label: (await writeClipboardText(command)) ? "Copied" : "Copy failed",
+    };
+    riskCopyFeedback = feedback;
+    setTimeout(() => {
+      if (riskCopyFeedback === feedback) riskCopyFeedback = null;
     }, 2_000);
   }
 
@@ -795,6 +809,7 @@
     usageMetricsLastLoadedAt = 0;
     overviewHistory = [];
     safeActionFeedback = null;
+    riskCopyFeedback = null;
     showingCachedOverview = false;
     cachedOverviewAt = null;
     overviewLastUpdatedAt = null;
@@ -2229,7 +2244,10 @@
       {#if topRisks.length}
         <div class="mt-4 space-y-3">
           {#each uniqueKeyed(topRisks, (risk) => risk.id) as [risk, eachKey] (eachKey)}
-            <div class="rounded border border-border/80 bg-background px-3 py-3">
+            <div
+              class="rounded border border-border/80 bg-background px-3 py-3"
+              data-risk-id={risk.id}
+            >
               <div class="flex items-start justify-between gap-3">
                 <div>
                   <div class="text-sm font-medium">{risk.title}</div>
@@ -2261,16 +2279,6 @@
                     {risk.investigateLabel}
                   </Button>
                 {/if}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onclick={() => {
-                    void copyToClipboard(risk.command, "Risk command copied");
-                  }}
-                  title="Copy the diagnostic kubectl command to clipboard"
-                >
-                  {risk.actionLabel}
-                </Button>
                 <code class="flex-1 min-w-0 rounded bg-muted px-2 py-1 text-xs truncate"
                   >{risk.command}</code
                 >
@@ -2279,10 +2287,11 @@
                   variant="ghost"
                   class="h-7 px-2 text-xs text-muted-foreground hover:text-foreground shrink-0"
                   onclick={() => {
-                    void copyToClipboard(risk.command, "Copied!");
+                    void copyRiskCommand(risk.id, risk.command);
                   }}
+                  title="Copy the diagnostic kubectl command to clipboard"
                 >
-                  Copy
+                  {riskCopyFeedback?.riskId === risk.id ? riskCopyFeedback.label : "Copy"}
                 </Button>
               </div>
             </div>
