@@ -24,7 +24,7 @@ the new package by hand.
 ### Changed
 
 - Cluster checks: each section says its state in words; one Check all button.
-- Detailed card takes the full width, and two cards share a row on a wide window.
+- Detailed card takes the full width on a narrow window and half of it from 1280 px.
 - Manual profile: nothing reads the cluster on its own; a click runs the check.
 - Edit YAML: Ctrl+G goes to a line; an apply error starts with the reason.
 
