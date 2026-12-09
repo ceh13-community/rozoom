@@ -1,4 +1,5 @@
 <script lang="ts" generics="TData extends { uid: string; name: string; namespace: string }">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import {
     type ColumnDef,
     type SortingState,
@@ -485,7 +486,7 @@
             </Table.Cell>
           </Table.Row>
         {/if}
-        {#each getGroupedRows() as [groupKey, groupRows] (getGroupId(groupKey))}
+        {#each uniqueKeyed(getGroupedRows(), ([groupKey, groupRows]) => getGroupId(groupKey)) as [[groupKey, groupRows], eachKey] (eachKey)}
           <Table.Row class="bg-muted/40">
             <Table.Cell colspan={columns.length} class="sticky-table-group-header">
               <div class="inline-flex items-center gap-2">

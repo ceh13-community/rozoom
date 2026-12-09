@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { Button, SortingButton } from "$shared/ui/button";
   import { Input } from "$shared/ui/input";
   import InlineNotice from "$shared/ui/inline-notice.svelte";
@@ -697,7 +698,7 @@
             {getToggleAllGroupsLabel()}
           </button>
         </div>
-        {#each getGroupedRows() as [groupKey, groupRows] (groupKey)}
+        {#each uniqueKeyed(getGroupedRows(), ([groupKey, groupRows]) => groupKey) as [[groupKey, groupRows], eachKey] (eachKey)}
           <div class="border-b border-border/60">
             <button
               type="button"

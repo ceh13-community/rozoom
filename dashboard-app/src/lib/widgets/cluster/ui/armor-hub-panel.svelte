@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { saveTextExport } from "$shared/lib/save-export";
   import { confirmAction } from "$shared/lib/confirm-action";
   import {
@@ -806,7 +807,7 @@
             >
           </div>
           <ul class="space-y-1.5">
-            {#each preflight.checks as check (check.id)}
+            {#each uniqueKeyed(preflight.checks, (check) => check.id) as [check, eachKey] (eachKey)}
               <li class="flex items-start gap-2 text-xs">
                 {#if check.status === "ok"}
                   <CircleCheck class="h-4 w-4 {preflightIconColor(check.status)} shrink-0 mt-0.5" />
@@ -1014,7 +1015,7 @@
           </div>
         {:else}
           <div class="space-y-2">
-            {#each filteredPolicies as p (p.kind + "/" + p.namespace + "/" + p.name)}
+            {#each uniqueKeyed(filteredPolicies, (p) => p.kind + "/" + p.namespace + "/" + p.name) as [p, eachKey] (eachKey)}
               <div class="rounded border border-border p-2.5 text-xs">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="font-mono text-xs text-slate-500">{p.kind}</span>
@@ -1124,7 +1125,7 @@
           <div class="rounded-lg border border-border p-3 space-y-2">
             <p class="text-sm font-semibold">Severity breakdown</p>
             <div class="flex h-3 w-full rounded overflow-hidden">
-              {#each totalSeverity.entries as [sev, count] (sev)}
+              {#each uniqueKeyed(totalSeverity.entries, ([sev, count]) => sev) as [[sev, count], eachKey] (eachKey)}
                 {@const pct = (count! / totalSeverity.total) * 100}
                 <div
                   class={severityColors[sev] ?? "bg-slate-500"}
@@ -1134,7 +1135,7 @@
               {/each}
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-              {#each totalSeverity.entries as [sev, count] (sev)}
+              {#each uniqueKeyed(totalSeverity.entries, ([sev, count]) => sev) as [[sev, count], eachKey] (eachKey)}
                 <div class="flex items-center gap-1.5">
                   <span class="h-2 w-2 rounded {severityColors[sev] ?? 'bg-slate-500'}"></span>
                   <span class="capitalize text-muted-foreground">{sev}</span>
@@ -1158,7 +1159,7 @@
                 </tr>
               </thead>
               <tbody>
-                {#each parsedReport.resources as r (r.resource)}
+                {#each uniqueKeyed(parsedReport.resources, (r) => r.resource) as [r, eachKey] (eachKey)}
                   <tr class="border-t border-border">
                     <td class="py-1 font-mono">{r.resource}</td>
                     <td class="py-1">

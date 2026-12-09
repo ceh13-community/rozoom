@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { revealListFilteredTo } from "$shared/lib/jump-reveal";
   import { kubectlRawArgsFront } from "$shared/api/kubectl-proxy";
   import { listSecretNames } from "$shared/api/secret-names";
@@ -1083,7 +1084,7 @@
       </Popover.Root>
     {/snippet}
 
-    {#each filteredGroups as group (group.label)}
+    {#each uniqueKeyed(filteredGroups, (group) => group.label) as [group, eachKey] (eachKey)}
       {@const collapsed = collapsedGroups.has(group.label)}
       <div class="rounded border">
         <button

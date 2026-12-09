@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
   import { page, navigating } from "$app/state";
   import { onDestroy } from "svelte";
@@ -323,7 +324,7 @@
                     {$dashboardDataProfile.label}
                   </Select.Trigger>
                   <Select.Content>
-                    {#each dashboardDataProfiles as profile (profile.id)}
+                    {#each uniqueKeyed(dashboardDataProfiles, (profile) => profile.id) as [profile, eachKey] (eachKey)}
                       <Select.Item value={profile.id}>{profile.label}</Select.Item>
                     {/each}
                   </Select.Content>

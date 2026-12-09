@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import type { Snippet } from "svelte";
   import { getWorkbenchHeaderClasses } from "$features/pods-workbench";
 
@@ -85,7 +86,7 @@
 <div class={classes.root}>
   <div class={classes.scrollViewport} bind:this={viewport}>
     <div class={classes.tabsRow}>
-      {#each tabs as tab (tab.id)}
+      {#each uniqueKeyed(tabs, (tab) => tab.id) as [tab, eachKey] (eachKey)}
         <div class={classes.tabItem} data-workbench-tab={tab.id}>
           {@render renderTab(tab)}
         </div>

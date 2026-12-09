@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { getTimeDifference } from "$shared";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
@@ -1304,7 +1305,7 @@
               {isCronJobDetails() ? "No running jobs, so no pods." : "No pods found."}
             </div>
           {:else}
-            {#each getDetailsPods() as pod (pod.name)}
+            {#each uniqueKeyed(getDetailsPods(), (pod) => pod.name) as [pod, eachKey] (eachKey)}
               <div
                 class="grid grid-cols-1 gap-2 rounded border p-2 sm:grid-cols-[2fr_2fr_1fr_1fr_1fr_1fr_1fr]"
               >

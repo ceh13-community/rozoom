@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { Badge } from "$shared/ui/badge";
   import { Button } from "$shared/ui/button";
   import { Input } from "$shared/ui/input";
@@ -122,7 +123,7 @@
         onchange={(event) =>
           updateOverride({ state: (event.currentTarget as HTMLSelectElement).value as ClusterRuntimeState })}
       >
-        {#each runtimeStateOptions as option (option.value)}
+        {#each uniqueKeyed(runtimeStateOptions, (option) => option.value) as [option, eachKey] (eachKey)}
           <option value={option.value}>{option.label}</option>
         {/each}
       </select>
@@ -143,7 +144,7 @@
               | "unstable",
           })}
       >
-        {#each networkSensitivityOptions as option (option.value)}
+        {#each uniqueKeyed(networkSensitivityOptions, (option) => option.value) as [option, eachKey] (eachKey)}
           <option value={option.value}>{option.label}</option>
         {/each}
       </select>
@@ -223,7 +224,7 @@
                 | "eager",
             })}
         >
-          {#each metricsReadPolicyOptions as option (option.value)}
+          {#each uniqueKeyed(metricsReadPolicyOptions, (option) => option.value) as [option, eachKey] (eachKey)}
             <option value={option.value}>{option.label}</option>
           {/each}
         </select>
@@ -241,7 +242,7 @@
                 | "background",
             })}
         >
-          {#each capabilityDiscoveryModeOptions as option (option.value)}
+          {#each uniqueKeyed(capabilityDiscoveryModeOptions, (option) => option.value) as [option, eachKey] (eachKey)}
             <option value={option.value}>{option.label}</option>
           {/each}
         </select>

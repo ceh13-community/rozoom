@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { Button } from "$shared/ui/button";
   import { Input } from "$shared/ui/input";
   import * as Popover from "$shared/ui/popover";
@@ -161,7 +162,7 @@
         </Table.Header>
         <Table.Body>
           {#if filteredItems.length}
-            {#each filteredItems as item (item.namespace + item.pod)}
+            {#each uniqueKeyed(filteredItems, (item) => item.namespace + item.pod) as [item, eachKey] (eachKey)}
               <Table.Row>
                 <Table.Cell>{item.namespace}</Table.Cell>
                 <Table.Cell>{item.pod}</Table.Cell>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { Badge } from "$shared/ui/badge";
   import type {
     ClusterRequestInspectorRow,
@@ -53,7 +54,7 @@
       <div class="text-sm text-muted-foreground">No runtime events recorded for this cluster yet.</div>
     {:else}
       <div class="space-y-2">
-        {#each rows as row (row.id)}
+        {#each uniqueKeyed(rows, (row) => row.id) as [row, eachKey] (eachKey)}
           <div class="rounded-md border border-border/50 bg-background/80 p-3">
             <div class="mb-1 flex items-start justify-between gap-3">
               <div class="min-w-0 space-y-1">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { Button } from "$shared/ui/button";
 
   interface Props {
@@ -61,7 +62,7 @@
         aria-label="Previous page"
       >&#x2039;</Button>
 
-      {#each visiblePages() as page (page)}
+      {#each uniqueKeyed(visiblePages(), (page) => page) as [page, eachKey] (eachKey)}
         <Button
           variant={page === currentPage ? "default" : "outline"}
           size="sm"

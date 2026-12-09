@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onMount } from "svelte";
   import {
     dashboardDataProfile,
@@ -685,7 +686,7 @@
                 </Table.TableCell>
               </Table.TableRow>
             {:else}
-              {#each charts as chart (chartKey(chart))}
+              {#each uniqueKeyed(charts, (chart) => chartKey(chart)) as [chart, eachKey] (eachKey)}
                 {@const sev = severity(chart.version, chart.latest)}
                 {@const newFlag = isNewlyOutdated(chart)}
                 {@const ahUrl = artifactHubUrl(chart)}
@@ -811,7 +812,7 @@
                 </Table.TableCell>
               </Table.TableRow>
             {:else}
-              {#each history as run (run.id)}
+              {#each uniqueKeyed(history, (run) => run.id) as [run, eachKey] (eachKey)}
                 <Table.TableRow>
                   <Table.TableCell>{formatDate(run.runAt)}</Table.TableCell>
                   <Table.TableCell>

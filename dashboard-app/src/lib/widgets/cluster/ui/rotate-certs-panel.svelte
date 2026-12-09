@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onMount } from "svelte";
   import {
     dashboardDataProfile,
@@ -891,7 +892,7 @@
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {#each allCsrs.slice(0, 20) as csr (csr.name)}
+              {#each uniqueKeyed(allCsrs.slice(0, 20), (csr) => csr.name) as [csr, eachKey] (eachKey)}
                 <Table.Row>
                   <Table.Cell class="font-mono text-xs max-w-[200px] truncate"
                     >{csr.name}</Table.Cell
@@ -992,7 +993,7 @@
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {#each visibleCertificates as cert (cert.name)}
+              {#each uniqueKeyed(visibleCertificates, (cert) => cert.name) as [cert, eachKey] (eachKey)}
                 {@const sev = daysSeverity(cert.daysLeft ?? undefined)}
                 <Table.Row>
                   <Table.Cell class="font-mono text-xs">{cert.name}</Table.Cell>
@@ -1078,7 +1079,7 @@
                 </Table.Row>
               </Table.Header>
               <Table.Body>
-                {#each certManagerCerts as c (c.namespace + "/" + c.name)}
+                {#each uniqueKeyed(certManagerCerts, (c) => c.namespace + "/" + c.name) as [c, eachKey] (eachKey)}
                   {@const sev = daysSeverity(c.daysLeft ?? undefined)}
                   <Table.Row class={c.drift ? "bg-amber-500/5" : ""}>
                     <Table.Cell class="font-mono text-xs">{c.name}</Table.Cell>
@@ -1149,7 +1150,7 @@
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {#each kubeletRotation as node (node.node)}
+              {#each uniqueKeyed(kubeletRotation, (node) => node.node) as [node, eachKey] (eachKey)}
                 <Table.Row>
                   <Table.Cell class="font-mono text-xs">{node.node}</Table.Cell>
                   <Table.Cell class="text-center text-xs">
@@ -1202,7 +1203,7 @@
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {#each auditLog as entry (entry.ts + entry.action)}
+              {#each uniqueKeyed(auditLog, (entry) => entry.ts + entry.action) as [entry, eachKey] (eachKey)}
                 <Table.Row>
                   <Table.Cell class="whitespace-nowrap font-mono text-xs">
                     {formatRelativeAge(entry.ts)}

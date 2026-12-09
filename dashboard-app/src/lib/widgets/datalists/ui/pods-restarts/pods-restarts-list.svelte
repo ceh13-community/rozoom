@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { saveCsvExport } from "$shared/lib/save-export";
   import { csvText } from "$shared/lib/csv";
   import { onMount } from "svelte";
@@ -611,7 +612,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each pagedRows as r (r.namespace + "/" + r.pod + "/" + r.container)}
+              {#each uniqueKeyed(pagedRows, (r) => r.namespace + "/" + r.pod + "/" + r.container) as [r, eachKey] (eachKey)}
                 <tr
                   class="border-t border-border hover:bg-muted/20 {r.severity === 'crash_loop'
                     ? 'bg-rose-500/5'
@@ -735,7 +736,7 @@
           Restarts grouped by their reason. Each card shows the fix strategy and the affected
           containers.
         </p>
-        {#each groupedByReason as group (group.reason)}
+        {#each uniqueKeyed(groupedByReason, (group) => group.reason) as [group, eachKey] (eachKey)}
           <div class="rounded border border-border p-3 space-y-2">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-mono font-semibold">{group.reason}</span>

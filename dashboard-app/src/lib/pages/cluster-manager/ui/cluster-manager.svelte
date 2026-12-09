@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { requestText } from "$shared/lib/text-prompt.svelte";
   import TextSizeControl from "$shared/ui/text-size-control.svelte";
   import { onDestroy, onMount, tick, untrack } from "svelte";
@@ -1476,7 +1477,7 @@
                   Bundled Tools
                 </p>
                 <div class="flex flex-wrap gap-1.5">
-                  {#each $detectedClis as cli (cli.tool)}
+                  {#each uniqueKeyed($detectedClis, (cli) => cli.tool) as [cli, eachKey] (eachKey)}
                     <div
                       class="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors
                     {cli.available
@@ -1522,7 +1523,7 @@
                     OS Tools (system PATH)
                   </p>
                   <div class="flex flex-wrap gap-1.5">
-                    {#each $detectedOsTools as os (os.tool)}
+                    {#each uniqueKeyed($detectedOsTools, (os) => os.tool) as [os, eachKey] (eachKey)}
                       <div
                         class="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors
                       {os.available
@@ -1569,7 +1570,7 @@
                     Detected Credentials &amp; Configs
                   </p>
                   <div class="flex flex-wrap gap-1.5">
-                    {#each $detectedCloudConfigs as config (config.configPath)}
+                    {#each uniqueKeyed($detectedCloudConfigs, (config) => config.configPath) as [config, eachKey] (eachKey)}
                       <div
                         class="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-xs"
                       >
@@ -1606,7 +1607,7 @@
                     Import from Cloud
                   </p>
                   <div class="flex flex-wrap gap-1.5 mb-2">
-                    {#each availableCloudProviders as provider (provider)}
+                    {#each uniqueKeyed(availableCloudProviders, (provider) => provider) as [provider, eachKey] (eachKey)}
                       {@const hasConfig = $detectedCloudConfigs.some(
                         (c) => c.provider === provider,
                       )}
@@ -1647,7 +1648,7 @@
                       {cloudClusters.length} cluster{cloudClusters.length === 1 ? "" : "s"} found
                     </p>
                     <div class="space-y-1">
-                      {#each cloudClusters as cluster (`${cluster.provider}:${cluster.region}:${cluster.name}`)}
+                      {#each uniqueKeyed(cloudClusters, (cluster) => `${cluster.provider}:${cluster.region}:${cluster.name}`) as [cluster, eachKey] (eachKey)}
                         <div
                           class="flex items-center justify-between gap-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 px-3 py-1.5 text-xs"
                         >
@@ -2937,7 +2938,7 @@
               Audit Trail ({trail.length})
             </summary>
             <div class="mt-3 space-y-1 max-h-64 overflow-y-auto">
-              {#each trail.slice(0, 50) as entry (entry.id)}
+              {#each uniqueKeyed(trail.slice(0, 50), (entry) => entry.id) as [entry, eachKey] (eachKey)}
                 <div
                   class="flex items-center gap-2 text-xs text-slate-400 py-0.5 border-b border-slate-100 dark:border-slate-700/40"
                 >

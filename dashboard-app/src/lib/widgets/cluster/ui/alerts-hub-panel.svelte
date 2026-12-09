@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { saveCsvExport } from "$shared/lib/save-export";
   import { csvText } from "$shared/lib/csv";
   import { onMount } from "svelte";
@@ -1129,7 +1130,7 @@
             >
           </div>
           <ul class="space-y-1.5">
-            {#each preflight.checks as check (check.id)}
+            {#each uniqueKeyed(preflight.checks, (check) => check.id) as [check, eachKey] (eachKey)}
               <li class="flex items-start gap-2 text-xs">
                 {#if check.status === "ok"}
                   <CircleCheck class="h-4 w-4 {preflightIconColor(check.status)} shrink-0 mt-0.5" />
@@ -1308,7 +1309,7 @@
             <TableEmptyState message="No results for the current filter." />
           </div>
         {:else}
-          {#each groupedAlerts as group (group.key)}
+          {#each uniqueKeyed(groupedAlerts, (group) => group.key) as [group, eachKey] (eachKey)}
             <div class="rounded-lg border border-border/60 bg-background/40">
               <div
                 class="flex items-center justify-between gap-2 border-b border-border px-4 py-2 flex-wrap"
@@ -1347,7 +1348,7 @@
                     </Table.TableRow>
                   </Table.TableHeader>
                   <Table.TableBody>
-                    {#each group.items as alert (alert.id)}
+                    {#each uniqueKeyed(group.items, (alert) => alert.id) as [alert, eachKey] (eachKey)}
                       {@const builtinRb = lookupRunbook(alert.alertname)}
                       {@const runbook = alert.runbookUrl || builtinRb}
                       <Table.TableRow>
@@ -1616,7 +1617,7 @@
                 </tr>
               </thead>
               <tbody>
-                {#each silencedAlerts as a (a.id)}
+                {#each uniqueKeyed(silencedAlerts, (a) => a.id) as [a, eachKey] (eachKey)}
                   <tr class="border-t border-border">
                     <td class="px-2 py-1 font-mono">{a.alertname}</td>
                     <td class="px-2 py-1">
@@ -1676,7 +1677,7 @@
         </div>
       {:else}
         <div class="space-y-2">
-          {#each filteredRules as r, i (r.namespace + "/" + r.group + "/" + r.name + "#" + i)}
+          {#each uniqueKeyed(filteredRules, (r, i) => r.namespace + "/" + r.group + "/" + r.name + "#" + i) as [r, eachKey], i (eachKey)}
             <div class="rounded border border-border p-2.5 text-xs space-y-1">
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="font-semibold text-foreground font-mono">{r.name}</span>
@@ -1768,7 +1769,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each filteredEvents.slice(0, 500) as e, i (e.namespace + "/" + e.name + "#" + i)}
+              {#each uniqueKeyed(filteredEvents.slice(0, 500), (e, i) => e.namespace + "/" + e.name + "#" + i) as [e, eachKey], i (eachKey)}
                 <tr class="border-t border-border">
                   <td class="px-2 py-1 text-xs">{formatDate(e.lastTimestamp)}</td>
                   <td class="px-2 py-1 font-mono text-amber-400">{e.reason}</td>

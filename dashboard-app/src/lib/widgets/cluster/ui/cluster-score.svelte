@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import type { ClusterHealthChecks, ClusterRuleStatus } from "$features/check-health";
   import { buildClusterScore } from "$features/check-health";
   import { STATUS_CLASSES } from "$entities/cluster";
@@ -189,7 +190,7 @@
           </p>
         {/if}
         <ul class="mt-2 space-y-1 text-xs text-foreground">
-          {#each scoreSummary.topRisks as risk (risk.id)}
+          {#each uniqueKeyed(scoreSummary.topRisks, (risk) => risk.id) as [risk, eachKey] (eachKey)}
             <li class="flex items-start justify-between gap-2">
               <span class="mt-0.5">{risk.severity === "critical" ? "❌" : "⚠️"}</span>
               <div class="flex-1">
@@ -216,7 +217,7 @@
         not checked
       </summary>
       <ul class="mt-2 space-y-2 text-xs">
-        {#each scoreSummary.rules as rule (rule.id)}
+        {#each uniqueKeyed(scoreSummary.rules, (rule) => rule.id) as [rule, eachKey] (eachKey)}
           <li
             class="flex items-start gap-2"
             data-testid="cluster-score-rule"
@@ -237,7 +238,7 @@
                 <div class="text-muted-foreground">{rule.risk.title}. {rule.risk.fix}</div>
                 {#if rule.risk.references.length}
                   <ul class="mt-1 space-y-0.5 font-mono text-foreground">
-                    {#each rule.risk.references.slice(0, REFERENCE_LIMIT) as reference (reference)}
+                    {#each uniqueKeyed(rule.risk.references.slice(0, REFERENCE_LIMIT), (reference) => reference) as [reference, eachKey] (eachKey)}
                       <li class="break-all">{reference}</li>
                     {/each}
                   </ul>
@@ -272,7 +273,7 @@
         Indicator explanations
       </summary>
       <ul class="mt-2 space-y-2 text-xs text-muted-foreground">
-        {#each indicatorNotes as note (note.title)}
+        {#each uniqueKeyed(indicatorNotes, (note) => note.title) as [note, eachKey] (eachKey)}
           <li>
             <span class="font-medium text-foreground">{note.title}:</span>
             {note.description}
@@ -286,7 +287,7 @@
         Platform fit review
       </summary>
       <ul class="mt-2 space-y-2 text-xs text-muted-foreground">
-        {#each platformNotes as note (note.title)}
+        {#each uniqueKeyed(platformNotes, (note) => note.title) as [note, eachKey] (eachKey)}
           <li>
             <span class="font-medium text-foreground">{note.title}:</span>
             {note.description}

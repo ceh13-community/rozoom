@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { Button } from "$shared/ui/button";
   import * as Popover from "$shared/ui/popover";
   import * as Table from "$shared/ui/table";
@@ -88,7 +89,7 @@
         </Table.Header>
         <Table.Body>
           {#if nodes.length}
-            {#each nodes as node (node.name)}
+            {#each uniqueKeyed(nodes, (node) => node.name) as [node, eachKey] (eachKey)}
               <Table.Row>
                 <Table.Cell>{node.name}</Table.Cell>
                 <Table.Cell>{node.cpuCores}</Table.Cell>

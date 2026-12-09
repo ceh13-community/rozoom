@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onMount } from "svelte";
   import {
     clusterHealthChecks,
@@ -631,7 +632,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each comparisonHistoryRows as row (row.savedAt)}
+          {#each uniqueKeyed(comparisonHistoryRows, (row) => row.savedAt) as [row, eachKey] (eachKey)}
             <tr class="border-t border-border/40">
               <td class="py-2 pr-3">{formatAt(row.savedAt)}</td>
               <td class="pr-3">{formatDuration(row.p95Ms)}</td>
@@ -666,7 +667,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each presetComparisonRows as preset (preset.id)}
+          {#each uniqueKeyed(presetComparisonRows, (preset) => preset.id) as [preset, eachKey] (eachKey)}
             <tr class="border-t border-border/40">
               <td class="py-2 pr-3">{preset.label}</td>
               <td class="pr-3">{formatDuration(preset.report?.p95Ms ?? null)}</td>
@@ -719,7 +720,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each topSlowCards as row (row.clusterId)}
+          {#each uniqueKeyed(topSlowCards, (row) => row.clusterId) as [row, eachKey] (eachKey)}
             <tr class="border-t border-border/40">
               <td class="py-2 pr-3 text-xs text-slate-700 dark:text-slate-200">{row.clusterId}</td>
               <td class="pr-3">{formatDuration(row.latestDurationMs)}</td>

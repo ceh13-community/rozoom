@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onMount } from "svelte";
   import {
     discoverPrometheusService,
@@ -296,7 +297,7 @@
             </p>
           {:else}
             <div class="space-y-1">
-              {#each redReport.entries.slice(0, ROW_LIMIT) as entry (`${entry.verb}/${entry.resource}/${entry.scope}`)}
+              {#each uniqueKeyed(redReport.entries.slice(0, ROW_LIMIT), (entry) => `${entry.verb}/${entry.resource}/${entry.scope}`) as [entry, eachKey] (eachKey)}
                 <div
                   class="flex items-center gap-2 rounded border border-border bg-background/50 p-2 text-xs"
                 >
@@ -377,7 +378,7 @@
             </p>
           {:else}
             <div class="space-y-1">
-              {#each topThrottling as entry (`${entry.namespace}/${entry.pod}/${entry.container}`)}
+              {#each uniqueKeyed(topThrottling, (entry) => `${entry.namespace}/${entry.pod}/${entry.container}`) as [entry, eachKey] (eachKey)}
                 <div class="rounded border border-border bg-background/50 p-2 text-xs space-y-1">
                   <div class="flex items-center gap-2">
                     <Badge variant="outline" class="text-xs {throttlingBadgeClass(entry.status)}">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import StableWidthText from "$shared/ui/stable-width-text.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import { goto } from "$app/navigation";
@@ -1795,7 +1796,7 @@
 
     {#if pinnedTabsHydrated && pinnedTabsForCluster.length > 0}
       <div class="mb-3 flex flex-wrap items-center gap-2">
-        {#each pinnedTabsForCluster as tab (tab.id)}
+        {#each uniqueKeyed(pinnedTabsForCluster, (tab) => tab.id) as [tab, eachKey] (eachKey)}
           <div
             class={`inline-flex items-center rounded-md border border-border bg-muted/30 ${
               tab.id === currentPinnedTabId ? "ring-1 ring-primary" : ""
@@ -1973,7 +1974,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each workloadPerfRows as row (row.workload)}
+              {#each uniqueKeyed(workloadPerfRows, (row) => row.workload) as [row, eachKey] (eachKey)}
                 <tr>
                   <td class="pr-3">{row.workload}</td>
                   <td class="pr-3">
@@ -2017,7 +2018,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each watcherTelemetryRows as row (row.clusterId)}
+              {#each uniqueKeyed(watcherTelemetryRows, (row) => row.clusterId) as [row, eachKey] (eachKey)}
                 <tr>
                   <td class="pr-3">{row.clusterId}</td>
                   <td class="pr-3">{row.activeSessions}</td>
@@ -2039,7 +2040,7 @@
         {#if debugLogs.length === 0}
           <div class="text-muted-foreground">No debug events yet</div>
         {:else}
-          {#each debugLogs as log (log.at + log.message)}
+          {#each uniqueKeyed(debugLogs, (log) => log.at + log.message) as [log, eachKey] (eachKey)}
             <div
               class={log.level === "error"
                 ? "text-red-500"
@@ -2074,7 +2075,7 @@
             >
               {#each getWorkloadOptionGroups() as group}
                 <optgroup label={group.group}>
-                  {#each group.options as option (option.value)}
+                  {#each uniqueKeyed(group.options, (option) => option.value) as [option, eachKey] (eachKey)}
                     <option value={option.value}>{option.label}</option>
                   {/each}
                 </optgroup>
@@ -2094,7 +2095,7 @@
                   )}
                 aria-label="Select cluster"
               >
-                {#each clusterSelectOptions as option (option.value)}
+                {#each uniqueKeyed(clusterSelectOptions, (option) => option.value) as [option, eachKey] (eachKey)}
                   <option value={option.value}>{option.label}</option>
                 {/each}
               </select>
@@ -2207,7 +2208,7 @@
             >
               {#each getWorkloadOptionGroups() as group}
                 <optgroup label={group.group}>
-                  {#each group.options as option (option.value)}
+                  {#each uniqueKeyed(group.options, (option) => option.value) as [option, eachKey] (eachKey)}
                     <option value={option.value}>{option.label}</option>
                   {/each}
                 </optgroup>
@@ -2225,7 +2226,7 @@
                   setPaneCluster("pane-2", (event.currentTarget as HTMLSelectElement).value)}
                 aria-label="Select cluster"
               >
-                {#each clusterSelectOptions as option (option.value)}
+                {#each uniqueKeyed(clusterSelectOptions, (option) => option.value) as [option, eachKey] (eachKey)}
                   <option value={option.value}>{option.label}</option>
                 {/each}
               </select>
@@ -2274,7 +2275,7 @@
             >
               {#each getWorkloadOptionGroups() as group}
                 <optgroup label={group.group}>
-                  {#each group.options as option (option.value)}
+                  {#each uniqueKeyed(group.options, (option) => option.value) as [option, eachKey] (eachKey)}
                     <option value={option.value}>{option.label}</option>
                   {/each}
                 </optgroup>
@@ -2292,7 +2293,7 @@
                   setPaneCluster("pane-3", (event.currentTarget as HTMLSelectElement).value)}
                 aria-label="Select cluster"
               >
-                {#each clusterSelectOptions as option (option.value)}
+                {#each uniqueKeyed(clusterSelectOptions, (option) => option.value) as [option, eachKey] (eachKey)}
                   <option value={option.value}>{option.label}</option>
                 {/each}
               </select>

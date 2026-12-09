@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import {
     BUILTIN_PLUGINS,
     disabledPlugins,
@@ -132,7 +133,7 @@
 
       <!-- Plugin grid -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {#each filtered as plugin (plugin.id)}
+        {#each uniqueKeyed(filtered, (plugin) => plugin.id) as [plugin, eachKey] (eachKey)}
           {@const active = activeMap.get(plugin.id) ?? true}
           {@const trialDays = getTrialDaysRemaining(plugin)}
           {@const pages = plugin.provides.workloadPages ?? []}

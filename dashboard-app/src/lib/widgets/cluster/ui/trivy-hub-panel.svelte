@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { saveTextExport } from "$shared/lib/save-export";
   import { confirmAction } from "$shared/lib/confirm-action";
   import {
@@ -1173,7 +1174,7 @@
             >
           </div>
           <ul class="space-y-1.5">
-            {#each preflight.checks as check (check.id)}
+            {#each uniqueKeyed(preflight.checks, (check) => check.id) as [check, eachKey] (eachKey)}
               <li class="flex items-start gap-2 text-xs">
                 {#if check.status === "ok"}
                   <CircleCheck class="h-4 w-4 {preflightIconColor(check.status)} shrink-0 mt-0.5" />
@@ -1446,7 +1447,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each filteredVulns.slice(0, vulnsRenderLimit) as v, i (v.vulnerabilityID + "/" + v.resource + "/" + v.pkgName + "#" + i)}
+              {#each uniqueKeyed(filteredVulns.slice(0, vulnsRenderLimit), (v, i) => v.vulnerabilityID + "/" + v.resource + "/" + v.pkgName + "#" + i) as [v, eachKey], i (eachKey)}
                 {@const cveLink = nvdUrl(v.vulnerabilityID)}
                 <tr class="border-t border-border hover:bg-muted/20">
                   <td class="px-2 py-1">
@@ -1592,7 +1593,7 @@
         </div>
       {:else}
         <div class="space-y-2">
-          {#each filteredMisconfigs.slice(0, misconfigsRenderLimit) as m, i (m.checkID + "/" + m.resource + "#" + i)}
+          {#each uniqueKeyed(filteredMisconfigs.slice(0, misconfigsRenderLimit), (m, i) => m.checkID + "/" + m.resource + "#" + i) as [m, eachKey], i (eachKey)}
             {@const avd = avdUrl(m.checkID)}
             <div class="rounded border border-border p-2.5 text-xs space-y-1">
               <div class="flex items-center gap-2 flex-wrap">
@@ -1699,7 +1700,7 @@
         </div>
       {:else}
         <div class="space-y-2">
-          {#each filteredSecrets.slice(0, secretsRenderLimit) as s, i (s.ruleID + "/" + s.resource + "/" + s.target + "#" + i)}
+          {#each uniqueKeyed(filteredSecrets.slice(0, secretsRenderLimit), (s, i) => s.ruleID + "/" + s.resource + "/" + s.target + "#" + i) as [s, eachKey], i (eachKey)}
             <div class="rounded border border-rose-500/30 bg-rose-500/5 p-2.5 text-xs space-y-1">
               <div class="flex items-center gap-2 flex-wrap">
                 <span
@@ -1784,7 +1785,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each sboms as s, i (s.namespace + "/" + s.resource + "#" + i)}
+              {#each uniqueKeyed(sboms, (s, i) => s.namespace + "/" + s.resource + "#" + i) as [s, eachKey], i (eachKey)}
                 <tr class="border-t border-border">
                   <td class="px-2 py-1">
                     <button
@@ -1920,7 +1921,7 @@
                     </tr>
                   </thead>
                   <tbody>
-                    {#each parsedReport.resources as r (r.resource)}
+                    {#each uniqueKeyed(parsedReport.resources, (r) => r.resource) as [r, eachKey] (eachKey)}
                       <tr class="border-t border-border">
                         <td class="py-1 font-mono">{r.resource}</td>
                         <td class="py-1">

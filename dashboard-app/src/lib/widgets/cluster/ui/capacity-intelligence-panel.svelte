@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onMount } from "svelte";
   import {
     buildResourceHeatmap,
@@ -333,7 +334,7 @@
         </div>
 
         <div class="grid gap-1.5">
-          {#each binPacking.nodes.slice(0, BIN_NODE_LIMIT) as node (node.name)}
+          {#each uniqueKeyed(binPacking.nodes.slice(0, BIN_NODE_LIMIT), (node) => node.name) as [node, eachKey] (eachKey)}
             <div class="flex items-center gap-2 rounded border border-border bg-background/50 p-2">
               <Badge variant="outline" class="text-xs {nodeBadgeClass(node.grade)}">
                 {node.grade}
@@ -427,7 +428,7 @@
         {#if topOverProvisioned.length > 0}
           <section class="space-y-1">
             <h4 class="text-xs font-semibold">Biggest over-provisioners (cut requests)</h4>
-            {#each topOverProvisioned as entry (`${entry.namespace}/${entry.workload}`)}
+            {#each uniqueKeyed(topOverProvisioned, (entry) => `${entry.namespace}/${entry.workload}`) as [entry, eachKey] (eachKey)}
               <div
                 class="flex items-center gap-2 rounded border border-border bg-background/50 p-2 text-xs"
               >
@@ -459,7 +460,7 @@
             <h4 class="text-xs font-semibold text-rose-300">
               Under-provisioned (raise requests or add replicas)
             </h4>
-            {#each topUnderProvisioned as entry (`${entry.namespace}/${entry.workload}`)}
+            {#each uniqueKeyed(topUnderProvisioned, (entry) => `${entry.namespace}/${entry.workload}`) as [entry, eachKey] (eachKey)}
               <div
                 class="flex items-center gap-2 rounded border border-border bg-background/50 p-2 text-xs"
               >
@@ -562,7 +563,7 @@
         {#if topWastedNamespaces.length > 0}
           <section class="space-y-1">
             <h4 class="text-xs font-semibold">Namespaces with most waste</h4>
-            {#each topWastedNamespaces as ns (ns.namespace)}
+            {#each uniqueKeyed(topWastedNamespaces, (ns) => ns.namespace) as [ns, eachKey] (eachKey)}
               <div
                 class="flex flex-wrap items-center gap-2 rounded border border-border bg-background/50 p-2 text-xs"
               >

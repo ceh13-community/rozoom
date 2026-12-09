@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { confirmAction } from "$shared/lib/confirm-action";
   import { onMount } from "svelte";
   import { Button } from "$shared/ui/button";
@@ -317,7 +318,7 @@
           No local backups found. Use the Export tab to create one.
         </div>
       {:else}
-        {#each $yamlBackupSnapshots as snapshot (snapshot.path)}
+        {#each uniqueKeyed($yamlBackupSnapshots, (snapshot) => snapshot.path) as [snapshot, eachKey] (eachKey)}
           <div class="rounded-lg border border-border bg-card p-3 space-y-2">
             <div class="flex items-center justify-between">
               <div>

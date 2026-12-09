@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import {
     listHelmReleases,
     installOrUpgradeHelmRelease,
@@ -1423,7 +1424,7 @@ lokiCanary:
           {#if !isCollapsed}
             <Card.Content class="p-0">
               <div class="divide-y divide-border">
-                {#each charts as chart (chart.id)}
+                {#each uniqueKeyed(charts, (chart) => chart.id) as [chart, eachKey] (eachKey)}
                   {@const helmManaged = isHelmInstalled(chart)}
                   {@const detected = isDetectedInCluster(chart)}
                   {@const installed = helmManaged || detected}
@@ -1527,7 +1528,7 @@ lokiCanary:
                             title="Pin a chart version (semver). Click to see available versions from helm search repo. Leave empty for latest."
                           />
                           <datalist id={`versions-${chart.id}`}>
-                            {#each chartVersionsCache[chart.id] ?? [] as v (v.version)}
+                            {#each uniqueKeyed(chartVersionsCache[chart.id] ?? [], (v) => v.version) as [v, eachKey] (eachKey)}
                               <option value={v.version}
                                 >{v.version}{v.appVersion ? ` (app ${v.appVersion})` : ""}</option
                               >
@@ -1637,7 +1638,7 @@ lokiCanary:
                               title="Pin a chart version for Adopt. Leave empty for latest."
                             />
                             <datalist id={`versions-${chart.id}`}>
-                              {#each chartVersionsCache[chart.id] ?? [] as v (v.version)}
+                              {#each uniqueKeyed(chartVersionsCache[chart.id] ?? [], (v) => v.version) as [v, eachKey] (eachKey)}
                                 <option value={v.version}
                                   >{v.version}{v.appVersion ? ` (app ${v.appVersion})` : ""}</option
                                 >

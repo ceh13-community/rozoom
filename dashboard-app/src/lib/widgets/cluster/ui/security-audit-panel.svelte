@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onMount } from "svelte";
   import {
     buildRbacRiskReport,
@@ -344,7 +345,7 @@
                 </div>
                 {#if isOpen}
                   <ul class="mt-2 space-y-2 border-t border-border pt-2">
-                    {#each dedupeFindings(role.findings) as finding (finding.rule + finding.resource)}
+                    {#each uniqueKeyed(dedupeFindings(role.findings), (finding) => finding.rule + finding.resource) as [finding, eachKey] (eachKey)}
                       {@const doc = RBAC_RULE_CATALOG[finding.rule]}
                       <li class="space-y-1 text-xs">
                         <div class="flex flex-wrap items-center gap-2">
@@ -466,7 +467,7 @@
           </p>
         {:else}
           <div class="space-y-1.5">
-            {#each filteredFailingPods.slice(0, 20) as pod (podKey(pod))}
+            {#each uniqueKeyed( filteredFailingPods.slice(0, 20), (pod) => podKey(pod), ) as [pod, eachKey] (eachKey)}
               {@const k = podKey(pod)}
               {@const isOpen = expandedPod === k}
               <button

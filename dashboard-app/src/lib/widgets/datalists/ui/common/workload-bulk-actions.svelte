@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { Button } from "$shared/ui/button";
 
   type WorkloadActionMode = "single" | "multi";
@@ -29,7 +30,7 @@
 </script>
 
 <div class="flex items-center gap-1">
-  {#each items as item (item.id)}
+  {#each uniqueKeyed(items, (item) => item.id) as [item, eachKey] (eachKey)}
     {#if shouldRender(item)}
       <Button
         variant="ghost"

@@ -1,4 +1,5 @@
 <script lang="ts" generics="T">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onMount, onDestroy, type Snippet } from "svelte";
 
   interface Props {
@@ -95,7 +96,7 @@
       <div
         class="grid gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
       >
-        {#each visibleItems as entry (entry.index)}
+        {#each uniqueKeyed(visibleItems, (entry) => entry.index) as [entry, eachKey] (eachKey)}
           {@render children(entry)}
         {/each}
       </div>

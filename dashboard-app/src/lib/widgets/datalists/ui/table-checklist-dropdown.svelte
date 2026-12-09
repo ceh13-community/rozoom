@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import * as Popover from "$shared/ui/popover";
 
   type ChecklistEntry = {
@@ -53,7 +54,7 @@
           {/if}
         </div>
       {/if}
-      {#each entries as entry (entry.id)}
+      {#each uniqueKeyed(entries, (entry) => entry.id) as [entry, eachKey] (eachKey)}
         <label class="flex items-center gap-2 px-2 py-1 text-xs">
           <input
             type="checkbox"

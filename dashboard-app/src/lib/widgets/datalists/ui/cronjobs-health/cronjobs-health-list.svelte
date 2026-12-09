@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { saveCsvExport } from "$shared/lib/save-export";
   import { csvText } from "$shared/lib/csv";
   import { buildTextExportFilename } from "$shared/lib/text-export";
@@ -689,7 +690,7 @@
           <Alert.Title>Top offenders ({topOffenders.length})</Alert.Title>
           <Alert.Description>
             <ul class="mt-2 space-y-1.5 text-xs">
-              {#each topOffenders as r (r.namespace + "/" + r.name)}
+              {#each uniqueKeyed(topOffenders, (r) => r.namespace + "/" + r.name) as [r, eachKey] (eachKey)}
                 <li class="flex flex-wrap items-center gap-2">
                   <Badge class="text-white {statusStyles[r.status]}">{r.status}</Badge>
                   <span class="font-mono">{r.namespace}/{r.name}</span>
@@ -787,7 +788,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each pagedRows as r (r.namespace + "/" + r.name)}
+              {#each uniqueKeyed(pagedRows, (r) => r.namespace + "/" + r.name) as [r, eachKey] (eachKey)}
                 <tr
                   class="border-t border-border hover:bg-muted/20 {r.status === 'critical'
                     ? 'bg-rose-500/5'
@@ -856,7 +857,7 @@
                       <span class="text-xs text-muted-foreground">-</span>
                     {:else}
                       <div class="flex items-center gap-0.5">
-                        {#each r.lastFive as run (run.name)}
+                        {#each uniqueKeyed(r.lastFive, (run) => run.name) as [run, eachKey] (eachKey)}
                           <span
                             class="h-2 w-2 rounded-full {run.succeeded
                               ? 'bg-emerald-500'
@@ -974,7 +975,7 @@
           CronJobs grouped by their humanized reason. Use this view to spot systemic issues (e.g.
           many jobs missing schedule at once signals controller-manager or clock problems).
         </p>
-        {#each byReason as group (group.title)}
+        {#each uniqueKeyed(byReason, (group) => group.title) as [group, eachKey] (eachKey)}
           <div class="rounded border border-border p-3 space-y-2">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-semibold text-foreground">{group.title}</span>
@@ -987,7 +988,7 @@
                 Show {group.rows.length} CronJobs
               </summary>
               <ul class="mt-1 space-y-0.5 text-xs max-h-60 overflow-y-auto">
-                {#each group.rows as r (r.namespace + "/" + r.name)}
+                {#each uniqueKeyed(group.rows, (r) => r.namespace + "/" + r.name) as [r, eachKey] (eachKey)}
                   <li class="flex items-center gap-2 flex-wrap">
                     <Badge class="text-white {statusStyles[r.status]} text-xs">{r.status}</Badge>
                     <button class="font-mono hover:underline" onclick={() => jumpToCronJob(r)}>

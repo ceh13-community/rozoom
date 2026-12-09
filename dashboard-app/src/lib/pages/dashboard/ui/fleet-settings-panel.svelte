@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { Input } from "$shared/ui/input";
   import { Button } from "$shared/ui/button";
   import PrivacyPolicyLink from "$shared/analytics/privacy-policy-link.svelte";
@@ -177,7 +178,7 @@
             (event.currentTarget as HTMLSelectElement).value as DashboardDataProfileId,
           )}
       >
-        {#each profileOptions as option (option.id)}
+        {#each uniqueKeyed(profileOptions, (option) => option.id) as [option, eachKey] (eachKey)}
           <option value={option.id}>{option.label}</option>
         {/each}
       </select>
@@ -284,7 +285,7 @@
                 | "unstable",
             })}
         >
-          {#each networkSensitivityOptions as option (option.value)}
+          {#each uniqueKeyed(networkSensitivityOptions, (option) => option.value) as [option, eachKey] (eachKey)}
             <option value={option.value}>{option.label}</option>
           {/each}
         </select>
@@ -303,7 +304,7 @@
                 | "eager",
             })}
         >
-          {#each metricsReadPolicyOptions as option (option.value)}
+          {#each uniqueKeyed(metricsReadPolicyOptions, (option) => option.value) as [option, eachKey] (eachKey)}
             <option value={option.value}>{option.label}</option>
           {/each}
         </select>
@@ -321,7 +322,7 @@
                 | "background",
             })}
         >
-          {#each capabilityDiscoveryModeOptions as option (option.value)}
+          {#each uniqueKeyed(capabilityDiscoveryModeOptions, (option) => option.value) as [option, eachKey] (eachKey)}
             <option value={option.value}>{option.label}</option>
           {/each}
         </select>
@@ -530,7 +531,7 @@
         = top of list.
       </p>
       <div class="flex flex-wrap gap-1 mb-3">
-        {#each $envSortPriority as env, i (env)}
+        {#each uniqueKeyed($envSortPriority, (env) => env) as [env, eachKey], i (eachKey)}
           <div
             class="inline-flex items-center gap-0.5 rounded-md border border-border bg-background px-1.5 py-1 text-xs group/item"
           >
