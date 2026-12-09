@@ -52,6 +52,7 @@ the new package by hand.
 - Copy details for support no longer freezes the window on a long token.
 - Live age labels keep their width, so buttons beside them stop jumping.
 - Log file and log folder are readable only by their owner (Linux, macOS).
+- Cluster Alerts no longer breaks when two warning events of one pod share a second.
 
 ## [0.26.6] - 2026-11-26
 
