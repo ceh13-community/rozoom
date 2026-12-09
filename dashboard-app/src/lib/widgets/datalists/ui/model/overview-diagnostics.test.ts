@@ -122,6 +122,44 @@ describe("overview-diagnostics", () => {
     });
   });
 
+  // Seen on a busy cluster: the card said CRITICAL, the Primary Alert said "API latency is
+  // high" with Warn, and the two pods in CrashLoopBackOff were not named until a section was
+  // opened. A slow API costs more points than crash loops, and the alert went by points.
+  it("names the critical problem in the primary alert when a warning costs more points", () => {
+    const checks = makeChecks({
+      apiServerLatency: {
+        status: "warning",
+        summary: { status: "warning", message: "slow", warnings: [], updatedAt: Date.now() },
+        overall: { p95: 1800 },
+        groups: [],
+        updatedAt: Date.now(),
+      },
+      podIssues: {
+        status: "critical",
+        summary: { status: "critical", warnings: [], updatedAt: Date.now(), message: "issues" },
+        items: [],
+        crashLoopCount: 2,
+        pendingCount: 0,
+        totalPods: 4,
+        updatedAt: Date.now(),
+      },
+    });
+
+    expect(buildPrimaryAlert(checks)).toMatchObject({
+      severity: "critical",
+      title: "CrashLoopBackOff pods (2)",
+      detail: "Crash loops indicate failing workloads and unstable releases.",
+    });
+    expect(
+      buildOverviewTopRisks(checks)
+        .slice(0, 2)
+        .map((risk) => [risk.id, risk.severity]),
+    ).toEqual([
+      ["crashloops", "critical"],
+      ["api-latency", "warning"],
+    ]);
+  });
+
   it("distinguishes loading, paused, and never-ran states without checks", () => {
     expect(buildPrimaryAlert(null, { loading: true })).toMatchObject({
       severity: "info",
