@@ -250,6 +250,7 @@ export {
   stopGlobalWatcher,
   clusterStates,
   updateClusterHealthChecks,
+  runInDiagnosticsSlot,
   diagnosticsActivity,
   getGlobalWatcherRuntimeSummary,
   listGlobalWatcherRuntimeRows,

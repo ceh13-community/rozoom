@@ -228,7 +228,42 @@ function canStartUpdateKind(kind: WatcherUpdateKind, manual = false) {
   // The diagnostics limit is for automatic runs; a click still runs, one at a time.
   const limit = getMaxConcurrentGlobalHealthUpdates(kind);
   const effectiveLimit = manual && kind === "diagnostics" ? Math.max(1, limit) : limit;
-  return getActiveUpdatesByKind(kind) < effectiveLimit;
+  const cardRuns = kind === "diagnostics" ? activeCardDiagnosticsRuns : 0;
+  return getActiveUpdatesByKind(kind) + cardRuns < effectiveLimit;
+}
+
+// Diagnostics a card runs itself (Infrastructure) share the diagnostics limit with the
+// watcher runs: every running one takes a slot, and a run waits until a slot is free.
+let activeCardDiagnosticsRuns = 0;
+const cardDiagnosticsWaiters: Array<() => void> = [];
+
+function wakeCardDiagnosticsWaiters() {
+  for (const wake of cardDiagnosticsWaiters.splice(0)) wake();
+}
+
+/**
+ * Runs `run` inside the diagnostics limit. An automatic run does not start while the limit
+ * is 0 and returns null; a run a person asked for (`manual`) always gets one slot.
+ */
+export async function runInDiagnosticsSlot<T>(
+  run: () => Promise<T>,
+  manual = false,
+): Promise<T | null> {
+  for (;;) {
+    if (!manual && automaticDiagnosticsOff()) return null;
+    if (canStartUpdateKind("diagnostics", manual)) break;
+    await new Promise<void>((resolve) => cardDiagnosticsWaiters.push(resolve));
+  }
+  activeCardDiagnosticsRuns += 1;
+  activeGlobalHealthUpdates += 1;
+  try {
+    return await run();
+  } finally {
+    activeCardDiagnosticsRuns -= 1;
+    activeGlobalHealthUpdates = Math.max(0, activeGlobalHealthUpdates - 1);
+    wakeCardDiagnosticsWaiters();
+    drainPendingGlobalHealthUpdates();
+  }
 }
 
 function getWatcherCancellationVersion(clusterId: string): number {
@@ -517,6 +552,7 @@ export async function updateClusterHealthChecks(
       pending: pendingClusters.size,
     });
     publishDiagnosticsActivity();
+    wakeCardDiagnosticsWaiters();
     drainPendingGlobalHealthUpdates();
   }
 }

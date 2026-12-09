@@ -8,6 +8,7 @@
     startGlobalWatcher,
     stopGlobalWatcher,
     updateClusterHealthChecks,
+    runInDiagnosticsSlot,
     clusterStates,
     diagnosticsActivity,
     clusterHealthChecks,
@@ -126,7 +127,6 @@
   import { clusterRuntimeBudget } from "$shared/lib/cluster-runtime-manager";
   import {
     FLEET_CONTROL_PLANE_ID,
-    oldestCheckTime,
     resolveSectionCheckState,
     sectionHasResult,
     type SectionCheckState,
@@ -147,6 +147,10 @@
   import DriftBadge from "./drift-badge.svelte";
   import ResourceQuotasStatus from "./resource-quotas-status.svelte";
   import LimitRangesStatus from "./limit-ranges-status.svelte";
+  import {
+    hasInfrastructureSnapshot as hasInfrastructureSnapshotOf,
+    infrastructureCheckedAt,
+  } from "./infrastructure-snapshot";
   import StorageStatus from "./storage-status.svelte";
   import RbacOverviewStatus from "./rbac-overview-status.svelte";
   import IngressStatus from "./ingress-status.svelte";
@@ -678,11 +682,7 @@
   const canShowHealthDiagnostics = $derived(
     hasHealthDiagnosticsSnapshot || hasFreshHealthDiagnosticsSnapshot,
   );
-  const hasInfrastructureSnapshot = $derived.by(() => {
-    if (!lastCheck || "errors" in lastCheck) return false;
-    const lc = lastCheck as Record<string, unknown>;
-    return Boolean(lc.ingressStatus || lc.storageStatus || lc.resourceQuotas || lc.rbacOverview);
-  });
+  const hasInfrastructureSnapshot = $derived(hasInfrastructureSnapshotOf(lastCheck));
   let infrastructureAutoQueued = false;
   let configAutoQueued = false;
   let healthAutoQueued = false;
@@ -845,15 +845,7 @@
   function sectionCheckedAt(scope: CardDiagnosticsScope): number | null {
     if (!lastCheck || "errors" in lastCheck) return null;
     if (scope !== "infrastructure") return getDiagnosticsScopeLoadedAt(lastCheck, scope) || null;
-    return oldestCheckTime([
-      lastCheck.ingressStatus?.updatedAt,
-      lastCheck.storageStatus?.updatedAt,
-      lastCheck.resourceQuotas?.updatedAt,
-      lastCheck.limitRanges?.updatedAt,
-      lastCheck.rbacOverview?.updatedAt,
-      lastCheck.serviceMesh?.updatedAt,
-      lastCheck.nodeUtilization?.updatedAt,
-    ]);
+    return infrastructureCheckedAt(lastCheck);
   }
 
   // A limit of 0 switches automatic checks off in every section; a click still runs them.
@@ -999,7 +991,7 @@
   async function bootstrapCardDiagnostics(scope: CardDiagnosticsScope) {
     const manual = manualCardScopes.delete(scope);
     if (scope === "infrastructure") {
-      await bootstrapInfrastructureChecks();
+      await bootstrapInfrastructureChecks(manual);
       return;
     }
     await updateClusterHealthChecks(cluster.uuid, {
@@ -1010,7 +1002,15 @@
     });
   }
 
-  async function bootstrapInfrastructureChecks() {
+  async function bootstrapInfrastructureChecks(manual = false) {
+    // Runs inside the diagnostics limit, like the other sections: with many Detailed cards
+    // it would otherwise queue its kubectl calls ahead of everything else.
+    const results = await runInDiagnosticsSlot(() => loadInfrastructureChecks(), manual);
+    if (!results) return;
+    mergeInfrastructureResults(results);
+  }
+
+  async function loadInfrastructureChecks() {
     const { checkIngressStatus } = await import("$features/check-health/api/check-ingress-status");
     const { checkStorageStatus } = await import("$features/check-health/api/check-storage-status");
     const { checkResourceQuotas } = await import(
@@ -1023,7 +1023,7 @@
       "$features/check-health/api/check-node-utilization"
     );
 
-    const [ingress, storage, quotas, limits, rbac, mesh, nodeUtil] = await Promise.all([
+    return Promise.all([
       checkIngressStatus(cluster.uuid).catch(() => null),
       checkStorageStatus(cluster.uuid).catch(() => null),
       checkResourceQuotas(cluster.uuid).catch(() => null),
@@ -1032,6 +1032,12 @@
       checkServiceMesh(cluster.uuid).catch(() => null),
       checkNodeUtilization(cluster.uuid).catch(() => null),
     ]);
+  }
+
+  function mergeInfrastructureResults(
+    results: Awaited<ReturnType<typeof loadInfrastructureChecks>>,
+  ) {
+    const [ingress, storage, quotas, limits, rbac, mesh, nodeUtil] = results;
 
     // Merge infrastructure results directly into the in-memory store
     // instead of updateClusterCheckPartially which rebuilds a full check
