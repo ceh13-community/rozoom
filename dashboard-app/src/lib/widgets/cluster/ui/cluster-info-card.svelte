@@ -147,6 +147,7 @@
   import DriftBadge from "./drift-badge.svelte";
   import ResourceQuotasStatus from "./resource-quotas-status.svelte";
   import LimitRangesStatus from "./limit-ranges-status.svelte";
+  import { hasInfrastructureSnapshot as hasInfrastructureSnapshotOf } from "./infrastructure-snapshot";
   import StorageStatus from "./storage-status.svelte";
   import RbacOverviewStatus from "./rbac-overview-status.svelte";
   import IngressStatus from "./ingress-status.svelte";
@@ -678,11 +679,7 @@
   const canShowHealthDiagnostics = $derived(
     hasHealthDiagnosticsSnapshot || hasFreshHealthDiagnosticsSnapshot,
   );
-  const hasInfrastructureSnapshot = $derived.by(() => {
-    if (!lastCheck || "errors" in lastCheck) return false;
-    const lc = lastCheck as Record<string, unknown>;
-    return Boolean(lc.ingressStatus || lc.storageStatus || lc.resourceQuotas || lc.rbacOverview);
-  });
+  const hasInfrastructureSnapshot = $derived(hasInfrastructureSnapshotOf(lastCheck));
   let infrastructureAutoQueued = false;
   let configAutoQueued = false;
   let healthAutoQueued = false;
