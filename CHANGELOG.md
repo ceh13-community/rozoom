@@ -36,6 +36,7 @@ the new package by hand.
 
 - CrashLoopBackOff alert counts pods that are backing off, not every pod that restarted.
 - Primary Alert names the critical problem first, not the one that costs the most points.
+- "API latency is high" no longer appears after an open shell or port-forward.
 - Traffic chain counts pods the way kubectl does.
 - Global Triage matches kubectl for failing Deployments, pods and DaemonSets.
 - Deployment details no longer show a green chip for an unmet condition.
