@@ -33,10 +33,79 @@ impl ReloadBudget {
     }
 }
 
-/// Parent pid from the text of /proc/<pid>/stat; the name in brackets may hold spaces.
-fn parent_from_stat(stat: &str) -> Option<u32> {
-    let rest = &stat[stat.rfind(')')? + 1..];
-    rest.split_whitespace().nth(1)?.parse().ok()
+/// State letter and parent pid from the text of /proc/<pid>/stat; the name in brackets may
+/// hold spaces.
+fn state_and_parent_from_stat(stat: &str) -> Option<(char, u32)> {
+    let mut rest = stat[stat.rfind(')')? + 1..].split_whitespace();
+    let state = rest.next()?.chars().next()?;
+    Some((state, rest.next()?.parse().ok()?))
+}
+
+/// kubectl subcommands, to find the verb among flags and their values.
+const KUBECTL_VERBS: &[&str] = &[
+    "port-forward",
+    "exec",
+    "attach",
+    "proxy",
+    "logs",
+    "get",
+    "events",
+    "apply",
+    "create",
+    "delete",
+    "patch",
+    "replace",
+    "scale",
+    "rollout",
+    "drain",
+    "cordon",
+    "uncordon",
+    "label",
+    "annotate",
+    "debug",
+    "cp",
+    "auth",
+    "describe",
+    "top",
+    "version",
+    "config",
+];
+
+/// True for a process that streams until someone stops it: kubectl port-forward, exec,
+/// attach, proxy, logs -f, get or events with a watch, and stern or websocat. Anything
+/// else, helm and kubectl apply or delete among them, is left to finish on its own: killing
+/// a helm upgrade half way leaves the release pending in the cluster.
+fn is_streaming_command(argv: &[String]) -> bool {
+    let Some(program) = argv.first() else {
+        return false;
+    };
+    let name = program.rsplit('/').next().unwrap_or(program);
+    if name.contains("stern") || name.contains("websocat") {
+        return true;
+    }
+    if !name.contains("kubectl") {
+        return false;
+    }
+    let args = &argv[1..];
+    let has = |flags: &[&str]| {
+        args.iter().any(|arg| {
+            flags
+                .iter()
+                .any(|flag| arg == flag || *arg == format!("{flag}=true"))
+        })
+    };
+    match args
+        .iter()
+        .find(|arg| KUBECTL_VERBS.contains(&arg.as_str()))
+    {
+        Some(verb) => match verb.as_str() {
+            "port-forward" | "exec" | "attach" | "proxy" => true,
+            "logs" => has(&["-f", "--follow"]),
+            "get" | "events" => has(&["-w", "--watch", "--watch-only"]),
+            _ => false,
+        },
+        None => false,
+    }
 }
 
 /// `roots` and every process below them, given (pid, parent pid) pairs.
@@ -56,41 +125,57 @@ fn with_descendants(roots: &[u32], parents: &[(u32, u32)]) -> Vec<u32> {
     found
 }
 
-/// Kills the processes the page started: the app's children and everything below them,
-/// except WebKit's own processes and copies of the app. Returns how many were killed.
+/// Kills the streaming processes the page started (see `is_streaming_command`) and everything
+/// below them. Returns how many processes the signal actually reached.
 #[cfg(target_os = "linux")]
 fn stop_page_processes() -> usize {
     use std::fs;
     let own = std::process::id();
-    let own_exe = std::env::current_exe().ok();
-    let parents: Vec<(u32, u32)> = fs::read_dir("/proc")
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|entry| entry.file_name().to_str()?.parse::<u32>().ok())
-        .filter_map(|pid| {
-            let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-            Some((pid, parent_from_stat(&stat)?))
-        })
-        .collect();
+    let mut parents: Vec<(u32, u32)> = Vec::new();
+    let mut zombies: HashSet<u32> = HashSet::new();
+    for entry in fs::read_dir("/proc").into_iter().flatten().flatten() {
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|n| n.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        let Ok(stat) = fs::read_to_string(format!("/proc/{pid}/stat")) else {
+            continue;
+        };
+        if let Some((state, ppid)) = state_and_parent_from_stat(&stat) {
+            if state == 'Z' {
+                zombies.insert(pid);
+            }
+            parents.push((pid, ppid));
+        }
+    }
     let roots: Vec<u32> = parents
         .iter()
-        .filter(|(_, ppid)| *ppid == own)
+        .filter(|(pid, ppid)| *ppid == own && !zombies.contains(pid))
         .map(|(pid, _)| *pid)
         .filter(|pid| {
-            let name = fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default();
-            let exe = fs::read_link(format!("/proc/{pid}/exe")).ok();
-            !name.starts_with("WebKit") && (exe.is_none() || exe != own_exe)
+            let argv: Vec<String> = fs::read(format!("/proc/{pid}/cmdline"))
+                .unwrap_or_default()
+                .split(|byte| *byte == 0)
+                .filter(|part| !part.is_empty())
+                .map(|part| String::from_utf8_lossy(part).into_owned())
+                .collect();
+            is_streaming_command(&argv)
         })
         .collect();
-    let targets = with_descendants(&roots, &parents);
-    if !targets.is_empty() {
-        let _ = std::process::Command::new("kill")
-            .arg("-KILL")
-            .args(targets.iter().map(u32::to_string))
-            .status();
-    }
-    targets.len()
+    with_descendants(&roots, &parents)
+        .into_iter()
+        .filter(|pid| !zombies.contains(pid))
+        .filter(|pid| {
+            let Ok(pid) = libc::pid_t::try_from(*pid) else {
+                return false;
+            };
+            // SAFETY: kill(2) takes plain integers; pid is a process below this app.
+            unsafe { libc::kill(pid, libc::SIGKILL) == 0 }
+        })
+        .count()
 }
 
 /// Watches the windows the app has at setup time (the main window).
@@ -165,13 +250,51 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_parent_even_with_spaces_and_brackets_in_the_name() {
+    fn reads_state_and_parent_even_with_spaces_and_brackets_in_the_name() {
         assert_eq!(
-            parent_from_stat("4242 (kube ctl) S 100 4242 4242 0"),
-            Some(100)
+            state_and_parent_from_stat("4242 (kube ctl) S 100 4242 4242 0"),
+            Some(('S', 100))
         );
-        assert_eq!(parent_from_stat("7 (a) b) R 1 7 7"), Some(1));
-        assert_eq!(parent_from_stat("garbage"), None);
+        assert_eq!(
+            state_and_parent_from_stat("7 (a) b) Z 1 7 7"),
+            Some(('Z', 1))
+        );
+        assert_eq!(state_and_parent_from_stat("garbage"), None);
+    }
+
+    fn argv(line: &str) -> Vec<String> {
+        line.split_whitespace().map(str::to_string).collect()
+    }
+
+    #[test]
+    fn stops_streams_and_lets_cluster_changes_finish() {
+        let k = "/usr/bin/rozoom-kubectl --kubeconfig /tmp/c.yaml";
+        for streaming in [
+            format!("{k} port-forward -n web pod/a 8080:80"),
+            format!("{k} exec -i -n web -c app pod-a -- sh -lc sleep"),
+            format!("{k} attach -it pod-a"),
+            format!("{k} proxy --port=0"),
+            format!("{k} logs -f pod-a"),
+            format!("{k} logs pod-a --follow=true"),
+            format!("{k} get pods -A -w -o json"),
+            format!("{k} get events --watch-only"),
+            "/usr/bin/rozoom-stern -n web app".to_string(),
+            "/usr/bin/rozoom-websocat ws://127.0.0.1:1".to_string(),
+        ] {
+            assert!(is_streaming_command(&argv(&streaming)), "{streaming}");
+        }
+        for finishing in [
+            "/usr/bin/rozoom-helm upgrade --install app chart -n web".to_string(),
+            "/usr/bin/rozoom-helm rollback app 2".to_string(),
+            format!("{k} apply -f -"),
+            format!("{k} delete pod pod-a"),
+            format!("{k} drain node-1 --ignore-daemonsets"),
+            format!("{k} rollout restart deploy/app"),
+            format!("{k} logs pod-a --tail=100"),
+        ] {
+            assert!(!is_streaming_command(&argv(&finishing)), "{finishing}");
+        }
+        assert!(!is_streaming_command(&[]));
     }
 
     #[test]

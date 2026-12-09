@@ -3901,6 +3901,7 @@ name = "rozoom-k8s-linter-ide"
 version = "0.26.7"
 dependencies = [
  "dirs 6.0.0",
+ "libc",
  "log",
  "muda 0.16.1",
  "serde",
