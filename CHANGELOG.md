@@ -25,8 +25,12 @@ the new package by hand.
 
 - Cluster checks: each section says its state in words; one Check all button.
 - Detailed card takes the full width on a narrow window and half of it from 1280 px.
-- Manual profile: nothing reads the cluster on its own; a click runs the check.
+- Manual profile: the dashboard reads nothing on its own; a click runs the check.
 - Edit YAML: Ctrl+G goes to a line; an apply error starts with the reason.
+- The second score is named "Reliability and security" everywhere.
+- kube-bench runs as v0.17.0 pinned by digest, not latest; scan results can differ.
+- Connect a cluster: HashiCorp Vault and GKE import are no longer offered; neither worked.
+- Cluster Manager help lists the tools your build ships.
 
 ### Fixed
 
@@ -45,6 +49,7 @@ the new package by hand.
 - Copy details for support masks a login in more kinds of URL (0.23.0-0.26.6).
 - Copy details for support no longer freezes the window on a long token.
 - Live age labels keep their width, so buttons beside them stop jumping.
+- Log file and log folder are readable only by their owner (Linux, macOS).
 
 ## [0.26.6] - 2026-11-26
 
