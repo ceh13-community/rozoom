@@ -1303,8 +1303,8 @@
                   )}
                 </li>
                 <li>
-                  <strong>Connect Cluster</strong> - auth methods: Cloud Provider (when its CLI is available),
-                  Exec Plugin, X.509 Certificate, Manual OIDC, Bearer Token
+                  <strong>Connect Cluster</strong> - auth methods: Cloud Provider, Exec Plugin, X.509
+                  Certificate, Manual OIDC, Bearer Token
                 </li>
                 <li>
                   <strong>Cloud Providers</strong> - detected bundled tools, OS tools, and cloud credentials

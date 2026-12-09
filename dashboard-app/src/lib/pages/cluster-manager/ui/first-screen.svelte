@@ -229,7 +229,7 @@
           Uses the cloud CLI already signed in on this machine. Nothing runs until you click.
         </p>
         <div class="mt-3">
-          <Button variant="outline" onclick={onFindCloud}>Find in AWS / Azure</Button>
+          <Button variant="outline" onclick={onFindCloud}>Find cloud clusters</Button>
         </div>
       </div>
       <div class="rounded-lg border border-slate-200 dark:border-slate-600 p-4 md:col-span-2">

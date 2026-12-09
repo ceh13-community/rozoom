@@ -159,7 +159,7 @@ describe("first screen, state B: no kubeconfig", () => {
 
     await fireEvent.click(view.getByRole("button", { name: "Choose file" }));
     await fireEvent.click(view.getByRole("button", { name: "Paste YAML" }));
-    await fireEvent.click(view.getByRole("button", { name: "Find in AWS / Azure" }));
+    await fireEvent.click(view.getByRole("button", { name: "Find cloud clusters" }));
     await fireEvent.click(view.getByRole("button", { name: "Check again" }));
     expect(h.onUploadFile).toHaveBeenCalledTimes(1);
     expect(h.onPasteYaml).toHaveBeenCalledTimes(1);
