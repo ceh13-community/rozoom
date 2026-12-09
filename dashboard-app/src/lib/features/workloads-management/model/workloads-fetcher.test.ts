@@ -14,6 +14,7 @@ import {
   invalidateWorkloadsCache,
   prefetchWorkloadSnapshot,
   prefetchWorkloadSnapshots,
+  removePersistedSecrets,
   useWorkloadsFetcher,
 } from "./workloads-fetcher.svelte";
 import type { WorkloadOverview } from "$shared/model/workloads";
@@ -597,6 +598,40 @@ describe("workloads-fetcher keeps secrets out of localStorage", () => {
 
     expect(fetcher.data).toBe(null);
     expect(window.localStorage.getItem(secretsKey("cluster-old"))).toBe(null);
+  });
+
+  it("deletes old secrets entries at startup without loading anything", () => {
+    const otherKey = `dashboard.workloads.cache.v1:${encodeURIComponent("c::services::all::name")}`;
+    window.localStorage.setItem(secretsKey("cluster-a"), JSON.stringify({ data: [secretItem] }));
+    window.localStorage.setItem(secretsKey("cluster-b"), JSON.stringify({ data: [secretItem] }));
+    window.localStorage.setItem(otherKey, "{}");
+    window.localStorage.setItem("rozoom:ui-zoom", "1");
+
+    removePersistedSecrets();
+
+    expect(window.localStorage.getItem(secretsKey("cluster-a"))).toBe(null);
+    expect(window.localStorage.getItem(secretsKey("cluster-b"))).toBe(null);
+    expect(window.localStorage.getItem(otherKey)).toBe("{}");
+    expect(window.localStorage.getItem("rozoom:ui-zoom")).toBe("1");
+    expect(kubectlJson).not.toHaveBeenCalled();
+    expect(kubectlRawFront).not.toHaveBeenCalled();
+  });
+
+  it("deletes old secrets entries even when the new write hits the storage quota", async () => {
+    window.localStorage.setItem(secretsKey("cluster-q"), JSON.stringify({ data: [secretItem] }));
+    vi.mocked(kubectlJson).mockResolvedValue({
+      items: [{ metadata: { namespace: "default", name: "svc-a" } }],
+    });
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("quota", "QuotaExceededError");
+    });
+    try {
+      const fetcher = useWorkloadsFetcher();
+      await fetcher.fetchWorkloads("services", "all", "cluster-q", "name");
+    } finally {
+      setItem.mockRestore();
+    }
+    expect(window.localStorage.getItem(secretsKey("cluster-q"))).toBe(null);
   });
 
   it("removes old secrets entries of other clusters when another list is stored", async () => {
