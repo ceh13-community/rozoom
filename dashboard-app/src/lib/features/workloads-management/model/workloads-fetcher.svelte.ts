@@ -138,6 +138,14 @@ function buildStorageKey(cacheKey: string) {
   return `${WORKLOADS_CACHE_STORAGE_PREFIX}:${encodeURIComponent(cacheKey)}`;
 }
 
+// Secret values stay in memory only: written to localStorage they would sit on disk,
+// in the WebKit profile, for up to a day after the list was opened.
+const MEMORY_ONLY_WORKLOADS = new Set<string>(["secrets"]);
+
+function isMemoryOnlyCacheKey(cacheKey: string | null | undefined) {
+  return MEMORY_ONLY_WORKLOADS.has(cacheKey?.split("::")[1] ?? "");
+}
+
 function decodeStorageCacheKey(storageKey: string): string | null {
   const prefix = `${WORKLOADS_CACHE_STORAGE_PREFIX}:`;
   if (!storageKey.startsWith(prefix)) return null;
@@ -232,13 +240,16 @@ class WorkloadsFetcher {
   private cleanupPersistedCache() {
     if (typeof window === "undefined") return;
     const keys: string[] = [];
+    const removals: string[] = [];
     for (let index = 0; index < window.localStorage.length; index += 1) {
       const key = window.localStorage.key(index);
       if (!key) continue;
-      if (key.startsWith(`${WORKLOADS_CACHE_STORAGE_PREFIX}:`)) {
-        keys.push(key);
-      }
+      if (!key.startsWith(`${WORKLOADS_CACHE_STORAGE_PREFIX}:`)) continue;
+      // Entries written by older versions, before secrets became memory only.
+      if (isMemoryOnlyCacheKey(decodeStorageCacheKey(key))) removals.push(key);
+      else keys.push(key);
     }
+    for (const key of removals) window.localStorage.removeItem(key);
     if (keys.length === 0) return;
 
     const entries: Array<{ key: string; cachedAt: number; bytes: number }> = [];
@@ -325,6 +336,10 @@ class WorkloadsFetcher {
       workloadsCacheMemory.delete(cacheKey);
     }
     if (typeof window === "undefined") return null;
+    if (isMemoryOnlyCacheKey(cacheKey)) {
+      window.localStorage.removeItem(this.getStorageKey(cacheKey));
+      return null;
+    }
     try {
       const parsed = this.parseCacheEntry(
         window.localStorage.getItem(this.getStorageKey(cacheKey)),
@@ -358,7 +373,9 @@ class WorkloadsFetcher {
     this.trimMemoryCache();
     if (typeof window === "undefined") return;
     try {
-      window.localStorage.setItem(this.getStorageKey(cacheKey), JSON.stringify(snapshot));
+      if (!isMemoryOnlyCacheKey(cacheKey)) {
+        window.localStorage.setItem(this.getStorageKey(cacheKey), JSON.stringify(snapshot));
+      }
       this.cleanupPersistedCache();
     } catch {
       // ignore storage errors
