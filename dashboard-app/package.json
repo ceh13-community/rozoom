@@ -84,8 +84,7 @@
     "codemirror": "^6.0.2",
     "js-yaml": "^4.3.2",
     "posthog-js": "~1.457.2",
-    "tauri-plugin-cache-api": "^0.1.5",
-    "unzipper": "^0.12.3"
+    "tauri-plugin-cache-api": "^0.1.5"
   },
   "devDependencies": {
     "@eslint/js": "^9.34.0",

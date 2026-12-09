@@ -2746,7 +2746,7 @@ SOFTWARE.
 
 ## JavaScript packages
 
-Production dependencies of the web app (dashboard-app), 275 packages, as reported by `pnpm licenses list --prod`. Development-only packages are not part of the released app and are not listed.
+Production dependencies of the web app (dashboard-app), 259 packages, as reported by `pnpm licenses list --prod`. Development-only packages are not part of the released app and are not listed.
 
 | Package | Version | License | Copyright |
 | --- | --- | --- | --- |
@@ -2883,7 +2883,6 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [balanced-match](https://github.com/juliangruber/balanced-match) | 1.0.2 | MIT | Copyright (c) 2013 Julian Gruber &lt;julian@juliangruber.com&gt; |
 | [baseline-browser-mapping](https://github.com/web-platform-dx/baseline-browser-mapping#readme) | 2.11.41 | Apache-2.0 |  |
 | [binary-extensions](https://github.com/sindresorhus/binary-extensions#readme) | 2.3.0 | MIT | Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com) |
-| [bluebird](https://github.com/petkaantonov/bluebird) | 3.7.2 | MIT | Copyright (c) 2013-2018 Petka Antonov |
 | [brace-expansion](https://github.com/juliangruber/brace-expansion) | 2.1.8 | MIT | Copyright (c) 2013 Julian Gruber <julian@juliangruber.com> |
 | [braces](https://github.com/micromatch/braces) | 3.0.3 | MIT | Copyright (c) 2014-present, Jon Schlinkert. |
 | [browserslist](https://github.com/browserslist/browserslist#readme) | 4.29.6 | MIT | Copyright 2014 Andrey Sitnik <andrey@sitnik.es> and other contributors |
@@ -2895,14 +2894,12 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [convert-source-map](https://github.com/thlorenz/convert-source-map) | 2.0.0 | MIT | Copyright 2013 Thorsten Lorenz. |
 | [cookie](https://github.com/jshttp/cookie#readme) | 0.6.0 | MIT | Copyright (c) 2012-2014 Roman Shtylman <shtylman@gmail.com> |
 | [core-js](https://core-js.io) | 3.49.0 | MIT | Copyright (c) 2013–2025 Denis Pushkarev (zloirock.ru) |
-| [core-util-is](https://github.com/isaacs/core-util-is#readme) | 1.0.3 | MIT | Author: Isaac Z. Schlueter |
 | [crelt](https://github.com/marijnh/crelt#readme) | 1.0.6 | MIT | Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> |
 | [debug](https://github.com/debug-js/debug#readme) | 4.4.3 | MIT | Copyright (c) 2014-2017 TJ Holowaychuk <tj@vision-media.ca> |
 | [deepmerge](https://github.com/TehShrike/deepmerge) | 4.3.1 | MIT | Copyright (c) 2012 James Halliday, Josh Duff, and other contributors |
 | [devalue](https://github.com/sveltejs/devalue#readme) | 5.9.4, 6.0.4 | MIT | Copyright (c) 2018-19 [these people](https://github.com/rich-harris/devalue/graphs/contributors) |
 | [dompurify](https://github.com/cure53/DOMPurify) | 3.5.0 | (MPL-2.0 OR Apache-2.0) | Author: Dr.-Ing. Mario Heiderich, Cure53 |
 | [dotenv](https://github.com/motdotla/dotenv#readme) | 16.6.1 | BSD-2-Clause | Copyright (c) 2015, Scott Motte |
-| [duplexer2](https://github.com/deoxxa/duplexer2#readme) | 0.1.4 | BSD-3-Clause | Copyright (c) 2013, Deoxxa Development |
 | [electron-to-chromium](https://github.com/Kilian/electron-to-chromium#readme) | 1.5.495 | ISC | Copyright 2018 Kilian Valkhof |
 | [esbuild](https://github.com/evanw/esbuild#readme) | 0.25.12 | MIT | Copyright (c) 2020 Evan Wallace |
 | [escalade](https://github.com/lukeed/escalade#readme) | 3.2.0 | MIT | Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com) |
@@ -2914,7 +2911,6 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [fill-range](https://github.com/jonschlinkert/fill-range) | 7.1.1 | MIT | Copyright (c) 2014-present, Jon Schlinkert. |
 | [find-up](https://github.com/sindresorhus/find-up#readme) | 5.0.0 | MIT | Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com) |
 | [forwarded-parse](https://github.com/lpinca/forwarded-parse) | 2.1.2 | MIT | Copyright (c) 2015 Luigi Pinca |
-| [fs-extra](https://github.com/jprichardson/node-fs-extra) | 11.3.3 | MIT | Copyright (c) 2011-2024 JP Richardson |
 | [fs.realpath](https://github.com/isaacs/fs.realpath#readme) | 1.0.0 | ISC | Copyright (c) Isaac Z. Schlueter and Contributors |
 | [function-bind](https://github.com/Raynos/function-bind) | 1.1.2 | MIT | Copyright (c) 2013 Raynos. |
 | [gensync](https://github.com/loganfsmyth/gensync) | 1.0.0-beta.2 | MIT | Copyright 2018 Logan Smyth <loganfsmyth@gmail.com> |
@@ -2922,25 +2918,21 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [glob-parent](https://github.com/gulpjs/glob-parent#readme) | 5.1.2 | ISC | Copyright (c) 2015, 2019 Elan Shanker |
 | [globalyzer](https://github.com/terkelg/globalyzer#readme) | 0.1.0 | MIT | Copyright (c) 2018 Terkel Gjervig Nielsen |
 | [globrex](https://github.com/terkelg/globrex#readme) | 0.1.2 | MIT | Copyright (c) 2018 Terkel Gjervig Nielsen |
-| [graceful-fs](https://github.com/isaacs/node-graceful-fs#readme) | 4.2.11 | ISC | Copyright (c) 2011-2022 Isaac Z. Schlueter, Ben Noordhuis, and Contributors |
 | [hasown](https://github.com/inspect-js/hasOwn#readme) | 2.0.2 | MIT | Copyright (c) Jordan Harband and contributors |
 | [https-proxy-agent](https://github.com/TooTallNate/node-https-proxy-agent#readme) | 5.0.1 | MIT | Author: Nathan Rajlich |
 | [import-in-the-middle](https://github.com/nodejs/import-in-the-middle#readme) | 1.15.0 | Apache-2.0 | Copyright 2024 Node.js contributors. All rights reserved. |
-| [inherits](https://github.com/isaacs/inherits#readme) | 2.0.4 | ISC | Copyright (c) Isaac Z. Schlueter |
 | [is-binary-path](https://github.com/sindresorhus/is-binary-path#readme) | 2.1.0 | MIT | Copyright (c) 2019 Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com), Paul Miller (https://paulmillr.com) |
 | [is-core-module](https://github.com/inspect-js/is-core-module) | 2.16.1 | MIT | Copyright (c) 2014 Dave Justice |
 | [is-extglob](https://github.com/jonschlinkert/is-extglob) | 2.1.1 | MIT | Copyright (c) 2014-2016, Jon Schlinkert |
 | [is-glob](https://github.com/micromatch/is-glob) | 4.0.3 | MIT | Copyright (c) 2014-2017, Jon Schlinkert. |
 | [is-number](https://github.com/jonschlinkert/is-number) | 7.0.0 | MIT | Copyright (c) 2014-present, Jon Schlinkert. |
 | [is-reference](https://github.com/Rich-Harris/is-reference#readme) | 3.0.3 | MIT | Author: Rich Harris |
-| [isarray](https://github.com/juliangruber/isarray) | 1.0.0 | MIT | Author: Julian Gruber |
 | [isexe](https://github.com/isaacs/isexe#readme) | 2.0.0 | ISC | Copyright (c) Isaac Z. Schlueter and Contributors |
 | [jiti](https://github.com/unjs/jiti#readme) | 1.21.7 | MIT | Copyright (c) Pooya Parsa <pooya@pi0.io> |
 | [js-tokens](https://github.com/lydell/js-tokens#readme) | 4.0.0 | MIT | Copyright (c) 2014, 2015, 2016, 2017, 2018 Simon Lydell |
 | [js-yaml](https://github.com/nodeca/js-yaml#readme) | 4.3.2 | MIT | Copyright (C) 2011-2015 by Vitaly Puzrin |
 | [jsesc](https://mths.be/jsesc) | 3.1.0 | MIT | Author: Mathias Bynens |
 | [json5](http://json5.org/) | 2.2.3 | MIT | Copyright (c) 2012-2018 Aseem Kishore, and [others]. |
-| [jsonfile](https://github.com/jprichardson/node-jsonfile#readme) | 6.2.0 | MIT | Copyright (c) 2012-2015, JP Richardson <jprichardson@gmail.com> |
 | [kleur](https://github.com/lukeed/kleur#readme) | 4.1.5 | MIT | Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com) |
 | [locate-character](https://gitlab.com/Rich-Harris/locate-character#README) | 3.0.0 | MIT | Author: Rich Harris |
 | [locate-path](https://github.com/sindresorhus/locate-path#readme) | 6.0.0 | MIT | Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com) |
@@ -2954,7 +2946,6 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [ms](https://github.com/vercel/ms#readme) | 2.1.3 | MIT | Copyright (c) 2020 Vercel, Inc. |
 | [nanoid](https://github.com/ai/nanoid#readme) | 3.3.20 | MIT | Copyright 2017 Andrey Sitnik <andrey@sitnik.ru> |
 | [node-fetch](https://github.com/bitinn/node-fetch) | 2.7.0 | MIT | Copyright (c) 2016 David Frank |
-| [node-int64](https://github.com/broofa/node-int64#readme) | 0.4.0 | MIT | Copyright (c) 2014 Robert Kieffer |
 | [node-releases](https://github.com/chicoxyzzy/node-releases#readme) | 2.0.66 | MIT | Copyright (c) 2017 Sergey Rubanov (https://github.com/chicoxyzzy) |
 | [normalize-path](https://github.com/jonschlinkert/normalize-path) | 3.0.0 | MIT | Copyright (c) 2014-2018, Jon Schlinkert. |
 | [p-limit](https://github.com/sindresorhus/p-limit#readme) | 3.1.0 | MIT | Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com) |
@@ -2974,17 +2965,14 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [postgres-interval](https://github.com/bendrucker/postgres-interval#readme) | 1.2.0 | MIT | Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me) |
 | [posthog-js](https://posthog.com/docs/libraries/js) | 1.457.2 | (Apache-2.0 AND MIT) | Copyright 2020 Posthog / Hiberly, Inc. |
 | [preact](https://preactjs.com) | 10.29.8 | MIT | Copyright (c) 2015-present Jason Miller |
-| [process-nextick-args](https://github.com/calvinmetcalf/process-nextick-args) | 2.0.1 | MIT | Copyright (c) 2015 Calvin Metcalf |
 | [progress](https://github.com/visionmedia/node-progress#readme) | 2.0.3 | MIT | Copyright (c) 2017 TJ Holowaychuk <tj@vision-media.ca> |
 | [proxy-from-env](https://github.com/Rob--W/proxy-from-env#readme) | 1.1.0 | MIT | Copyright (C) 2016-2018 Rob Wu <rob@robwu.nl> |
 | [query-selector-shadow-dom](https://github.com/webdriverio/query-selector-shadow-dom#readme) | 1.0.1 | MIT | Copyright (c) 2020 George Griffiths |
-| [readable-stream](https://github.com/nodejs/readable-stream#readme) | 2.3.8 | MIT |  |
 | [readdirp](https://github.com/paulmillr/readdirp) | 3.6.0 | MIT | Copyright (c) 2012-2019 Thorsten Lorenz, Paul Miller (https://paulmillr.com) |
 | [recast](http://github.com/benjamn/recast) | 0.23.11 | MIT | Copyright (c) 2012 Ben Newman <bn@cs.stanford.edu> |
 | [require-in-the-middle](https://github.com/nodejs/require-in-the-middle#readme) | 7.5.2 | MIT | Copyright (c) 2016-2019, Thomas Watson Steen |
 | [resolve](https://github.com/browserify/resolve#readme) | 1.22.11 | MIT | Copyright (c) 2012 James Halliday |
 | [rollup](https://rollupjs.org/) | 4.69.1 | MIT | Copyright (c) 2017 [these people](https://github.com/rollup/rollup/graphs/contributors) |
-| [safe-buffer](https://github.com/feross/safe-buffer) | 5.1.2 | MIT | Copyright (c) Feross Aboukhadijeh |
 | [semver](https://github.com/npm/node-semver#readme) | 6.3.1, 7.7.3 | ISC | Copyright (c) Isaac Z. Schlueter and Contributors |
 | [set-cookie-parser](https://github.com/nfriedly/set-cookie-parser) | 3.2.3 | MIT | Copyright (c) 2015 Nathan Friedly <nathan@nfriedly.com> (http://nfriedly.com/) |
 | [shimmer](https://github.com/othiym23/shimmer#readme) | 1.2.1 | BSD-2-Clause | Copyright (c) 2013-2019, Forrest L Norvell |
@@ -2992,7 +2980,6 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [sorcery](https://github.com/Rich-Harris/sorcery#readme) | 1.0.0 | MIT | Author: Rich Harris |
 | [source-map](https://github.com/mozilla/source-map) | 0.6.1 | BSD-3-Clause | Copyright (c) 2009-2011, Mozilla Foundation and contributors |
 | [source-map-js](https://github.com/7rulnik/source-map-js) | 1.3.0 | BSD-3-Clause | Copyright (c) 2009-2011, Mozilla Foundation and contributors |
-| [string_decoder](https://github.com/nodejs/string_decoder) | 1.1.1 | MIT |  |
 | [style-mod](https://github.com/marijnh/style-mod#readme) | 4.1.3 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [supports-preserve-symlinks-flag](https://github.com/inspect-js/node-supports-preserve-symlinks-flag#readme) | 1.0.0 | MIT | Copyright (c) 2022 Inspect JS |
 | [svelte](https://svelte.dev) | 5.59.2 | MIT | Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors) |
@@ -3006,11 +2993,8 @@ Production dependencies of the web app (dashboard-app), 275 packages, as reporte
 | [tslib](https://www.typescriptlang.org/) | 2.8.1 | 0BSD | Copyright (c) Microsoft Corporation. |
 | [typescript](https://www.typescriptlang.org/) | 5.6.3 | Apache-2.0 | Author: Microsoft Corp. |
 | [undici-types](https://undici.nodejs.org) | 7.16.0 | MIT | Copyright (c) Matteo Collina and Undici contributors |
-| [universalify](https://github.com/RyanZim/universalify#readme) | 2.0.1 | MIT | Copyright (c) 2017, Ryan Zimmerman <opensrc@ryanzim.com> |
 | [unplugin](https://github.com/unjs/unplugin#readme) | 1.0.1 | MIT | Copyright (c) 2021-PRESENT Nuxt Contrib |
-| [unzipper](https://github.com/ZJONSSON/node-unzipper#readme) | 0.12.3 | MIT | Copyright (c) 2012 - 2013 Near Infinity Corporation |
 | [update-browserslist-db](https://github.com/browserslist/update-db#readme) | 1.4.0 | MIT | Copyright 2022 Andrey Sitnik <andrey@sitnik.es> and other contributors |
-| [util-deprecate](https://github.com/TooTallNate/util-deprecate) | 1.0.2 | MIT | Copyright (c) 2014 Nathan Rajlich <nathan@tootallnate.net> |
 | [vite](https://vite.dev) | 6.4.6 | MIT | Copyright (c) 2019-present, VoidZero Inc. and Vite contributors |
 | [vitefu](https://github.com/svitejs/vitefu#readme) | 1.1.1 | MIT | Copyright (c) 2025 Bjorn and Dominik |
 | [w3c-keyname](https://github.com/marijnh/w3c-keyname#readme) | 2.2.8 | MIT | Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
