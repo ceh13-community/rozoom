@@ -145,6 +145,17 @@ const isEndpointInstalledButUnhealthy = (
   return true;
 };
 
+const SEVERITY_RANK: Record<HealthSeverity, number> = { critical: 1, warning: 0 };
+
+/**
+ * Critical degradations first, then by what they cost. The first one is the Primary Alert of
+ * the cluster card, so a critical problem must not sit below a warning that costs more points.
+ */
+const byUrgency = (a: ClusterHealthRiskItem, b: ClusterHealthRiskItem) => {
+  const bySeverity = SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity];
+  return bySeverity !== 0 ? bySeverity : b.penalty - a.penalty;
+};
+
 const createRisk = (risk: Omit<ClusterHealthRiskItem, "penalty"> & { penalty: number }) => ({
   ...risk,
   penalty: clamp(risk.penalty, 1, DOMAIN_WEIGHTS[risk.domain]),
@@ -668,7 +679,7 @@ export const buildClusterHealthScore = (
   else if (score >= 65) status = "degraded";
   else status = "unhealthy";
 
-  const topRisks = [...risks].sort((a, b) => b.penalty - a.penalty).slice(0, 3);
+  const topRisks = [...risks].sort(byUrgency).slice(0, 3);
   const toGainRisk = (risk: ClusterHealthRiskItem) => ({
     bucket: risk.domain,
     penalty: risk.penalty,

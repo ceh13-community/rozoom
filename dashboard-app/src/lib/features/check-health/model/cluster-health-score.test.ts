@@ -73,6 +73,24 @@ const restartedContainer = (restartCount: number): ContainerInfo => ({
   state: {},
 });
 
+const slowApi = (): NonNullable<ClusterHealthChecks["apiServerLatency"]> => ({
+  status: "warning",
+  summary: { status: "warning", warnings: [], updatedAt: 0 },
+  overall: { p95: 1800 },
+  groups: [],
+  updatedAt: 0,
+});
+
+const crashLoops = (count: number): NonNullable<ClusterHealthChecks["podIssues"]> => ({
+  status: "critical",
+  summary: { status: "critical", warnings: [], updatedAt: 0 },
+  items: [],
+  totalPods: 10,
+  crashLoopCount: count,
+  pendingCount: 0,
+  updatedAt: 0,
+});
+
 describe("buildClusterHealthScore", () => {
   it("returns a healthy score when no degradations are present", () => {
     const summary = buildClusterHealthScore(baseHealthChecks());
@@ -172,6 +190,80 @@ describe("buildClusterHealthScore", () => {
     expect(summary.scoreGainNote).toBe(
       "Rows add up to +40, but Control Plane is already at 0, so fixing these gives +35.",
     );
+  });
+
+  // The first of the top degradations is the Primary Alert of the cluster card. Ordered by
+  // penalty alone, a slow API (warning, 8 points) stood above crash loops (critical, 6 points):
+  // a card that said CRITICAL named a warning as its main problem.
+  describe("order of the top degradations", () => {
+    it("puts a critical degradation ahead of a warning that costs more points", () => {
+      const checks = baseHealthChecks();
+      checks.apiServerLatency = slowApi();
+      checks.podIssues = crashLoops(2);
+
+      const top = buildClusterHealthScore(checks).topRisks;
+
+      expect(top.map((risk) => [risk.id, risk.severity, risk.penalty])).toEqual([
+        ["crashloops", "critical", 6],
+        ["api-latency", "warning", 8],
+      ]);
+    });
+
+    it("keeps a critical degradation in the top three when three warnings cost more", () => {
+      const checks = baseHealthChecks();
+      checks.apiServerHealth = {
+        live: { ok: true, output: "" },
+        ready: { ok: false, output: "" },
+        status: "warning",
+        updatedAt: 0,
+      };
+      checks.apiServerLatency = slowApi();
+      checks.apfHealth = {
+        status: "warning",
+        summary: { status: "warning", warnings: [], updatedAt: 0 },
+        metrics: null,
+        metricRates: {},
+        updatedAt: 0,
+      };
+      checks.podIssues = crashLoops(1);
+
+      const top = buildClusterHealthScore(checks).topRisks;
+
+      // Warnings cost 10, 8 and 8; the crash loop costs 6 and used to fall off the list.
+      expect(top.map((risk) => risk.id)).toEqual(["crashloops", "api-health", "api-latency"]);
+    });
+
+    it("orders degradations of one severity by what they cost", () => {
+      const checks = baseHealthChecks();
+      checks.podIssues = crashLoops(1);
+      checks.apiServerHealth = {
+        live: { ok: false, output: "" },
+        ready: { ok: false, output: "" },
+        status: "critical",
+        updatedAt: 0,
+      };
+      checks.apiServerLatency = slowApi();
+      checks.pods = 1;
+      checks.podRestarts = [
+        { pod: "db", namespace: "default", containers: [restartedContainer(3)] },
+      ];
+
+      const summary = buildClusterHealthScore(checks);
+
+      expect(summary.risks.map((risk) => risk.id).sort()).toEqual(
+        ["api-health", "api-latency", "crashloops", "pod-restarts"].sort(),
+      );
+      // Critical: 20, then 6. Warning: 8; the restarts (5) are the fourth and are cut.
+      expect(summary.topRisks.map((risk) => risk.id)).toEqual([
+        "api-health",
+        "crashloops",
+        "api-latency",
+      ]);
+    });
+
+    it("has nothing on top when nothing is degraded", () => {
+      expect(buildClusterHealthScore(baseHealthChecks()).topRisks).toEqual([]);
+    });
   });
 
   it("does not flag metrics-server when endpoint key uses underscore and is healthy", () => {
