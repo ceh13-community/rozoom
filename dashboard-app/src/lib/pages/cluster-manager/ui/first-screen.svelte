@@ -22,7 +22,8 @@
 
   // The screen a person sees with 0 clusters added. One screen, three states:
   // A (a kubeconfig with contexts): the list, every context ticked, one primary.
-  // B (no kubeconfig): four honest next steps, no empty panels.
+  // B (no kubeconfig): three honest next steps, no empty panels. No local scan here: it reads
+  // the same kubeconfig as this screen, so it cannot find a cluster that Check again does not.
   // C: every other way to connect behind one fold, two clicks at most.
   let {
     hasKubeconfig,
@@ -36,9 +37,7 @@
     onUploadFile,
     onPasteYaml,
     onFindCloud,
-    onFindLocal,
     onCheckAgain,
-    localScanHint = false,
     moreOpen = $bindable(false),
     children,
   }: {
@@ -53,9 +52,7 @@
     onUploadFile: () => void;
     onPasteYaml: () => void;
     onFindCloud: () => void;
-    onFindLocal: () => void;
     onCheckAgain: () => void;
-    localScanHint?: boolean;
     moreOpen?: boolean;
     children?: Snippet;
   } = $props();
@@ -232,19 +229,10 @@
           Uses the cloud CLI already signed in on this machine. Nothing runs until you click.
         </p>
         <div class="mt-3">
-          <Button variant="outline" onclick={onFindCloud}>Find in AWS / GCP / Azure</Button>
+          <Button variant="outline" onclick={onFindCloud}>Find in AWS / Azure</Button>
         </div>
       </div>
-      <div class="rounded-lg border border-slate-200 dark:border-slate-600 p-4">
-        <p class="font-semibold text-slate-900 dark:text-slate-100">Local cluster</p>
-        <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-          minikube, kind, k3d or Docker Desktop. The scan asks for your consent first.
-        </p>
-        <div class="mt-3">
-          <Button variant="outline" onclick={onFindLocal}>Find local clusters</Button>
-        </div>
-      </div>
-      <div class="rounded-lg border border-slate-200 dark:border-slate-600 p-4">
+      <div class="rounded-lg border border-slate-200 dark:border-slate-600 p-4 md:col-span-2">
         <p class="font-semibold text-slate-900 dark:text-slate-100">No cluster yet</p>
         <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
           ROZOOM manages existing clusters and does not create them. Fastest locally: Docker
@@ -261,15 +249,6 @@
           </Button>
           <Button variant="outline" onclick={onCheckAgain} disabled={busy}>Check again</Button>
         </div>
-        {#if localScanHint}
-          <p
-            class="mt-2 text-xs text-slate-600 dark:text-slate-300"
-            data-testid="first-screen-local-scan-hint"
-          >
-            A local cluster (minikube, kind, k3d, Docker Desktop) shows up after the local scan.
-            Find local clusters takes you to it; the scan asks for your consent first.
-          </p>
-        {/if}
       </div>
     </div>
   {/if}

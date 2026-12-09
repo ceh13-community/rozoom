@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 
 // The first screen of the Cluster Manager with 0 clusters added. One screen, three states:
 // A: a kubeconfig with contexts -> the list, every context ticked, one primary, 0 fields.
-// B: no kubeconfig -> four honest next steps, no empty panels, no scroll at 1280x800.
+// B: no kubeconfig -> three honest next steps, no empty panels, no scroll at 1280x800.
 // C: every other way to connect behind one fold, two clicks at most.
 
 type Harness = { invokes: string[] };
@@ -165,13 +165,7 @@ test("A: the primary fits the first viewport at 1024x768", async ({ browser }, t
 test("C: every method is two clicks from the first screen, none is on it", async ({ browser }) => {
   const page = await openClusterManager(browser, { kubeconfig: true, width: 1280, height: 800 });
   await expect(page.getByRole("heading", { name: "Found your clusters" })).toBeVisible();
-  for (const method of [
-    "Exec Plugin",
-    "HashiCorp Vault",
-    "X.509 Certificate",
-    "Manual OIDC",
-    "Bearer Token",
-  ]) {
+  for (const method of ["Exec Plugin", "X.509 Certificate", "Manual OIDC", "Bearer Token"]) {
     await expect(page.getByRole("button", { name: new RegExp(method) })).toBeHidden();
   }
   // Cloud is a method card only with a cloud CLI; without one it is the providers panel.
@@ -193,32 +187,27 @@ test("C: every method is two clicks from the first screen, none is on it", async
   expect(tops.every((top) => top >= 0)).toBe(true);
   expect([...tops].sort((a, b) => a - b)).toEqual(tops);
   await expect(page.getByRole("button", { name: "Scan cloud providers" })).toBeVisible(); // click 2
-  for (const method of [
-    "Exec Plugin",
-    "HashiCorp Vault",
-    "X.509 Certificate",
-    "Manual OIDC",
-    "Bearer Token",
-  ]) {
+  for (const method of ["Exec Plugin", "X.509 Certificate", "Manual OIDC", "Bearer Token"]) {
     await expect(page.getByRole("button", { name: new RegExp(method) })).toBeVisible(); // click 2
   }
+  // Vault has no working fetch yet: neither a method card nor a word about it.
+  await expect(page.getByRole("button", { name: /Vault/ })).toHaveCount(0);
+  await expect(page.getByTestId("first-screen-more")).not.toContainText("Vault");
   await expect(page.getByRole("button", { name: /Upload kubeconfig/ })).toBeVisible();
   await expect(page.getByPlaceholder("Paste kubeconfig YAML here…")).toBeVisible();
 });
 
-test("B: no kubeconfig shows four next steps without scroll and without empty panels", async ({
+test("B: no kubeconfig shows three next steps without scroll and without empty panels", async ({
   browser,
 }, testInfo) => {
   const page = await openClusterManager(browser, { kubeconfig: false, width: 1280, height: 800 });
   await expect(page.getByRole("heading", { name: "Connect a cluster" })).toBeVisible();
-  for (const step of [
-    "Have a kubeconfig?",
-    "Cluster in the cloud",
-    "Local cluster",
-    "No cluster yet",
-  ]) {
+  for (const step of ["Have a kubeconfig?", "Cluster in the cloud", "No cluster yet"]) {
     await expect(page.getByText(step, { exact: true })).toBeVisible();
   }
+  // No local scan on this screen: it reads the same kubeconfig, so it has nothing to find here.
+  await expect(page.getByRole("button", { name: "Find local clusters" })).toBeHidden();
+  await expect(page.getByRole("button", { name: /GCP|GKE/ })).toHaveCount(0);
   await expect(page.getByText("No clusters added yet")).toHaveCount(0);
   await expect(page.getByText(/No kubeconfig files found/)).toHaveCount(0);
   await expect(page.getByTestId("first-screen-primary")).toHaveCount(0);

@@ -83,3 +83,28 @@ describe("connect forms and the CA field", () => {
     expect(addClustersFromText).not.toHaveBeenCalled();
   });
 });
+
+// The Vault form builds a login request and nothing sends it: a method that cannot connect
+// is not offered, and a choice remembered from an earlier release does not bring it back.
+describe("methods on offer", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("offers the working methods and not HashiCorp Vault", () => {
+    const view = render(ConnectClusterWizard);
+    for (const name of [/Exec Plugin/, /X\.509 Certificate/, /Manual OIDC/, /Bearer Token/]) {
+      expect(view.getByRole("button", { name })).toBeTruthy();
+    }
+    expect(view.queryByRole("button", { name: /Vault/ })).toBeNull();
+    expect(view.queryByText(/Vault/)).toBeNull();
+  });
+
+  it("does not reopen the Vault form from a remembered choice", async () => {
+    localStorage.setItem("connect-cluster:last-method", "vault");
+    const view = render(ConnectClusterWizard);
+    await waitFor(() => expect(view.getByRole("button", { name: /Bearer Token/ })).toBeTruthy());
+    expect(view.queryByPlaceholderText(/Vault address/)).toBeNull();
+    expect(view.queryByRole("button", { name: /Fetch credentials from Vault/ })).toBeNull();
+  });
+});

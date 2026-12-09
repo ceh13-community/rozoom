@@ -5,7 +5,7 @@ import FirstScreen, { type FirstScreenRow } from "./first-screen.svelte";
 // The first screen for a person with 0 clusters added. One screen, three states:
 // A: a kubeconfig with contexts was found -> the list and one primary "Open N clusters",
 //    nothing to fill in, nothing contacted until a click.
-// B: no kubeconfig -> four honest next steps, no empty panels.
+// B: no kubeconfig -> three honest next steps, no empty panels.
 // C: every other way to connect sits behind one "More ways to connect" fold.
 
 const row = (name: string, extra: Partial<FirstScreenRow> = {}): FirstScreenRow => ({
@@ -29,7 +29,6 @@ function handlers() {
     onUploadFile: vi.fn(),
     onPasteYaml: vi.fn(),
     onFindCloud: vi.fn(),
-    onFindLocal: vi.fn(),
     onCheckAgain: vi.fn(),
   };
 }
@@ -140,7 +139,7 @@ describe("first screen, state A: kubeconfig with contexts", () => {
 });
 
 describe("first screen, state B: no kubeconfig", () => {
-  it("shows four next steps and none of the old empty panels", async () => {
+  it("shows three next steps and none of the old empty panels", async () => {
     const h = handlers();
     const view = render(FirstScreen, {
       hasKubeconfig: false,
@@ -153,7 +152,6 @@ describe("first screen, state B: no kubeconfig", () => {
     expect(view.getByRole("heading", { name: "Connect a cluster" })).toBeTruthy();
     expect(view.getByText("Have a kubeconfig?")).toBeTruthy();
     expect(view.getByText("Cluster in the cloud")).toBeTruthy();
-    expect(view.getByText("Local cluster")).toBeTruthy();
     expect(view.getByText("No cluster yet")).toBeTruthy();
     expect(view.queryByText(/No kubeconfig files found/)).toBeNull();
     expect(view.queryByText(/No clusters added yet/)).toBeNull();
@@ -161,29 +159,41 @@ describe("first screen, state B: no kubeconfig", () => {
 
     await fireEvent.click(view.getByRole("button", { name: "Choose file" }));
     await fireEvent.click(view.getByRole("button", { name: "Paste YAML" }));
-    await fireEvent.click(view.getByRole("button", { name: "Find in AWS / GCP / Azure" }));
-    await fireEvent.click(view.getByRole("button", { name: "Find local clusters" }));
+    await fireEvent.click(view.getByRole("button", { name: "Find in AWS / Azure" }));
     await fireEvent.click(view.getByRole("button", { name: "Check again" }));
     expect(h.onUploadFile).toHaveBeenCalledTimes(1);
     expect(h.onPasteYaml).toHaveBeenCalledTimes(1);
     expect(h.onFindCloud).toHaveBeenCalledTimes(1);
-    expect(h.onFindLocal).toHaveBeenCalledTimes(1);
     expect(h.onCheckAgain).toHaveBeenCalledTimes(1);
   });
 
-  it("after Check again without consent, says where the local scan is", () => {
+  // The local scan reads the same kubeconfig as this screen: with no kubeconfig it has
+  // nothing to find, so the screen must not send the person to it.
+  it("does not offer a local scan or promise that one finds a cluster", () => {
     const view = render(FirstScreen, {
       hasKubeconfig: false,
       loading: false,
       busy: false,
       rows: [],
       selected: {},
-      localScanHint: true,
       ...handlers(),
     });
-    expect(view.getByTestId("first-screen-local-scan-hint").textContent).toContain(
-      "asks for your consent first",
-    );
+    expect(view.queryByRole("button", { name: /local/i })).toBeNull();
+    expect(view.queryByText(/local scan/i)).toBeNull();
+    expect(view.queryByText(/asks for your consent/i)).toBeNull();
+  });
+
+  // Importing a GKE cluster does not work yet, so the cloud step names only what does.
+  it("does not name GCP on the cloud step", () => {
+    const view = render(FirstScreen, {
+      hasKubeconfig: false,
+      loading: false,
+      busy: false,
+      rows: [],
+      selected: {},
+      ...handlers(),
+    });
+    expect(view.queryByRole("button", { name: /GCP|GKE|Google/i })).toBeNull();
   });
 
   it("names the kind and minikube commands with a copy button", () => {

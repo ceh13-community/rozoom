@@ -5,6 +5,7 @@ import {
   listCloudClustersAllScopes,
   importCloudCluster,
   getSupportedCloudProviders,
+  getUnbundledCloudTools,
   getAvailableCloudProviders,
   getProviderTool,
   parseAwsEksList,
@@ -89,7 +90,20 @@ describe("cloud providers a build can run", () => {
 
   it("offers bundled CLIs and installed ones", () => {
     expect(getAvailableCloudProviders(installed())).toEqual(["AWS EKS", "AKS", "DigitalOcean"]);
-    expect(getAvailableCloudProviders(installed("gcloud"))).toContain("GKE");
+  });
+
+  // gcloud get-credentials has no --kubeconfig flag, so the GKE import fails on its
+  // arguments. Until it works it is not offered, even with gcloud installed.
+  it("does not offer GKE, whose import does not work yet", () => {
+    expect(getAvailableCloudProviders(installed("gcloud"))).not.toContain("GKE");
+    expect(getAvailableCloudProviders(installed("aws", "gcloud", "az", "doctl"))).toEqual([
+      "AWS EKS",
+      "AKS",
+      "DigitalOcean",
+    ]);
+    bundled.mockReturnValue(false);
+    expect(getAvailableCloudProviders(installed("gcloud"))).toEqual([]);
+    expect(getUnbundledCloudTools()).not.toContain("gcloud");
   });
 
   it("offers nothing in slim without an installed CLI, and only the installed one with it", () => {
@@ -117,13 +131,8 @@ describe("cloud providers a build can run", () => {
 // ---------------------------------------------------------------------------
 
 describe("getSupportedCloudProviders", () => {
-  it("includes AWS EKS, GKE, AKS, DigitalOcean", () => {
-    const providers = getSupportedCloudProviders();
-    expect(providers).toContain("AWS EKS");
-    expect(providers).toContain("GKE");
-    expect(providers).toContain("AKS");
-    expect(providers).toContain("DigitalOcean");
-    expect(providers.length).toBeGreaterThanOrEqual(4);
+  it("lists AWS EKS, AKS and DigitalOcean, and not GKE until its import works", () => {
+    expect(getSupportedCloudProviders()).toEqual(["AWS EKS", "AKS", "DigitalOcean"]);
   });
 });
 

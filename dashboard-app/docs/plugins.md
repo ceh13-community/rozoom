@@ -29,7 +29,7 @@ Core features are always available.
 | Security Suite        | Free | RBAC risk scanner, PSS compliance, credential hygiene      |
 | Capacity Intelligence | Free | Resource heatmap, bin-packing score, cost analysis         |
 | Performance Suite     | Free | RED metrics, CPU throttling, SLO tracking                  |
-| Enterprise Auth       | Free | OIDC wizard, Vault integration, auth detection             |
+| Enterprise Auth       | Free | OIDC wizard, auth detection                                |
 | GitOps Integration    | Free | ArgoCD and Flux bootstrap with generated YAML              |
 
 ### Managing Plugins

@@ -73,15 +73,15 @@ Clusters you've added to ROZOOM. Features:
 
 ### Connect Cluster Wizard
 
-Collapsible wizard on the Cluster Manager page with 5 auth methods:
+Collapsible wizard on the Cluster Manager page with these auth methods:
 
-| Method                | Security | What it does                                                                                                                                     |
-| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **OIDC / SSO**        | High     | Azure AD, Okta, Keycloak, Google, Generic. Generates kubeconfig with kubelogin exec plugin.                                                      |
-| **Cloud Provider**    | High     | AWS EKS, GKE, AKS, DigitalOcean. Cross-region discovery, one-click import via provider CLIs (bundled, except `gcloud` for GKE - user-installed). |
-| **HashiCorp Vault**   | High     | Dynamic credentials via token/kubernetes/OIDC/approle auth.                                                                                      |
-| **X.509 Certificate** | High     | Client cert + private key (base64 PEM). Mutual TLS.                                                                                              |
-| **Bearer Token**      | Medium   | Static or ServiceAccount token. Warning about no auto-rotation.                                                                                  |
+| Method                | Security | What it does                                                                                                           |
+| --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **OIDC / SSO**        | High     | Azure AD, Okta, Keycloak, Google, Generic. Generates kubeconfig with kubelogin exec plugin.                            |
+| **Cloud Provider**    | High     | AWS EKS, AKS, DigitalOcean. Cross-region discovery, one-click import via provider CLIs. GKE import is not offered yet. |
+| **Exec Plugin**       | High     | client-go credential plugin: a short-lived token on every call, nothing long-lived on disk.                            |
+| **X.509 Certificate** | High     | Client cert + private key (base64 PEM). Mutual TLS.                                                                    |
+| **Bearer Token**      | Medium   | Static or ServiceAccount token. Warning about no auto-rotation.                                                        |
 
 Both "Connect Cluster" and "Cloud Providers" panels are collapsed by default.
 
@@ -93,36 +93,37 @@ Both "Connect Cluster" and "Cloud Providers" panels are collapsed by default.
 | **Token expiry detection**    | Parse JWT tokens from kubeconfig, detect expiry timestamp. Warn on expired and expiring (< 24h) tokens. (`auth-detection.ts`)                                                                                                             |
 | **Credential security audit** | Analyze credential storage risks: plaintext tokens/keys, insecure-skip-tls-verify, no rotation, deprecated methods. Score 0-100. (`credential-security.ts`)                                                                               |
 | **OIDC/SSO wizard**           | Generate kubelogin exec config for Azure AD, Okta, Keycloak, Google, generic OIDC. Full kubeconfig generation. (`oidc-config.ts`)                                                                                                         |
-| **Vault integration**         | HashiCorp Vault dynamic credentials: token/kubernetes/OIDC/approle auth, KV v1/v2, namespace support. (`vault-integration.ts`)                                                                                                            |
 | **Auth & Credentials page**   | Cluster Ops sidebar page showing auth method, token status, credential storage findings with remediation.                                                                                                                                 |
 | **Credential hygiene**        | File permission check (should be 0600), stale token detection, embedded key warnings, TLS verification. (`credential-hygiene.ts`) Ref: [K8s Secrets Best Practices](https://kubernetes.io/docs/concepts/security/secrets-good-practices/) |
 
 ### Cluster Lifecycle Features
 
-| Feature                           | Description                                                                                                                                                                                                                                                                              |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Real connection probe**         | Each detected cluster gets a real `kubectl cluster-info` ping with latency (ms) instead of name-based heuristic. Status updates asynchronously after page load. (`probe-connection.ts`)                                                                                                  |
-| **Cloud import one-click**        | List and import clusters from AWS EKS, GKE, AKS, DigitalOcean via provider CLIs (bundled, except `gcloud` - user-installed). AWS EKS supports cross-region discovery. Multi-scope scan across AWS profiles, GCP projects, Azure subscriptions via "Scan all" button. (`cloud-import.ts`) |
-| **Soft-delete with restore**      | Removed clusters move to a trash list instead of permanent deletion. Restore or purge from trash. (`removedClustersList` store)                                                                                                                                                          |
-| **Default namespace per context** | Set a default namespace that auto-applies on cluster switch (before user overrides). Stored in `AppClusterConfig.defaultNamespace`.                                                                                                                                                      |
-| **Rename context**                | Rename cluster context in the stored kubeconfig file and update the app store. Rewrites context/cluster names in YAML. (`renameClusterContext()`)                                                                                                                                        |
-| **Kubeconfig merge/dedupe**       | Merge multiple kubeconfig files with automatic duplicate detection and conflict resolution. Reports all conflicts with source file tracking. (`kubeconfig-merge.ts`)                                                                                                                     |
-| **Catalog export/import**         | Export groups, tags, display names as JSON without secrets. Import on another machine. Versioned format with validation. (`catalog-export.ts`)                                                                                                                                           |
-| **Audit trail**                   | Records cluster management actions (add, remove, restore, rename, group changes) with timestamps. Capped at 500 entries. (`audit-trail.ts`)                                                                                                                                              |
+| Feature                           | Description                                                                                                                                                                                                                                                 |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Real connection probe**         | Each detected cluster gets a real `kubectl cluster-info` ping with latency (ms) instead of name-based heuristic. Status updates asynchronously after page load. (`probe-connection.ts`)                                                                     |
+| **Cloud import one-click**        | List and import clusters from AWS EKS, AKS, DigitalOcean via provider CLIs. GKE import is not offered yet. AWS EKS supports cross-region discovery. Multi-scope scan across AWS profiles and Azure subscriptions via "Scan all" button. (`cloud-import.ts`) |
+| **Soft-delete with restore**      | Removed clusters move to a trash list instead of permanent deletion. Restore or purge from trash. (`removedClustersList` store)                                                                                                                             |
+| **Default namespace per context** | Set a default namespace that auto-applies on cluster switch (before user overrides). Stored in `AppClusterConfig.defaultNamespace`.                                                                                                                         |
+| **Rename context**                | Rename cluster context in the stored kubeconfig file and update the app store. Rewrites context/cluster names in YAML. (`renameClusterContext()`)                                                                                                           |
+| **Kubeconfig merge/dedupe**       | Merge multiple kubeconfig files with automatic duplicate detection and conflict resolution. Reports all conflicts with source file tracking. (`kubeconfig-merge.ts`)                                                                                        |
+| **Catalog export/import**         | Export groups, tags, display names as JSON without secrets. Import on another machine. Versioned format with validation. (`catalog-export.ts`)                                                                                                              |
+| **Audit trail**                   | Records cluster management actions (add, remove, restore, rename, group changes) with timestamps. Capped at 500 entries. (`audit-trail.ts`)                                                                                                                 |
 
 ### Cloud Import
 
 Import Kubernetes clusters directly from cloud provider APIs via provider CLIs.
-`aws`, `az`, and `doctl` are bundled; `gcloud` for GKE is not bundled and must be
-installed by the user. Requires valid cloud credentials (detected automatically
-from standard config paths).
+`aws`, `az`, and `doctl` are bundled in the full build. Requires valid cloud
+credentials (detected automatically from standard config paths).
 
-| Provider         | CLI      | Cross-region | How it works                                                                                    |
-| ---------------- | -------- | ------------ | ----------------------------------------------------------------------------------------------- |
-| **AWS EKS**      | `aws`    | Yes          | Queries `ec2 describe-regions`, then `eks list-clusters --region X` in parallel for all regions |
-| **GKE**          | `gcloud` | Yes (native) | `gcloud container clusters list` is project-wide (all zones/regions)                            |
-| **AKS**          | `az`     | Yes (native) | `az aks list` returns all clusters across all resource groups and regions in the subscription   |
-| **DigitalOcean** | `doctl`  | Yes (native) | `doctl kubernetes cluster list` returns all clusters globally                                   |
+GKE import is not offered yet: the import command does not work with `gcloud`.
+A GKE cluster connects through its kubeconfig context, after
+`gcloud container clusters get-credentials`.
+
+| Provider         | CLI     | Cross-region | How it works                                                                                    |
+| ---------------- | ------- | ------------ | ----------------------------------------------------------------------------------------------- |
+| **AWS EKS**      | `aws`   | Yes          | Queries `ec2 describe-regions`, then `eks list-clusters --region X` in parallel for all regions |
+| **AKS**          | `az`    | Yes (native) | `az aks list` returns all clusters across all resource groups and regions in the subscription   |
+| **DigitalOcean** | `doctl` | Yes (native) | `doctl kubernetes cluster list` returns all clusters globally                                   |
 
 **AWS EKS cross-region flow:**
 
@@ -145,7 +146,6 @@ Each provider supports scoped credentials beyond the default:
 | Provider     | Scope        | List command                  | Applied as                |
 | ------------ | ------------ | ----------------------------- | ------------------------- |
 | AWS EKS      | Profile      | `aws configure list-profiles` | `--profile <name>`        |
-| GKE          | Project      | `gcloud projects list`        | `--project=<id>`          |
 | AKS          | Subscription | `az account list`             | `--subscription <id>`     |
 | DigitalOcean | (none)       | -                             | single token from `doctl` |
 

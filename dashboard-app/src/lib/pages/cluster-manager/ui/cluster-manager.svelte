@@ -109,6 +109,7 @@
   import ConnectClusterWizard from "./connect-cluster-wizard.svelte";
   import FleetHealthOverview from "./fleet-health-overview.svelte";
   import FirstScreen from "./first-screen.svelte";
+  import { BUNDLED_TOOLS, isToolBundled } from "$shared/config/tooling";
 
   type DetectedCluster = {
     name: string;
@@ -150,6 +151,11 @@
 
   let rawConfigData = $state("");
   let showPageInfo = $state(false);
+  // What this build really ships on this platform: the slim build has kubectl and helm, and
+  // aws and az are working binaries on Linux only.
+  const bundledToolNames = BUNDLED_TOOLS.filter((entry) => isToolBundled(entry.tool)).map(
+    (entry) => entry.tool,
+  );
   let isLoading = $derived($isClustersConfigLoading || $isKubeConfigLoading);
   let clustersCount = $derived($clustersList.length);
 
@@ -956,17 +962,6 @@
     await handleProvidersRefresh();
   }
 
-  async function findLocalClusters() {
-    firstScreenMoreOpen = true;
-    const consented = hasLocalScanConsent();
-    if (consented) void runLocalDiscoveryScan();
-    // The consent gate and the found list live in the wizard behind the fold: land on them.
-    await tick();
-    const target = document.getElementById(consented ? "local-scan-list" : "local-scan-consent");
-    target?.scrollIntoView({ block: "center" });
-    target?.querySelector<HTMLElement>("button")?.focus();
-  }
-
   const detectedSelectionSummary = $derived.by(() =>
     detectedClusters.filter((cluster) => selectedDetectedClusters[cluster.name]),
   );
@@ -1295,20 +1290,21 @@
                 ROZOOM is a self-contained K8s fleet IDE
               </p>
               <p>
-                All CLI tools are <strong>bundled inside the app</strong> &mdash; no system installs
-                needed. The app discovers your kubeconfig files, detects cloud provider credentials,
-                and validates cluster access before adding them to the dashboard.
+                The CLI tools listed below ship <strong>inside this build</strong>. The app
+                discovers your kubeconfig files, detects cloud provider credentials, and validates
+                cluster access before adding them to the dashboard.
               </p>
               <ul
                 class="list-disc list-inside space-y-0.5 text-xs text-slate-500 dark:text-slate-400"
               >
-                <li>
-                  <strong>14 Bundled Tools</strong> - kubectl, helm, kustomize, kubeconform, pluto, stern,
-                  velero, yq + cloud CLIs (aws, gcloud, doctl, hcloud, oc, az)
+                <li data-testid="page-info-bundled-tools">
+                  <strong>{bundledToolNames.length} Bundled Tools</strong> - {bundledToolNames.join(
+                    ", ",
+                  )}
                 </li>
                 <li>
-                  <strong>Connect Cluster</strong> - 5 auth methods: OIDC/SSO, Cloud Provider, Vault,
-                  X.509 Certificate, Bearer Token
+                  <strong>Connect Cluster</strong> - auth methods: Cloud Provider (when its CLI is available),
+                  Exec Plugin, X.509 Certificate, Manual OIDC, Bearer Token
                 </li>
                 <li>
                   <strong>Cloud Providers</strong> - detected bundled tools, OS tools, and cloud credentials
@@ -1776,9 +1772,7 @@
           onUploadFile={() => void handleUploadConfigFile()}
           onPasteYaml={() => void showPasteYaml()}
           onFindCloud={() => void findCloudClusters()}
-          onFindLocal={() => void findLocalClusters()}
           onCheckAgain={() => void handleKubeconfigRefresh()}
-          localScanHint={showLocalScanHint}
           bind:moreOpen={firstScreenMoreOpen}
         >
           <!-- Grouped by what the person has: a file, a cloud account, a local cluster or a
@@ -1809,8 +1803,8 @@
               Local clusters and advanced methods
             </p>
             <p class="mb-2 text-xs text-slate-600 dark:text-slate-300">
-              Local scan (asks for your consent first), exec plugin, HashiCorp Vault, X.509
-              certificate, OIDC and bearer token.
+              Local scan (asks for your consent first), exec plugin, X.509 certificate, OIDC and
+              bearer token.
             </p>
             <ConnectClusterWizard />
           </section>
