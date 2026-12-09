@@ -27,17 +27,6 @@ impl ReloadBudget {
     }
 }
 
-#[cfg(target_os = "linux")]
-fn reason_text(reason: webkit2gtk::WebProcessTerminationReason) -> String {
-    use webkit2gtk::WebProcessTerminationReason as Reason;
-    match reason {
-        Reason::Crashed => "crashed".to_string(),
-        Reason::ExceededMemoryLimit => "exceeded the memory limit".to_string(),
-        Reason::TerminatedByApi => "terminated by the app".to_string(),
-        other => format!("unknown reason {other:?}"),
-    }
-}
-
 /// Watches every window the app has at setup time.
 #[cfg(target_os = "linux")]
 pub fn watch_windows<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
@@ -53,15 +42,14 @@ pub fn watch_windows<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
             let budget = Rc::new(RefCell::new(ReloadBudget::default()));
             let label = watched.clone();
             webview.connect_web_process_terminated(move |view, reason| {
-                let reason = reason_text(reason);
                 if budget.borrow_mut().record_death(Instant::now()) {
                     log::error!(
-                        "Window {label}: web content process {reason}; reloading the window"
+                        "Window {label}: web content process ended ({reason:?}); reloading the window"
                     );
                     view.reload();
                 } else {
                     log::error!(
-                        "Window {label}: web content process {reason}; not reloading, \
+                        "Window {label}: web content process ended ({reason:?}); not reloading, \
                          it died more than {MAX_RELOADS} times in {}s",
                         RELOAD_WINDOW.as_secs()
                     );
