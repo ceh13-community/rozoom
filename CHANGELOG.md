@@ -53,6 +53,7 @@ the new package by hand.
 - Live age labels keep their width, so buttons beside them stop jumping.
 - Log file and log folder are readable only by their owner (Linux, macOS).
 - Cluster Alerts, Warning events and check popups no longer show an error page when two rows share a name or a second.
+- macOS: a downloaded app no longer opens as "damaged"; macOS still asks you to approve it once in System Settings > Privacy & Security > Open Anyway.
 
 ## [0.26.6] - 2026-11-26
 
