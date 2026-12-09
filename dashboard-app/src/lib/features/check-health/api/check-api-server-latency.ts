@@ -14,7 +14,9 @@ const DEFAULT_CRITICAL_SECONDS = 5;
 const LIST_WARN_SECONDS = 30;
 const LIST_CRITICAL_SECONDS = 60;
 const MAX_GROUPS = 6;
-const EXCLUDED_VERBS = new Set(["WATCH"]);
+// WATCH and CONNECT (exec, attach, port-forward, proxy) requests last as long as the client
+// keeps them open: their duration says nothing about how fast the API server answers.
+const EXCLUDED_VERBS = new Set(["WATCH", "CONNECT"]);
 
 const cachedLatency = new Map<string, { data: ApiServerLatencyReport; fetchedAt: number }>();
 
