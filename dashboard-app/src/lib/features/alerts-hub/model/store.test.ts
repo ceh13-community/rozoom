@@ -246,6 +246,48 @@ describe("alerts hub store", () => {
     expect(new Set(state.alerts.map((a) => a.id)).size).toBe(state.alerts.length);
   });
 
+  // A pod that cannot pull its image gets several Warning events with the same reason in the
+  // same second ("Failed to pull image ..." and "Error: ErrImagePull"). Their ids were built
+  // from namespace, object, time and reason only, so two rows shared one key. With Group by
+  // namespace they sit in one keyed list, and the next refresh broke the page.
+  it("gives every warning event its own id when only the message differs", async () => {
+    vi.mocked(getPrometheusStackRelease).mockResolvedValueOnce({ installed: false });
+    const at = Date.parse("2026-02-17T10:00:00Z");
+    const failed = (message: string, timestamp = at) => ({
+      timestamp,
+      type: "Warning",
+      namespace: "shop",
+      objectKind: "Pod",
+      objectName: "api-0",
+      reason: "Failed",
+      message,
+      count: 1,
+    });
+    vi.mocked(checkWarningEvents).mockResolvedValueOnce({
+      status: "warning",
+      summary: { status: "warning", message: "", warnings: [], updatedAt: Date.now() },
+      items: [
+        failed('Failed to pull image "nginx:0.0.0-missing": not found'),
+        failed("Error: ErrImagePull"),
+        failed("Error: ImagePullBackOff", at - 30_000),
+      ],
+      errors: undefined,
+      updatedAt: Date.now(),
+    });
+
+    const state = await runAlertHubScan("cluster-a", { force: true });
+
+    expect(state.alerts.map((alert) => alert.description)).toEqual([
+      'Failed to pull image "nginx:0.0.0-missing": not found',
+      "Error: ErrImagePull",
+      "Error: ImagePullBackOff",
+    ]);
+    expect(new Set(state.alerts.map((alert) => alert.id)).size).toBe(3);
+    // The first of a kind keeps the id it always had, so an open row stays open.
+    expect(state.alerts[0].id).toBe(`cluster-a-shop-Pod-api-0-${at}-Failed`);
+    expect(state.alerts[1].id).toBe(`cluster-a-shop-Pod-api-0-${at}-Failed#1`);
+  });
+
   it("suspends heavy polling when runtime budget disables heavy diagnostics", async () => {
     vi.mocked(getPrometheusStackRelease).mockResolvedValue({
       installed: false,

@@ -210,30 +210,40 @@ function mapWarningEventsToAlerts(
   clusterId: string,
   report: Awaited<ReturnType<typeof checkWarningEvents>>,
 ) {
-  return report.items.map((item) => ({
-    id: `${clusterId}-${item.namespace}-${item.objectKind}-${item.objectName}-${item.timestamp}-${item.reason}`,
-    state: "firing" as const,
-    severity: severityFromEventReason(item.reason),
-    alertname: item.reason,
-    since: new Date(item.timestamp).toISOString(),
-    namespace: item.namespace,
-    pod: item.objectKind.toLowerCase() === "pod" ? item.objectName : undefined,
-    node: item.objectKind.toLowerCase() === "node" ? item.objectName : undefined,
-    summary: item.reason,
-    description: item.message,
-    source: "events" as const,
-    labels: {
+  // Two events can share namespace, object, time and reason: a failed liveness and a failed
+  // readiness probe in one second are both "Unhealthy", a missing image gives two "Failed".
+  // The panel keys its rows by id and a repeated key breaks the whole page, so a repeat gets
+  // an occurrence counter, as Alertmanager alerts do; the first keeps the id it always had.
+  const seen = new Map<string, number>();
+  return report.items.map((item) => {
+    const baseId = `${clusterId}-${item.namespace}-${item.objectKind}-${item.objectName}-${item.timestamp}-${item.reason}`;
+    const occurrence = seen.get(baseId) ?? 0;
+    seen.set(baseId, occurrence + 1);
+    return {
+      id: occurrence === 0 ? baseId : `${baseId}#${occurrence}`,
+      state: "firing" as const,
+      severity: severityFromEventReason(item.reason),
       alertname: item.reason,
+      since: new Date(item.timestamp).toISOString(),
       namespace: item.namespace,
-      objectKind: item.objectKind,
-      objectName: item.objectName,
-      count: String(item.count),
-    },
-    annotations: {
+      pod: item.objectKind.toLowerCase() === "pod" ? item.objectName : undefined,
+      node: item.objectKind.toLowerCase() === "node" ? item.objectName : undefined,
       summary: item.reason,
       description: item.message,
-    },
-  }));
+      source: "events" as const,
+      labels: {
+        alertname: item.reason,
+        namespace: item.namespace,
+        objectKind: item.objectKind,
+        objectName: item.objectName,
+        count: String(item.count),
+      },
+      annotations: {
+        summary: item.reason,
+        description: item.message,
+      },
+    };
+  });
 }
 
 export async function runAlertHubScan(
