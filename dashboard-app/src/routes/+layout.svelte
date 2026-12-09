@@ -18,7 +18,8 @@
   import { removePastedKubeConfig } from "$features/cluster-manager/api/disk";
   import { sweepTestKubeconfigs } from "$features/cluster-manager/api/test-connection";
   import { loadPluginState } from "$shared/plugins";
-  import { initAnalytics, trackAppOpened } from "$shared/analytics/wau-c";
+  import { initAnalytics, isReloadOfOpenWindow, trackAppOpened } from "$shared/analytics/wau-c";
+  import { safeAppLog } from "$shared/lib/tauri-runtime";
   import SplashScreen from "$shared/ui/splash-screen.svelte";
   import TextPromptHost from "$shared/ui/text-prompt-host.svelte";
   import ConfirmDialogHost from "$shared/ui/confirm-dialog-host.svelte";
@@ -70,8 +71,11 @@
     initAnalytics();
     // Activation funnel: app opened. No-ops until consent is granted, so the
     // very first (undecided) launch stays dark; the consent handler fires it
-    // with first_run=true once the user opts in.
-    void trackAppOpened();
+    // with first_run=true once the user opts in. A reload of an open window (after its
+    // renderer died) is the same session and is not counted again.
+    if (isReloadOfOpenWindow())
+      void safeAppLog("info", "[app] window reloaded, app_opened not sent");
+    else void trackAppOpened();
     // The consent prompt is NOT shown here: it appears after the first scan
     // has rendered (cluster cards), so onboarding is never covered by it.
     const cleanupCliNotifications = initCliNotifications();

@@ -156,3 +156,29 @@ describe("WAU-C stays dark without a PostHog key", () => {
     expect(posthog.init).not.toHaveBeenCalled();
   });
 });
+
+describe("isReloadOfOpenWindow", () => {
+  it("is false on the first load of a window and true on every later one", async () => {
+    const { isReloadOfOpenWindow } = await import("./wau-c");
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+    };
+    expect(isReloadOfOpenWindow(storage)).toBe(false);
+    expect(isReloadOfOpenWindow(storage)).toBe(true);
+    expect(isReloadOfOpenWindow(storage)).toBe(true);
+  });
+
+  it("counts the load as a launch when storage is missing or throws", async () => {
+    const { isReloadOfOpenWindow } = await import("./wau-c");
+    expect(isReloadOfOpenWindow(undefined)).toBe(false);
+    const broken = {
+      getItem: () => {
+        throw new Error("denied");
+      },
+      setItem: () => undefined,
+    };
+    expect(isReloadOfOpenWindow(broken)).toBe(false);
+  });
+});
