@@ -16,6 +16,7 @@ import {
   listGlobalWatcherRuntimeRows,
   updateClusterHealthChecks,
   diagnosticsActivity,
+  runInDiagnosticsSlot,
 } from "./watchers";
 import { collectClusterData } from "./collect-cluster-data";
 import { error as logError } from "@tauri-apps/plugin-log";
@@ -982,5 +983,40 @@ describe("watchers.ts", () => {
 
       expect(get(diagnosticsActivity)).toEqual({});
     });
+  });
+});
+
+describe("runInDiagnosticsSlot", () => {
+  it("lets one card run at a time through a diagnostics limit of 1", async () => {
+    setClusterRuntimeBudget({ maxConcurrentDiagnostics: 1, maxConcurrentConnections: 4 });
+    let release: () => void = () => {};
+    const order: string[] = [];
+    const first = runInDiagnosticsSlot(
+      () =>
+        new Promise<string>((resolve) => {
+          order.push("first start");
+          release = () => resolve("first");
+        }),
+    );
+    const second = runInDiagnosticsSlot(async () => {
+      order.push("second start");
+      return "second";
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(order).toEqual(["first start"]);
+    release();
+    expect(await first).toBe("first");
+    expect(await second).toBe("second");
+    expect(order).toEqual(["first start", "second start"]);
+  });
+
+  it("does not start an automatic run where the limit is 0, but runs one a person asked for", async () => {
+    setClusterRuntimeBudget({ maxConcurrentDiagnostics: 0, maxConcurrentConnections: 4 });
+    const run = vi.fn(async () => "ran");
+    expect(await runInDiagnosticsSlot(run)).toBe(null);
+    expect(run).not.toHaveBeenCalled();
+    expect(await runInDiagnosticsSlot(run, true)).toBe("ran");
+    expect(run).toHaveBeenCalledTimes(1);
   });
 });
