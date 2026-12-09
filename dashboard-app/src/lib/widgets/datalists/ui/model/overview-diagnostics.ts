@@ -16,7 +16,6 @@ export type OverviewTopRisk = {
   fix: string;
   evidence?: string;
   command: string;
-  actionLabel: string;
   /**
    * In-app route segment the user can jump to in order to investigate
    * the failing resource directly. Appended to `/dashboard/clusters/<slug>`
@@ -77,44 +76,28 @@ const SEVERITY_RANK: Record<DiagnosticsSeverity, number> = {
   ok: 1,
 };
 
-function commandForRisk(id: string): { command: string; actionLabel: string } {
+function commandForRisk(id: string): string {
   switch (id) {
     case "crashloops":
     case "pending-pods":
     case "pod-restarts":
-      return { command: "kubectl get pods -A", actionLabel: "Show failing pods" };
+      return "kubectl get pods -A";
     case "warning-events":
-      return {
-        command: "kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp",
-        actionLabel: "Open warning events",
-      };
+      return "kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp";
     case "nodes-not-ready":
     case "node-disk-pressure":
     case "node-memory-pressure":
     case "node-pid-pressure":
     case "node-network-unavailable":
-      return { command: "kubectl describe nodes", actionLabel: "View node pressure" };
+      return "kubectl describe nodes";
     case "cert-expiry":
-      return {
-        command: "kubectl get certificatesigningrequests",
-        actionLabel: "Review certificates",
-      };
+      return "kubectl get certificatesigningrequests";
     case "etcd-health":
-      return {
-        command: "kubectl get pods -n kube-system | grep etcd",
-        actionLabel: "Inspect etcd",
-      };
+      return "kubectl get pods -n kube-system | grep etcd";
     case "metrics-server":
-      return {
-        command:
-          "kubectl get deployment,pods -n kube-system | grep metrics-server && kubectl get --raw /apis/metrics.k8s.io/v1beta1/nodes && kubectl top nodes",
-        actionLabel: "Inspect metrics-server",
-      };
+      return "kubectl get deployment,pods -n kube-system | grep metrics-server && kubectl get --raw /apis/metrics.k8s.io/v1beta1/nodes && kubectl top nodes";
     default:
-      return {
-        command: "kubectl get --raw='/readyz?verbose'",
-        actionLabel: "Inspect control plane",
-      };
+      return "kubectl get --raw='/readyz?verbose'";
   }
 }
 
@@ -312,8 +295,7 @@ export function buildOverviewTopRisks(checks: ClusterHealthChecks | null): Overv
         reason: risk.reason,
         fix: risk.fix,
         evidence: buildRiskEvidence(checks, risk.id),
-        command: command.command,
-        actionLabel: command.actionLabel,
+        command,
         investigateRoute: investigate.route,
         investigateLabel: investigate.label,
       };

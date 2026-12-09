@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@testing-library/svelte";
+import { fireEvent, render, waitFor, within } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageData } from "$entities/cluster";
 import { kubectlRawArgsFront } from "$shared/api/kubectl-proxy";
@@ -784,6 +784,127 @@ describe("overview", () => {
       .mock.calls.filter(([args]) => args[0] === "auth" && args[1] === "can-i").length;
 
     expect(accessProbeCallsAfter).toBe(accessProbeCallsBefore);
+  });
+
+  describe("Top Risks row actions", () => {
+    function mockCrashLoopHealth() {
+      const okReport = {
+        status: "ok" as const,
+        summary: { status: "ok" as const, warnings: [], message: "", updatedAt: Date.now() },
+        updatedAt: Date.now(),
+      };
+      vi.mocked(checkHealth.checkWarningEvents).mockResolvedValue({ ...okReport, items: [] });
+      vi.mocked(checkHealth.checkCertificatesHealth).mockResolvedValue({
+        ...okReport,
+        certificates: [],
+        kubeletRotation: [],
+      });
+      vi.mocked(checkHealth.getLastHealthCheck).mockResolvedValue({
+        daemonSets: 0,
+        deployments: 0,
+        jobs: 0,
+        replicaSets: 0,
+        pods: 3,
+        statefulSets: 0,
+        namespaces: ["default"],
+        podRestarts: [],
+        cronJobs: 0,
+        podIssues: {
+          status: "critical",
+          crashLoopCount: 1,
+          pendingCount: 0,
+          summary: { message: "1 crash loop" },
+        },
+        metricsChecks: { endpoints: {} },
+        cronJobsHealth: {
+          items: [],
+          summary: { total: 0, ok: 0, warning: 0, critical: 0, unknown: 0 },
+          updatedAt: Date.now(),
+        },
+        nodes: {
+          checks: [],
+          summary: {
+            className: "ok",
+            status: "Ok",
+            count: {
+              ready: 1,
+              total: 1,
+              pressures: {
+                diskPressure: 0,
+                memoryPressure: 0,
+                pidPressure: 0,
+                networkUnavailable: 0,
+              },
+            },
+          },
+        },
+        timestamp: Date.now(),
+      } as never);
+    }
+
+    function mockClipboard(writeText: (text: string) => Promise<void>) {
+      const spy = vi.fn(writeText);
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: spy },
+        configurable: true,
+      });
+      return spy;
+    }
+
+    async function renderCrashLoopRisk() {
+      mockCrashLoopHealth();
+      const view = render(Overview, { props: { data: overviewData } });
+      await vi.advanceTimersByTimeAsync(0);
+      await waitFor(() => expect(view.getByText("Refresh Top Risks now")).toBeInTheDocument());
+      await fireEvent.click(view.getByText("Refresh Top Risks now"));
+      await vi.advanceTimersByTimeAsync(0);
+      const card = await vi.waitFor(() => {
+        const found = view.container.querySelector<HTMLElement>('[data-risk-id="crashloops"]');
+        if (!found) throw new Error("crash loop risk not rendered yet");
+        return found;
+      });
+      expect(within(card).getByText("CrashLoopBackOff pods (1)")).toBeInTheDocument();
+      return within(card);
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, "clipboard");
+    });
+
+    it("offers no button that only copies under a label promising to show pods", async () => {
+      const risk = await renderCrashLoopRisk();
+
+      expect(risk.queryByRole("button", { name: "Show failing pods" })).toBeNull();
+      expect(risk.getByRole("button", { name: "Open failing pods" })).toBeInTheDocument();
+      expect(risk.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([
+        "Open failing pods",
+        "Copy",
+      ]);
+    });
+
+    it("confirms the copy inside the risk row", async () => {
+      const writeText = mockClipboard(() => Promise.resolve());
+      const risk = await renderCrashLoopRisk();
+
+      await fireEvent.click(risk.getByRole("button", { name: "Copy" }));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(writeText).toHaveBeenCalledWith("kubectl get pods -A");
+      expect(risk.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(risk.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+    });
+
+    it("says so in the risk row when the clipboard refuses", async () => {
+      mockClipboard(() => Promise.reject(new Error("denied")));
+      const risk = await renderCrashLoopRisk();
+
+      await fireEvent.click(risk.getByRole("button", { name: "Copy" }));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(risk.getByRole("button", { name: "Copy failed" })).toBeInTheDocument();
+    });
   });
 
   it("reruns the access probe on demand", async () => {
