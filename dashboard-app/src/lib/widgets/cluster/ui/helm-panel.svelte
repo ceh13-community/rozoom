@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { tick } from "svelte";
   import { isTypingOutside, revealResult } from "$shared/lib/reveal-result";
   import {
@@ -1121,7 +1122,7 @@
               </Table.TableCell>
             </Table.TableRow>
           {:else}
-            {#each filteredReleases as release (release.namespace + ":" + release.name)}
+            {#each uniqueKeyed(filteredReleases, (release) => release.namespace + ":" + release.name) as [release, eachKey] (eachKey)}
               {@const popoverBusy = ["status", "values", "manifest", "test"].some(
                 (k) => actionInFlight === releaseActionKey(k, release),
               )}

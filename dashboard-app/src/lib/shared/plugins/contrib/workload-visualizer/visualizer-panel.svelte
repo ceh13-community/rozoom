@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { revealListFilteredTo } from "$shared/lib/jump-reveal";
   import { tick, untrack } from "svelte";
   import { revealResult } from "$shared/lib/reveal-result";
@@ -455,7 +456,7 @@
       <div
         class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-1.5 max-h-[400px] overflow-y-auto"
       >
-        {#each filteredNodes as node (node.id)}
+        {#each uniqueKeyed(filteredNodes, (node) => node.id) as [node, eachKey] (eachKey)}
           <button
             class="text-left rounded-lg border p-2 transition hover:brightness-125 {kindColors[
               node.kind
@@ -539,7 +540,7 @@
           {#if nodeEdges(selectedNode.id).length > 0}
             {@const connections = nodeEdges(selectedNode.id)}
             <div class="space-y-0.5">
-              {#each connections as edge (edge.source + edge.target)}
+              {#each uniqueKeyed(connections, (edge) => edge.source + edge.target) as [edge, eachKey] (eachKey)}
                 {@const isSource = edge.source === selectedNode.id}
                 {@const otherId = isSource ? edge.target : edge.source}
                 {@const otherNode = graph?.nodes.find((n) => n.id === otherId)}

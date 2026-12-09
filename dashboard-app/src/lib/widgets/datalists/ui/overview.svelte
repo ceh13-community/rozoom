@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onDestroy, onMount } from "svelte";
   import { readable, type Readable } from "svelte/store";
   import { goto } from "$app/navigation";
@@ -1921,7 +1922,7 @@
   </div>
 
   <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-    {#each resourceInsights as insight (insight.key)}
+    {#each uniqueKeyed(resourceInsights, (insight) => insight.key) as [insight, eachKey] (eachKey)}
       <button
         type="button"
         class="rounded-lg border border-border bg-card p-4 text-left text-card-foreground transition hover:bg-muted/40"
@@ -1989,7 +1990,7 @@
 
   <div class="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
     {#if usageEnabled && !(usageLoading && usageMetricsLastLoadedAt <= 0)}
-      {#each usageCards as card (card.id)}
+      {#each uniqueKeyed(usageCards, (card) => card.id) as [card, eachKey] (eachKey)}
         <article class="rounded-lg border border-border bg-card p-4 text-card-foreground">
           <div class="flex items-center justify-between gap-2">
             <div class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
@@ -2103,7 +2104,7 @@
           </div>
 
           <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {#each accessProfile.capabilities as capability (capability.id)}
+            {#each uniqueKeyed(accessProfile.capabilities, (capability) => capability.id) as [capability, eachKey] (eachKey)}
               <div class="rounded border border-border/80 bg-background px-3 py-3">
                 <div class="flex items-center justify-between gap-2">
                   <div class="text-xs font-medium">{capability.title}</div>
@@ -2135,7 +2136,7 @@
           </div>
           {#if accessProfile.diagnosticsImpact.length}
             <ul class="mt-2 space-y-1 text-xs text-muted-foreground">
-              {#each accessProfile.diagnosticsImpact as impact (impact)}
+              {#each uniqueKeyed(accessProfile.diagnosticsImpact, (impact) => impact) as [impact, eachKey] (eachKey)}
                 <li>{impact}</li>
               {/each}
             </ul>
@@ -2227,7 +2228,7 @@
       </div>
       {#if topRisks.length}
         <div class="mt-4 space-y-3">
-          {#each topRisks as risk (risk.id)}
+          {#each uniqueKeyed(topRisks, (risk) => risk.id) as [risk, eachKey] (eachKey)}
             <div class="rounded border border-border/80 bg-background px-3 py-3">
               <div class="flex items-start justify-between gap-3">
                 <div>
@@ -2319,7 +2320,7 @@
       </div>
       {#if changeSinceLastCheck.length}
         <div class="mt-4 space-y-2">
-          {#each changeSinceLastCheck as change (change.id)}
+          {#each uniqueKeyed(changeSinceLastCheck, (change) => change.id) as [change, eachKey] (eachKey)}
             <div
               class="rounded border px-3 py-2.5 flex items-start gap-3
               {change.severity === 'critical'
@@ -2406,7 +2407,7 @@
         </div>
       </div>
       <div class="mt-4 space-y-3">
-        {#each timelineSeries as series (series.id)}
+        {#each uniqueKeyed(timelineSeries, (series) => series.id) as [series, eachKey] (eachKey)}
           <div class="rounded border border-border/80 bg-background px-3 py-3">
             <div class="mb-2 flex items-center justify-between">
               <div class="text-sm font-medium">{series.title}</div>
@@ -2448,7 +2449,7 @@
         {/if}
       </div>
       <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {#each safeActions as action (action.id)}
+        {#each uniqueKeyed(safeActions, (action) => action.id) as [action, eachKey] (eachKey)}
           <button
             type="button"
             class="rounded border border-border/80 bg-background px-3 py-3 text-left transition hover:bg-muted/40"
@@ -2481,7 +2482,7 @@
       </div>
     </div>
     <div class="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3">
-      {#each controlPlaneChecks as check (check.id)}
+      {#each uniqueKeyed(controlPlaneChecks, (check) => check.id) as [check, eachKey] (eachKey)}
         <div class="rounded border border-border/80 bg-background px-3 py-2">
           <div class="flex items-center justify-between gap-2">
             <div class="text-xs font-medium">{check.title}</div>

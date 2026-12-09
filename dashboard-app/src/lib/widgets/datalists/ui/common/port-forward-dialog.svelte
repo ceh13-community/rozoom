@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import * as Dialog from "$shared/ui/sheet";
   import { Button } from "$shared/ui/button";
   import { Input } from "$shared/ui/input";
@@ -110,7 +111,7 @@
             No TCP ports are declared in the spec. Enter the port the process listens on.
           </p>
         {/if}
-        {#each options as option (option.port)}
+        {#each uniqueKeyed(options, (option) => option.port) as [option, eachKey] (eachKey)}
           <label class="flex items-center gap-2 text-sm">
             <input
               type="radio"

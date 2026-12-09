@@ -9,7 +9,10 @@ describe("cluster check panel order contract", () => {
     for (const rows of ["configRows", "infrastructureRows", "healthRows"]) {
       expect(source).toContain(`{@render checkRows(${rows})}`);
     }
-    expect(source).toMatch(/\{#each worstFirst\(rows\) as row \(row\.key\)\}/);
+    // Keyed by the row's own key, through uniqueKeyed like every list keyed by data.
+    expect(source).toContain(
+      "{#each uniqueKeyed(worstFirst(rows), (row) => row.key) as [row, eachKey] (eachKey)}",
+    );
   });
 
   it("puts every row snippet into a row list, so ordering drops no row", () => {

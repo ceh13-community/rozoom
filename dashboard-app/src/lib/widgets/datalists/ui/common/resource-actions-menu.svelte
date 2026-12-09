@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { createMenuAction } from "./menu-action";
   import { Button } from "$shared/ui/button";
   import * as DropdownMenu from "$shared/ui/dropdown-menu";
@@ -165,7 +166,7 @@
         Open web tool
       </DropdownMenu.Item>
     {/if}
-    {#each extraItems as item (item.id)}
+    {#each uniqueKeyed(extraItems, (item) => item.id) as [item, eachKey] (eachKey)}
       <DropdownMenu.Item
         class={item.destructive ? "text-destructive focus:text-destructive" : ""}
         onSelect={() => selectAction(item.action)}

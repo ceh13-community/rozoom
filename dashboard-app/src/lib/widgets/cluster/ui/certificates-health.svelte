@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { countNoun } from "$shared/lib/count-noun";
   import { Button } from "$shared/ui/button";
   import * as Popover from "$shared/ui/popover";
@@ -121,7 +122,7 @@
             </Table.Header>
             <Table.Body>
               {#if health?.certificates?.length}
-                {#each health.certificates as item (item.name)}
+                {#each uniqueKeyed(health.certificates, (item) => item.name) as [item, eachKey] (eachKey)}
                   <Table.Row>
                     <Table.Cell>{item.name}</Table.Cell>
                     <Table.Cell>{item.expiresAt ?? "-"}</Table.Cell>
@@ -151,7 +152,7 @@
             </Table.Header>
             <Table.Body>
               {#if health?.kubeletRotation?.length}
-                {#each health.kubeletRotation as item (item.node)}
+                {#each uniqueKeyed(health.kubeletRotation, (item) => item.node) as [item, eachKey] (eachKey)}
                   <Table.Row>
                     <Table.Cell>{item.node}</Table.Cell>
                     <Table.Cell>

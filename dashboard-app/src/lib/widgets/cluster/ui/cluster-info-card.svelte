@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { goto } from "$app/navigation";
   import { page } from "$app/stores";
   import { onDestroy, onMount, untrack } from "svelte";
@@ -1286,7 +1287,7 @@
   <EtcdHealth health={etcdHealth} clusterId={cluster.uuid} />
 {/snippet}
 {#snippet checkRows(rows: CheckRow[])}
-  {#each worstFirst(rows) as row (row.key)}
+  {#each uniqueKeyed(worstFirst(rows), (row) => row.key) as [row, eachKey] (eachKey)}
     {#if row.metric}
       <MetricsStatus metrics={row.metric} clusterId={cluster.uuid} onRefresh={refreshData} />
     {:else if row.render}

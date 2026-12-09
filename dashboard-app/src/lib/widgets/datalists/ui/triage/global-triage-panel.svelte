@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { compareNatural } from "$shared/lib/natural-compare";
   import { untrack } from "svelte";
   import { resolvePageClusterName, type PageData } from "$entities/cluster";
@@ -331,7 +332,7 @@
   </TableSummaryBar>
 
   {#if grouped}
-    {#each grouped as group (group.label)}
+    {#each uniqueKeyed(grouped, (group) => group.label) as [group, eachKey] (eachKey)}
       <div class="space-y-1">
         <h3 class="text-sm font-semibold px-1">{group.label} <span class="text-muted-foreground font-normal">({group.items.length})</span></h3>
         <TableSurface>
@@ -347,7 +348,7 @@
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {#each group.items.slice(0, pageSize) as item (item.id)}
+              {#each uniqueKeyed(group.items.slice(0, pageSize), (item) => item.id) as [item, eachKey] (eachKey)}
                 {@render problemRow(item)}
               {/each}
               {#if group.items.length > pageSize}
@@ -387,7 +388,7 @@
               </Table.Cell>
             </Table.Row>
           {:else}
-            {#each paged as item (item.id)}
+            {#each uniqueKeyed(paged, (item) => item.id) as [item, eachKey] (eachKey)}
               {@render problemRow(item)}
             {/each}
           {/if}

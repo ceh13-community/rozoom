@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onMount, onDestroy } from "svelte";
   import { Badge } from "$shared/ui/badge";
   import { fleetDrift, startAutoRecompute, stopAutoRecompute } from "$features/fleet-drift";
@@ -67,7 +68,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each clustersWithDrift.sort((a, b) => b.driftCount - a.driftCount) as snapshot (snapshot.clusterId)}
+          {#each uniqueKeyed(clustersWithDrift.sort((a, b) => b.driftCount - a.driftCount), (snapshot) => snapshot.clusterId) as [snapshot, eachKey] (eachKey)}
             <tr class="border-b border-border/40">
               <td class="py-1.5 pr-3 font-medium truncate max-w-[180px]" title={snapshot.clusterName}>
                 {snapshot.clusterName}
@@ -79,7 +80,7 @@
               </td>
               <td class="py-1.5">
                 <div class="flex flex-wrap gap-1">
-                  {#each snapshot.drifts.filter((d) => d.isDrifted) as drift (drift.dimension)}
+                  {#each uniqueKeyed(snapshot.drifts.filter((d) => d.isDrifted), (drift) => drift.dimension) as [drift, eachKey] (eachKey)}
                     <span
                       class="rounded px-1.5 py-0.5 text-xs font-medium {sevColors[drift.dimensionSeverity]}"
                       title="{drift.label}: {drift.clusterValue} (fleet: {drift.fleetMajority})"

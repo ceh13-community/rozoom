@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { requestText } from "$shared/lib/text-prompt.svelte";
   import { onDestroy, onMount } from "svelte";
   import { page } from "$app/stores";
@@ -489,7 +490,7 @@
             : 'border-slate-600 text-slate-400 hover:border-slate-400'}"
           onclick={() => (activeViewId = null)}>All</button
         >
-        {#each savedViews as view (view.id)}
+        {#each uniqueKeyed(savedViews, (view) => view.id) as [view, eachKey] (eachKey)}
           <button
             class="text-xs px-2 py-0.5 rounded-full border transition {activeViewId === view.id
               ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400'
@@ -574,7 +575,7 @@
           }}>+ Add group</button
         >
       </div>
-      {#each groups as group (group.id)}
+      {#each uniqueKeyed(groups, (group) => group.id) as [group, eachKey] (eachKey)}
         <div
           class="flex items-center justify-between gap-2 rounded border border-slate-600 px-2 py-1"
         >
@@ -603,7 +604,7 @@
   {/if}
 
   {#if groupedClusters.length > 0 && groups.length > 0}
-    {#each groupedClusters as section (section.group?.id ?? "__ungrouped")}
+    {#each uniqueKeyed(groupedClusters, (section) => section.group?.id ?? "__ungrouped") as [section, eachKey] (eachKey)}
       <div class="mb-4">
         <h3 class="text-sm font-semibold text-slate-400 mb-2 flex items-center gap-1.5">
           {#if section.group}

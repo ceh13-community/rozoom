@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { registerUnsavedWork } from "$shared/lib/unsaved-work";
   import { onMount, onDestroy, untrack } from "svelte";
   import { PRIVATE_FILE_MODE } from "$shared/lib/private-files";
@@ -1551,7 +1552,7 @@
           </Table.Row>
         </Table.Header>
         <Table.Body>
-          {#each resources as res (res.namespace + "/" + res.name)}
+          {#each uniqueKeyed(resources, (res) => res.namespace + "/" + res.name) as [res, eachKey] (eachKey)}
             {@const rowKey = `${res.namespace}/${res.name}`}
             {@const message = resourceMessage(res)}
             {@const hasMessage = Boolean(message)}

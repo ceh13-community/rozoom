@@ -15,6 +15,7 @@
 </script>
 
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import type { Snippet } from "svelte";
   import { Button } from "$shared/ui/button";
   import { Checkbox } from "$shared/ui/checkbox";
@@ -134,7 +135,7 @@
     </p>
 
     <ul class="mt-4 space-y-2" data-testid="first-screen-list">
-      {#each rows as row (row.name)}
+      {#each uniqueKeyed(rows, (row) => row.name) as [row, eachKey] (eachKey)}
         {@const step = nextStep(row.status)}
         <li class="rounded-lg border border-slate-200 dark:border-slate-600 p-3">
           <div class="flex flex-wrap items-center gap-2">

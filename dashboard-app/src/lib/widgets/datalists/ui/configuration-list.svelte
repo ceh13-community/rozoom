@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { describeListError } from "$shared/lib/list-error";
   import { toKubeEvent, type KubeEventJson } from "$shared/lib/kube-events";
   import { confirmLeaveWithUnsavedWork, registerUnsavedWork } from "$shared/lib/unsaved-work";
@@ -4807,7 +4808,7 @@ spec:
     <span class="text-muted-foreground">-</span>
   {:else}
     <div class="flex flex-col gap-1 py-0.5">
-      {#each usage.slice(0, 3) as item (item.resource)}
+      {#each uniqueKeyed(usage.slice(0, 3), (item) => item.resource) as [item, eachKey] (eachKey)}
         <div class="flex items-center gap-2 text-xs" title={formatQuotaUsageItem(item)}>
           <span class="w-32 shrink-0 truncate text-muted-foreground">{item.label}</span>
           <span class="h-1.5 w-12 shrink-0 overflow-hidden rounded bg-muted" role="presentation">
@@ -5965,7 +5966,7 @@ spec:
               </button>
             </Table.TableCell>
           </Table.TableRow>
-          {#each groupedRows as [group] (`namespace:${group}`)}
+          {#each uniqueKeyed(groupedRows, ([group]) => `namespace:${group}`) as [[group], eachKey] (eachKey)}
             <Table.TableRow class="bg-muted/40">
               <Table.TableCell
                 colspan={2 + visibleDataColumnCount}

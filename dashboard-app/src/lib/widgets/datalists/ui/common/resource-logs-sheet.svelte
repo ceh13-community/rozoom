@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onDestroy, tick, untrack } from "svelte";
   import type { Writable } from "svelte/store";
   import { Button } from "$shared/ui/button";
@@ -551,7 +552,7 @@
       <div class="px-4 py-3">Loading logs<LoadingDots /></div>
     {:else if allLines.length > 0}
       <div style="height: {totalHeight}px; position: relative; min-width: fit-content;">
-        {#each visibleLines as entry (entry.index)}
+        {#each uniqueKeyed(visibleLines, (entry) => entry.index) as [entry, eachKey] (eachKey)}
           {@const lineNo = entry.index + 1}
           {@const isMatch = matchLineSet.has(entry.index)}
           {@const isCurrentMatch =

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onMount, onDestroy } from "svelte";
   import {
     clusterStates,
@@ -154,7 +155,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each watcherRuntimeRows as row (row.clusterId)}
+          {#each uniqueKeyed(watcherRuntimeRows, (row) => row.clusterId) as [row, eachKey] (eachKey)}
             <tr class="border-t border-border/40">
               <td class="py-1.5 pr-3 font-mono text-xs truncate max-w-[120px]" title={row.clusterId}>{row.clusterId.slice(0, 8)}</td>
               <td class="pr-3">

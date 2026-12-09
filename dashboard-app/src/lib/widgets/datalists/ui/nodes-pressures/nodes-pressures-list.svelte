@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { saveCsvExport } from "$shared/lib/save-export";
   import { csvText } from "$shared/lib/csv";
   import { onMount } from "svelte";
@@ -790,7 +791,7 @@
           <Alert.Title>Top offenders ({topOffenders.length})</Alert.Title>
           <Alert.Description>
             <ul class="mt-2 space-y-1.5 text-xs">
-              {#each topOffenders as n (n.name)}
+              {#each uniqueKeyed(topOffenders, (n) => n.name) as [n, eachKey] (eachKey)}
                 <li class="flex flex-wrap items-center gap-2">
                   <Badge class="text-white {SEVERITY_BADGE_CLASS[n.severity]}">
                     {SEVERITY_LABEL[n.severity]}
@@ -894,7 +895,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each filteredRows as n (n.name)}
+              {#each uniqueKeyed(filteredRows, (n) => n.name) as [n, eachKey] (eachKey)}
                 <tr
                   class="border-t border-border hover:bg-muted/20 {n.severity === 'critical'
                     ? 'bg-rose-500/5'
@@ -1020,7 +1021,7 @@
                           cordoned
                         </span>
                       {/if}
-                      {#each n.taints as t (t.key + "/" + t.effect)}
+                      {#each uniqueKeyed(n.taints, (t) => t.key + "/" + t.effect) as [t, eachKey] (eachKey)}
                         <span
                           class="rounded bg-amber-500/20 px-1.5 py-0.5 text-xs text-amber-300"
                           title={`${t.key}=${t.value}:${t.effect} - ${TAINT_EFFECTS[t.effect]?.hint ?? ""}`}
@@ -1139,7 +1140,7 @@
             All nodes are Ready and free of pressure conditions.
           </div>
         {:else}
-          {#each byCondition as group (group.title)}
+          {#each uniqueKeyed(byCondition, (group) => group.title) as [group, eachKey] (eachKey)}
             {@const sample = group.nodes[0]}
             {@const firstProblemCondition =
               group.title === "Ready = False (NotReady)"
@@ -1167,7 +1168,7 @@
               <p class="text-xs text-foreground">{humanized.title}</p>
               <p class="text-xs text-muted-foreground">{humanized.hint}</p>
               <ul class="text-xs space-y-0.5">
-                {#each group.nodes as n (n.name)}
+                {#each uniqueKeyed(group.nodes, (n) => n.name) as [n, eachKey] (eachKey)}
                   <li class="flex items-center gap-2 flex-wrap">
                     <Badge class="text-white {SEVERITY_BADGE_CLASS[n.severity]} text-xs">
                       {SEVERITY_LABEL[n.severity]}
@@ -1205,7 +1206,7 @@
             No cordoned or tainted nodes.
           </div>
         {:else}
-          {#each taintedNodes as n (n.name)}
+          {#each uniqueKeyed(taintedNodes, (n) => n.name) as [n, eachKey] (eachKey)}
             <div class="rounded border border-border p-3 text-xs space-y-1">
               <div class="flex items-center gap-2 flex-wrap">
                 <Badge class="text-white {SEVERITY_BADGE_CLASS[n.severity]}">
@@ -1221,7 +1222,7 @@
               </div>
               {#if n.taints.length > 0}
                 <ul class="space-y-0.5">
-                  {#each n.taints as t (t.key + "/" + t.effect)}
+                  {#each uniqueKeyed(n.taints, (t) => t.key + "/" + t.effect) as [t, eachKey] (eachKey)}
                     <li class="text-xs">
                       <span class="font-mono">{t.key}{t.value ? "=" + t.value : ""}</span>
                       <span class="text-muted-foreground">:{t.effect}</span>

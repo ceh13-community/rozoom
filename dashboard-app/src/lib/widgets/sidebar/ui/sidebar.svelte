@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   // In-app hints, not native titles: WebKitGTK kept a title tooltip after the click
   // until the mouse moved (with the old state text on the toggles).
   import { hint } from "$shared/lib/hint";
@@ -222,7 +223,7 @@
                 </p>
               </div>
             {:else}
-              {#each $appNotifications as notif (notif.id)}
+              {#each uniqueKeyed($appNotifications, (notif) => notif.id) as [notif, eachKey] (eachKey)}
                 <div
                   class={cn(
                     "flex w-full items-start gap-2 border-b border-border px-3 py-2.5 text-left transition-colors last:border-0 cursor-pointer",

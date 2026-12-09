@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { saveTextExport } from "$shared/lib/save-export";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
@@ -506,7 +507,7 @@
             >
           </div>
           <ul class="space-y-1.5">
-            {#each preflight.checks as check (check.id)}
+            {#each uniqueKeyed(preflight.checks, (check) => check.id) as [check, eachKey] (eachKey)}
               <li class="flex items-start gap-2 text-xs">
                 {#if check.status === "ok"}
                   <CircleCheck class="h-4 w-4 {preflightIconColor(check.status)} shrink-0 mt-0.5" />
@@ -535,7 +536,7 @@
         <div class="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 space-y-1.5">
           <p class="text-sm font-semibold text-amber-300">What is currently broken</p>
           <ul class="text-xs text-muted-foreground list-disc pl-5 space-y-0.5">
-            {#each checks.filter((c) => c.status !== "available") as c (c.id)}
+            {#each uniqueKeyed( checks.filter((c) => c.status !== "available"), (c) => c.id, ) as [c, eachKey] (eachKey)}
               {@const dep = getDependentsFor(c.id)}
               {#if dep}
                 <li>

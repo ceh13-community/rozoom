@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { goto } from "$app/navigation";
   import {
     selectClusterHealthCheck,
@@ -699,7 +700,7 @@
     <!-- 5 Goal Blocks -->
     {#if effectiveLinter && !disconnected}
       <div class={isHorizontal ? "px-3 pb-2 grid grid-cols-5 gap-1" : "px-3 pb-3 space-y-0.5"}>
-        {#each goalBlocks as block (block.id)}
+        {#each uniqueKeyed(goalBlocks, (block) => block.id) as [block, eachKey] (eachKey)}
           <button
             type="button"
             class={isHorizontal

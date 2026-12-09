@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { Button } from "$shared/ui/button";
   import * as Popover from "$shared/ui/popover";
   import * as Table from "$shared/ui/table";
@@ -133,7 +134,7 @@
           </Table.Header>
           <Table.Body>
             {#if health?.groups?.length}
-              {#each health.groups as group (`${group.verb ?? "unknown"}-${group.resource ?? "unknown"}`)}
+              {#each uniqueKeyed(health.groups, (group) => `${group.verb ?? "unknown"}-${group.resource ?? "unknown"}`) as [group, eachKey] (eachKey)}
                 <Table.Row>
                   <Table.Cell>{group.verb ?? "-"}</Table.Cell>
                   <Table.Cell>{group.resource ?? "-"}</Table.Cell>

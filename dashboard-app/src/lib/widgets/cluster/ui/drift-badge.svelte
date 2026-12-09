@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { Badge } from "$shared/ui/badge";
   import { selectClusterDrift } from "$features/fleet-drift";
   import * as Popover from "$shared/ui/popover";
@@ -44,7 +45,7 @@
           : ""}.
       </div>
       <div class="space-y-2">
-        {#each driftedItems as item (item.dimension)}
+        {#each uniqueKeyed(driftedItems, (item) => item.dimension) as [item, eachKey] (eachKey)}
           {@const sevBorder =
             item.dimensionSeverity === "critical"
               ? "border-rose-300 bg-rose-50"

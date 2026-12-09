@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onMount } from "svelte";
   import {
     OIDC_PRESETS,
@@ -994,7 +995,7 @@
           </div>
           {#if $localScanClusters.length > 0}
             <div class="space-y-1 max-h-48 overflow-y-auto">
-              {#each $localScanClusters as cluster, clusterIndex (localKey(cluster))}
+              {#each uniqueKeyed( $localScanClusters, (cluster) => localKey(cluster), ) as [cluster, eachKey], clusterIndex (eachKey)}
                 <div
                   class="flex items-center justify-between gap-2 rounded border border-border px-2.5 py-1.5 text-xs"
                 >
@@ -1088,7 +1089,7 @@
         </div>
         {#if autoClusters.length > 0}
           <div class="space-y-1 max-h-48 overflow-y-auto">
-            {#each autoClusters as cluster (autoKey(cluster))}
+            {#each uniqueKeyed( autoClusters, (cluster) => autoKey(cluster), ) as [cluster, eachKey] (eachKey)}
               {@const key = autoKey(cluster)}
               <label
                 class="flex items-center gap-2 rounded border border-border px-2.5 py-1.5 text-xs hover:border-indigo-500 cursor-pointer"
@@ -1124,7 +1125,7 @@
               {autoErrors.length} scope(s) failed during scan
             </summary>
             <div class="space-y-0.5 max-h-24 overflow-y-auto mt-1">
-              {#each autoErrors as err, i (`${err.scope}-${i}`)}
+              {#each uniqueKeyed(autoErrors, (err, i) => `${err.scope}-${i}`) as [err, eachKey], i (eachKey)}
                 <div class="truncate" title={err.error}>
                   <span class="text-slate-500">{err.scope}:</span>
                   {err.error}
@@ -1139,7 +1140,7 @@
     <!-- Method selector -->
     {#if !method}
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-        {#each visibleMethods as option (option.id)}
+        {#each uniqueKeyed(visibleMethods, (option) => option.id) as [option, eachKey] (eachKey)}
           {@const Icon = option.icon}
           <button
             class="text-left rounded-lg border border-slate-200 dark:border-slate-600 p-3 hover:border-indigo-500 hover:bg-indigo-500/5 transition group"
@@ -1342,7 +1343,7 @@
                   class="h-7 text-xs px-2 rounded border border-input bg-background text-foreground"
                 >
                   <option value="">default credentials</option>
-                  {#each cloudScopes as s (s.id)}
+                  {#each uniqueKeyed(cloudScopes, (s) => s.id) as [s, eachKey] (eachKey)}
                     <option value={s.id}>{s.label}</option>
                   {/each}
                 </select>
@@ -1383,7 +1384,7 @@
         </div>
         {#if cloudClusters.length > 0}
           <div class="space-y-1 max-h-48 overflow-y-auto">
-            {#each cloudClusters as cluster (cluster.scope ? `${cluster.scope}::${cluster.region}::${cluster.name}` : `${cluster.region}::${cluster.name}`)}
+            {#each uniqueKeyed( cloudClusters, (cluster) => (cluster.scope ? `${cluster.scope}::${cluster.region}::${cluster.name}` : `${cluster.region}::${cluster.name}`), ) as [cluster, eachKey] (eachKey)}
               <div
                 class="flex items-center justify-between gap-2 rounded border border-border px-2.5 py-1.5 text-xs"
               >
@@ -1412,7 +1413,7 @@
             class="text-xs text-amber-700 dark:text-amber-400 space-y-0.5 max-h-24 overflow-y-auto"
           >
             <div class="font-semibold">Partial scan - {cloudErrors.length} scope(s) failed:</div>
-            {#each cloudErrors as err, i (`${err.scope}-${i}`)}
+            {#each uniqueKeyed(cloudErrors, (err, i) => `${err.scope}-${i}`) as [err, eachKey], i (eachKey)}
               <div class="truncate" title={err.error}>
                 <span class="text-slate-500">{err.scope}:</span>
                 {err.error}

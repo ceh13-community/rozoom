@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onMount } from "svelte";
   import { BookCopy } from "$shared/ui/icons";
   import {
@@ -170,7 +171,7 @@
             <span class="truncate font-medium">All Namespaces</span>
           </label>
         </div>
-        {#each allNamespaces as namespace (namespace)}
+        {#each uniqueKeyed(allNamespaces, (namespace) => namespace) as [namespace, eachKey] (eachKey)}
           <label class="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted/30">
             <input
               type="checkbox"

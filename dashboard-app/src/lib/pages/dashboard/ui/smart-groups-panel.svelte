@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import {
     createSmartGroup,
     evaluateSmartGroups,
@@ -113,7 +114,7 @@
     </div>
   {/if}
 
-  {#each smartGroups as group (group.id)}
+  {#each uniqueKeyed(smartGroups, (group) => group.id) as [group, eachKey] (eachKey)}
     <div class="flex items-center justify-between gap-2 rounded border border-slate-600 px-2 py-1">
       <div class="min-w-0">
         <span class="text-slate-200">{group.name}</span>

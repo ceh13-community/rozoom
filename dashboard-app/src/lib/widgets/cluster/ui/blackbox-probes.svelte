@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { Button } from "$shared/ui/button";
   import * as Popover from "$shared/ui/popover";
   import * as Table from "$shared/ui/table";
@@ -122,7 +123,7 @@
         </Table.Header>
         <Table.Body>
           {#if health?.items?.length}
-            {#each health.items as item (item.target)}
+            {#each uniqueKeyed(health.items, (item) => item.target) as [item, eachKey] (eachKey)}
               <Table.Row>
                 <Table.Cell>{item.target}</Table.Cell>
                 <Table.Cell>{item.source}</Table.Cell>

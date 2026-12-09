@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onDestroy, onMount } from "svelte";
   import LoadingDots from "./loading-dots.svelte";
   import { Skeleton } from "./skeleton";
@@ -40,7 +41,7 @@
   {#if variant === "skeleton"}
     <span class="sr-only">{label}</span>
     <div class="space-y-2" aria-hidden="true">
-      {#each Array.from({ length: Math.max(1, rows) }, (_, i) => i) as row (row)}
+      {#each uniqueKeyed( Array.from({ length: Math.max(1, rows) }, (_, i) => i), (row) => row, ) as [row, eachKey] (eachKey)}
         <Skeleton class="h-8 w-full" />
       {/each}
     </div>

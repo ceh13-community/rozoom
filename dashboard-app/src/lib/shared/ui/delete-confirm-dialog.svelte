@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import * as Dialog from "$shared/ui/sheet";
   import { Button } from "$shared/ui/button";
   import { Trash } from "$shared/ui/icons";
@@ -63,7 +64,7 @@
           Command to run
         </span>
         <pre
-          class="overflow-x-auto rounded-md border border-border bg-muted/50 px-3 py-2 font-mono text-xs leading-relaxed text-foreground">{#each targets as target (target.command)}<div>$ kubectl {target.command}</div>{/each}</pre>
+          class="overflow-x-auto rounded-md border border-border bg-muted/50 px-3 py-2 font-mono text-xs leading-relaxed text-foreground">{#each uniqueKeyed(targets, (target) => target.command) as [target, eachKey] (eachKey)}<div>$ kubectl {target.command}</div>{/each}</pre>
       </section>
 
       <section class="flex flex-col gap-1.5">
@@ -73,7 +74,7 @@
         <ul
           class="flex flex-col gap-0.5 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 font-mono text-xs text-destructive"
         >
-          {#each targets as target (`${target.namespace}/${target.name}`)}
+          {#each uniqueKeyed(targets, (target) => `${target.namespace}/${target.name}`) as [target, eachKey] (eachKey)}
             <li>
               - {target.kind}/{target.name}
               <span class="text-destructive/70">(namespace: {target.namespace})</span>

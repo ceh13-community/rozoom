@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { Button } from "$shared/ui/button";
   import { Input } from "$shared/ui/input";
   import * as Popover from "$shared/ui/popover";
@@ -190,7 +191,7 @@
         </Table.Header>
         <Table.Body>
           {#if filteredItems.length}
-            {#each filteredItems as item (item.timestamp + item.objectName + item.reason)}
+            {#each uniqueKeyed(filteredItems, (item) => item.timestamp + item.objectName + item.reason) as [item, eachKey] (eachKey)}
               <Table.Row>
                 <Table.Cell>{formatTime(item.timestamp)}</Table.Cell>
                 <Table.Cell>{item.namespace}</Table.Cell>

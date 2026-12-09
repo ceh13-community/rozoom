@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import type { ClusterHealthChecks } from "$features/check-health";
   import { buildClusterHealthScore } from "$features/check-health";
   import { STATUS_CLASSES } from "$entities/cluster";
@@ -100,7 +101,7 @@
   <div class="mt-3 border-t border-border/60 pt-3">
     <div class="text-xs text-muted-foreground">
       {#if scoreSummary.domains.length}
-        {#each scoreSummary.domains as domain, index (domain.domain)}
+        {#each uniqueKeyed(scoreSummary.domains, (domain) => domain.domain) as [domain, eachKey], index (eachKey)}
           {domain.label} {domain.score ?? "-"}/{domain.weight}{index <
           scoreSummary.domains.length - 1
             ? " · "
@@ -123,7 +124,7 @@
           </p>
         {/if}
         <ul class="mt-2 space-y-1 text-xs text-foreground">
-          {#each scoreSummary.topRisks as risk (risk.id)}
+          {#each uniqueKeyed(scoreSummary.topRisks, (risk) => risk.id) as [risk, eachKey] (eachKey)}
             <li class="flex items-start justify-between gap-2">
               <span class="mt-0.5">{risk.severity === "critical" ? "❌" : "⚠️"}</span>
               <div class="flex-1">
@@ -146,7 +147,7 @@
         Indicator explanations
       </summary>
       <ul class="mt-2 space-y-2 text-xs text-muted-foreground">
-        {#each indicatorNotes as note (note.title)}
+        {#each uniqueKeyed(indicatorNotes, (note) => note.title) as [note, eachKey] (eachKey)}
           <li>
             <span class="font-medium text-foreground">{note.title}:</span>
             {note.description}
@@ -160,7 +161,7 @@
         Platform fit review
       </summary>
       <ul class="mt-2 space-y-2 text-xs text-muted-foreground">
-        {#each platformNotes as note (note.title)}
+        {#each uniqueKeyed(platformNotes, (note) => note.title) as [note, eachKey] (eachKey)}
           <li>
             <span class="font-medium text-foreground">{note.title}:</span>
             {note.description}

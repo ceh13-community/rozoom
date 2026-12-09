@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import X from "@lucide/svelte/icons/x";
 
   type DetailsAction = {
@@ -26,7 +27,7 @@
 </script>
 
 <div class="flex shrink-0 items-center gap-1">
-  {#each actions as action (action.id)}
+  {#each uniqueKeyed(actions, (action) => action.id) as [action, eachKey] (eachKey)}
     <button
       type="button"
       class={action.destructive

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   // Not a native title: WebKitGTK kept that tooltip on screen after the click until the
   // mouse moved, over the page the click opened.
   import { hint } from "$shared/lib/hint";
@@ -771,7 +772,7 @@
 
 {#if !collapsed}
   <hr class="my-4" />
-  {#each visibleSections as section (section.key)}
+  {#each uniqueKeyed(visibleSections, (section) => section.key) as [section, eachKey] (eachKey)}
     <div class="mb-1">
       <button
         type="button"
@@ -785,7 +786,7 @@
       </button>
       {#if sectionOpen[section.key]}
         <div class="mt-1">
-          {#each section.items as item (item.key)}
+          {#each uniqueKeyed(section.items, (item) => item.key) as [item, eachKey] (eachKey)}
             <a
               href={item.href}
               class={menuItemClass}
@@ -814,8 +815,8 @@
     </div>
   {/each}
 {:else}
-  {#each visibleSections as section (section.key)}
-    {#each section.items as item (item.key)}
+  {#each uniqueKeyed(visibleSections, (section) => section.key) as [section, eachKey] (eachKey)}
+    {#each uniqueKeyed(section.items, (item) => item.key) as [item, eachKey] (eachKey)}
       {#if shouldRender(item)}
         <a
           href={item.href}

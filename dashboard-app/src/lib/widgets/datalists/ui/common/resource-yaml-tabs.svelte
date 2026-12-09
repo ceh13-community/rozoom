@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { registerUnsavedWork } from "$shared/lib/unsaved-work";
   // Edit YAML for kinds a list has no workbench of its own for (custom resource
   // definitions, custom resources): the same tab editor as the workload lists, with
@@ -296,7 +297,7 @@
           style={`grid-template-columns: repeat(${paneTabIds.length}, minmax(0, 1fr));`}
           data-testid="resource-yaml-tabs"
         >
-          {#each paneTabIds as paneTabId (paneTabId)}
+          {#each uniqueKeyed(paneTabIds, (paneTabId) => paneTabId) as [paneTabId, eachKey] (eachKey)}
             {@const tab = getTab(paneTabId)}
             {#if tab}
               <div class="min-h-0 min-w-0 overflow-hidden rounded border">

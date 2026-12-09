@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { Button } from "$shared/ui/button";
   import * as Popover from "$shared/ui/popover";
   import * as Table from "$shared/ui/table";
@@ -113,7 +114,7 @@
         </Table.Header>
         <Table.Body>
           {#if items.length}
-            {#each items as item (item.namespace + item.workload + item.pdbName)}
+            {#each uniqueKeyed(items, (item) => item.namespace + item.workload + item.pdbName) as [item, eachKey] (eachKey)}
               <Table.Row>
                 <Table.Cell>{item.namespace}</Table.Cell>
                 <Table.Cell>{item.workloadType}/{item.workload}</Table.Cell>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { countNoun } from "$shared/lib/count-noun";
   import { Button } from "$shared/ui/button";
   import * as Popover from "$shared/ui/popover";
@@ -91,7 +92,7 @@
         </Table.Header>
         <Table.Body>
           {#if items.length}
-            {#each items as item (`${item.namespace}/${item.name}`)}
+            {#each uniqueKeyed(items, (item) => `${item.namespace}/${item.name}`) as [item, eachKey] (eachKey)}
               <Table.Row>
                 <Table.Cell>{item.namespace}</Table.Cell>
                 <Table.Cell>{item.name}</Table.Cell>

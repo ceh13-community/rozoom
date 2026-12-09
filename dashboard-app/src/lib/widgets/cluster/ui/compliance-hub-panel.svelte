@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { saveTextExport } from "$shared/lib/save-export";
   import { buildTextExportFilename } from "$shared/lib/text-export";
   import {
@@ -885,7 +886,7 @@
             >
           </div>
           <ul class="space-y-1.5">
-            {#each preflight.checks as check (check.id)}
+            {#each uniqueKeyed(preflight.checks, (check) => check.id) as [check, eachKey] (eachKey)}
               <li class="flex items-start gap-2 text-xs">
                 {#if check.status === "ok"}
                   <CircleCheck class="h-4 w-4 {preflightIconColor(check.status)} shrink-0 mt-0.5" />
@@ -1294,7 +1295,7 @@
           </div>
         {:else}
           <div class="space-y-2">
-            {#each remediationRows as r (r.source + "::" + r.controlId)}
+            {#each uniqueKeyed(remediationRows, (r) => r.source + "::" + r.controlId) as [r, eachKey] (eachKey)}
               <div class="rounded border border-border p-3 text-xs space-y-1">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="font-mono text-foreground">{r.controlId}</span>
