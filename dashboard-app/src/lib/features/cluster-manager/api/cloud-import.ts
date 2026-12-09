@@ -291,23 +291,32 @@ const PROVIDERS: Record<string, ProviderConfig> = {
   },
 };
 
+// Providers whose import does not work yet and is therefore not offered anywhere.
+// GKE: `gcloud container clusters get-credentials` has no --kubeconfig flag (it writes to
+// $KUBECONFIG), so the import command fails on its arguments.
+const IMPORT_NOT_WORKING: ReadonlySet<string> = new Set(["GKE"]);
+
+function offeredProviders(): Array<[string, ProviderConfig]> {
+  return Object.entries(PROVIDERS).filter(([provider]) => !IMPORT_NOT_WORKING.has(provider));
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
 
 export function getSupportedCloudProviders(): string[] {
-  return Object.keys(PROVIDERS);
+  return offeredProviders().map(([provider]) => provider);
 }
 
 /**
  * Providers whose CLI this build can run: bundled in this build, or installed on the
  * machine (found by the OS tool probe). The slim build bundles none of them, so it imports
- * only through an installed aws, gcloud, az or doctl.
+ * only through an installed aws, az or doctl.
  */
 export function getAvailableCloudProviders(
   osTools: ReadonlyArray<{ tool: string; available: boolean }>,
 ): string[] {
-  return Object.entries(PROVIDERS)
+  return offeredProviders()
     .filter(
       ([, config]) =>
         isToolBundled(config.tool) ||
@@ -323,7 +332,7 @@ export function getCloudScopeLabel(provider: string): string {
 
 /** Cloud CLIs this build does not bundle: Cloud Import can run them only if installed. */
 export function getUnbundledCloudTools(): string[] {
-  return [...new Set(Object.values(PROVIDERS).map((config) => config.tool))].filter(
+  return [...new Set(offeredProviders().map(([, config]) => config.tool))].filter(
     (tool) => !isToolBundled(tool),
   );
 }

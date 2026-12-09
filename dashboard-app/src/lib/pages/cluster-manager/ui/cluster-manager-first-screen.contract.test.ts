@@ -58,6 +58,28 @@ describe("cluster manager first screen", () => {
     }
   });
 
+  // The local scan reads the same kubeconfig as the first screen, so the screen has no way
+  // into it; Vault cannot connect yet, so no text of the page names it.
+  it("does not send a person without a kubeconfig to the local scan, and does not name Vault", () => {
+    const start = source.indexOf("<FirstScreen");
+    const props = source.slice(start, source.indexOf(">", start));
+    expect(props).not.toContain("onFindLocal");
+    expect(props).not.toContain("localScanHint");
+    expect(source).not.toContain("findLocalClusters");
+    expect(source).not.toMatch(/Vault/i);
+  });
+
+  // The help used to promise 14 tools and gcloud in every build; slim ships two tools and
+  // no build ships gcloud. The list is what this build has.
+  it("lists the bundled tools of this build in the page help, not a fixed set", () => {
+    const start = source.indexOf("{#if showPageInfo}");
+    const help = source.slice(start, source.indexOf("{/if}", start));
+    expect(help).toContain("{bundledToolNames.length} Bundled Tools");
+    expect(help).toMatch(/\{bundledToolNames\.join\(\s*", ",?\s*\)\}/);
+    expect(help).not.toMatch(/14 Bundled Tools|no system installs|gcloud|5 auth methods/);
+    expect(source).toContain("BUNDLED_TOOLS.filter((entry) => isToolBundled(entry.tool))");
+  });
+
   it("ticks every found context by default, never probes on its own, and forgets its ticks later", () => {
     expect(source).toContain("autoTicked.add(row.name);");
     // Back on the managed page the selection starts empty, as before the first screen.

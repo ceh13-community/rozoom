@@ -311,11 +311,11 @@
     {
       id: "cloud",
       label: "Cloud Provider",
-      desc: "AWS EKS, GKE, AKS (one-click)",
+      desc: "AWS EKS, AKS, DigitalOcean (one-click)",
       icon: Cloud,
       security: "high",
       securityDetail:
-        "Uses your cloud CLI credentials (aws/gcloud/az). Tokens rotate via the provider's auth flow. Recommended.",
+        "Uses your cloud CLI credentials (aws/az/doctl). Tokens rotate via the provider's auth flow. Recommended.",
     },
     {
       id: "exec",
@@ -383,8 +383,12 @@
     const first = availableCloudProviders[0];
     if (first && !availableCloudProviders.includes(cloudProvider)) cloudProvider = first;
   });
+  // Vault is not offered: its form builds a login request but nothing sends it yet.
   const visibleMethods = $derived(
-    METHODS.filter((option) => option.id !== "cloud" || availableCloudProviders.length > 0),
+    METHODS.filter(
+      (option) =>
+        option.id !== "vault" && (option.id !== "cloud" || availableCloudProviders.length > 0),
+    ),
   );
 
   function clearMessages() {
@@ -1183,7 +1187,7 @@
               class="underline text-indigo-700 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-300"
               onclick={() => selectMethod("cloud")}>Cloud Provider</button
             >
-            (for AWS/GCP/Azure) or
+            (for AWS/Azure) or
           {/if}
           <button
             class="underline text-indigo-700 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-300"

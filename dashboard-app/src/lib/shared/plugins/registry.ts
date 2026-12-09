@@ -14,7 +14,7 @@ export const BUILTIN_PLUGINS: PluginManifest[] = [
     name: "Cluster Manager",
     version: "0.17.0",
     description:
-      "Add, organize, and manage Kubernetes clusters. Connect via kubeconfig, OIDC, cloud CLIs, or Vault.",
+      "Add, organize, and manage Kubernetes clusters. Connect via kubeconfig, OIDC or cloud CLIs.",
     author: "ROZOOM",
     tier: "core",
     category: "developer-tools",
@@ -285,7 +285,7 @@ export const BUILTIN_PLUGINS: PluginManifest[] = [
     name: "Enterprise Auth",
     version: "0.17.0",
     description:
-      "OIDC/SSO wizard (Azure AD, Okta, Keycloak), HashiCorp Vault integration, auth method detection, token expiry alerts.",
+      "OIDC/SSO wizard (Azure AD, Okta, Keycloak), auth method detection, token expiry alerts.",
     author: "ROZOOM",
     tier: "free",
     category: "auth",
