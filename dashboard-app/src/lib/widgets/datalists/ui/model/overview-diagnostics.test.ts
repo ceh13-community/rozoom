@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { WORKLOAD_LABEL_OVERRIDES } from "$lib/pages/cluster/model/cluster-page-workload-config";
 import type { ClusterHealthChecks } from "$features/check-health/model/types";
 import {
   buildChangeSinceLastCheck,
@@ -9,6 +12,7 @@ import {
   buildPrimaryAlert,
   captureOverviewHealthHistoryEntry,
   humanizeClusterError,
+  investigateForRisk,
   isAuthError,
   isConnectionError,
   pickClusterConnectionError,
@@ -228,8 +232,55 @@ describe("overview-diagnostics", () => {
     for (const r of nodeRisks) {
       // route is the workload slug, the Overview template prepends
       // `/dashboard/clusters/<slug>?workload=`.
-      expect(r.investigateRoute).toBe("nodes");
+      expect(["nodesstatus", "nodespressures"]).toContain(r.investigateRoute);
     }
+  });
+
+  describe("Top Risks Open button", () => {
+    const routeSource = readFileSync(
+      resolve("src/routes/dashboard/clusters/[slug]/+page.ts"),
+      "utf8",
+    );
+    const validWorkloads = [
+      ...(
+        routeSource.match(/const VALID_WORKLOADS = \[([\s\S]*?)\] as const;/)?.[1] ?? ""
+      ).matchAll(/"([a-z]+)"/g),
+    ].map((item) => item[1]);
+    const riskIds = [
+      "crashloops",
+      "pending-pods",
+      "pod-restarts",
+      "warning-events",
+      "nodes-not-ready",
+      "node-disk-pressure",
+      "node-memory-pressure",
+      "node-pid-pressure",
+      "node-network-unavailable",
+      "cert-expiry",
+      "metrics-server",
+      "deprecations",
+      "etcd-health",
+      "api-health",
+      "api-latency",
+      "apf-health",
+      "admission-webhooks",
+    ];
+
+    it("reads the workload list it checks against", () => {
+      expect(validWorkloads).toContain("pods");
+    });
+
+    it.each(riskIds)("%s opens a page that exists and is named on the button", (id) => {
+      const { route, label } = investigateForRisk(id);
+      if (route === null) {
+        expect(label).toBeNull();
+        return;
+      }
+      // The page reads only `workload`, so a filter in the route would be promised, not applied.
+      expect(route).toMatch(/^[a-z]+$/);
+      expect(validWorkloads).toContain(route);
+      expect(label).toBe(`Open ${WORKLOAD_LABEL_OVERRIDES[route] ?? "Pods"}`);
+    });
   });
 
   it("captures history entries and reports changes since last check", () => {

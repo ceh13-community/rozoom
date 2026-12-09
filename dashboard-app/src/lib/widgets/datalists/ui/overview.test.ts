@@ -875,9 +875,8 @@ describe("overview", () => {
       const risk = await renderCrashLoopRisk();
 
       expect(risk.queryByRole("button", { name: "Show failing pods" })).toBeNull();
-      expect(risk.getByRole("button", { name: "Open failing pods" })).toBeInTheDocument();
       expect(risk.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([
-        "Open failing pods",
+        "Open Pods",
         "Copy",
       ]);
     });
