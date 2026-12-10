@@ -54,7 +54,9 @@ test.describe("dashboard virtual card grid", () => {
     });
   }
 
-  test("every cluster can be scrolled to", async ({ page }) => {
+  test("the 13th and the 100th card render after scrolling, and every cluster is reached", async ({
+    page,
+  }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/dashboard?syntheticFleet=100");
@@ -63,6 +65,7 @@ test.describe("dashboard virtual card grid", () => {
       timeout: 15_000,
     });
     const root = await scroller(page);
+    // Names in the order they first appear while scrolling down: the grid order.
     const seen = new Set<string>();
     const max = await root.evaluate((el) => el.scrollHeight - el.clientHeight);
     for (let y = 0; y <= max + 400; y += 400) {
@@ -77,6 +80,10 @@ test.describe("dashboard virtual card grid", () => {
         ))
         if (name) seen.add(name);
     }
+    const order = [...seen];
+    // The previous grid rendered the first 12 cards only.
+    expect(order[12], "13th card").toBeTruthy();
+    expect(order[99], "100th card").toBeTruthy();
     expect(seen.size).toBe(100);
   });
 });
