@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { liveNowMs } from "$shared/lib/live-age.svelte";
   import { registerUnsavedWork } from "$shared/lib/unsaved-work";
   import { createWorkbenchReveal } from "../common/workbench-reveal.svelte";
   import { provideListFreshness, watchStreamLive } from "../common/list-freshness-context.svelte";
@@ -313,6 +314,7 @@
     return "idle";
   });
   const nodesRuntimeLastUpdatedLabel = $derived.by(() => {
+    void liveNowMs();
     if (!$clusterHealth.lastUpdatedAt) return null;
     return `updated ${getTimeDifference(new Date($clusterHealth.lastUpdatedAt))} ago`;
   });
@@ -1125,11 +1127,7 @@
         return;
       }
       await saveTextExport({
-        filename: buildTextExportFilename(
-          "node",
-          [resolvePageClusterName(data), row.name],
-          "yaml",
-        ),
+        filename: buildTextExportFilename("node", [resolvePageClusterName(data), row.name], "yaml"),
         text: result.output,
       });
     } catch (err) {
