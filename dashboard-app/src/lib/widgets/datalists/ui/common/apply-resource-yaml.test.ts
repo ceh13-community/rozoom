@@ -73,18 +73,25 @@ describe("applyResourceYaml", () => {
     // The API server as far as these Applies see it: every write moves resourceVersion, a spec
     // write also moves generation (for kinds that have one), and an apply that carries a
     // resourceVersion other than the current one is refused, as kubectl reports it.
-    const objectYaml = (version: number, generation: number | null, replicas: number) =>
+    const objectYaml = (
+      version: number,
+      generation: number | null,
+      replicas: number,
+      owner: string | null = null,
+    ) =>
       `apiVersion: example.com/v1\nkind: Widget\nmetadata:\n  name: w\n  resourceVersion: "${version}"\n` +
       (generation === null ? "" : `  generation: ${generation}\n`) +
+      (owner === null ? "" : `  labels:\n    owner: ${owner}\n`) +
       `spec:\n  replicas: ${replicas}\n`;
 
     function fakeCluster(withGeneration: boolean) {
       let version = 7;
       let generation: number | null = withGeneration ? 1 : null;
       let replicas = 1;
+      let owner: string | null = null;
       kubectl.mockImplementation(async (args: string[]) => {
         if (args[0] === "get") {
-          return { output: objectYaml(version, generation, replicas), errors: "", code: 0 };
+          return { output: objectYaml(version, generation, replicas, owner), errors: "", code: 0 };
         }
         const manifest = String(fs.writeTextFile.mock.calls.at(-1)?.[1] ?? "");
         const sentVersion = /resourceVersion: "(\d+)"/.exec(manifest)?.[1];
@@ -106,6 +113,11 @@ describe("applyResourceYaml", () => {
         /** A controller writes status: resourceVersion moves, generation does not. */
         writeStatus() {
           version += 1;
+        },
+        /** Someone else sets a label: resourceVersion moves, generation does not. */
+        labelFromOutside() {
+          version += 1;
+          owner = "team-b";
         },
         changeSpecFromOutside() {
           version += 1;
@@ -155,14 +167,22 @@ describe("applyResourceYaml", () => {
       }
     });
 
-    it("compares resourceVersion for kinds without a generation, so any change warns", async () => {
+    it("applies over a version that moved with nothing else changed, for kinds without a generation too", async () => {
       const result = await applyTwice(false, (cluster) => cluster.writeStatus());
-      expect(result.status).toBe("drift");
+      expect(result.status).toBe("applied");
+    });
+
+    it("warns when someone else set a label between the two, although generation did not move", async () => {
+      for (const withGeneration of [false, true]) {
+        const result = await applyTwice(withGeneration, (cluster) => cluster.labelFromOutside());
+        expect(result).toMatchObject({ status: "drift" });
+        if (result.status === "drift") expect(result.message).toContain("metadata.labels");
+      }
     });
   });
 
-  it("refuses to apply over a version changed in the cluster", async () => {
-    kubectl.mockResolvedValue({ output: yamlAt("8"), errors: "", code: 0 });
+  it("refuses to apply over an object changed in the cluster", async () => {
+    kubectl.mockResolvedValue({ output: yamlAt("8", 9), errors: "", code: 0 });
     const result = await applyResourceYaml({
       clusterId: "c1",
       target: crd,
@@ -171,6 +191,18 @@ describe("applyResourceYaml", () => {
     });
     expect(result.status).toBe("drift");
     expect(kubectl).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the version it compared against, so the server refuses a change made after the check", async () => {
+    kubectl.mockResolvedValue({ output: yamlAt("8"), errors: "", code: 0 });
+    const result = await applyResourceYaml({
+      clusterId: "c1",
+      target: crd,
+      originalYaml: yamlAt("7"),
+      yamlText: yamlAt("7", 3),
+    });
+    expect(result.status).toBe("applied");
+    expect(String(fs.writeTextFile.mock.calls[0]?.[1])).toBe(yamlAt("8", 3));
   });
 
   it("reports invalid YAML without calling the cluster", async () => {

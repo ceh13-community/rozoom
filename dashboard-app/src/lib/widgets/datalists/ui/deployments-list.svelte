@@ -18,6 +18,7 @@
   import type { ColumnDef } from "@tanstack/table-core";
   import { path } from "@tauri-apps/api";
   import { BaseDirectory, mkdir, remove, writeTextFile } from "@tauri-apps/plugin-fs";
+  import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from "$shared/lib/private-files";
   import { load as parseYaml, YAMLException } from "js-yaml";
   import GitCompareArrows from "@lucide/svelte/icons/git-compare-arrows";
   import ClipboardList from "@lucide/svelte/icons/clipboard-list";
@@ -1491,9 +1492,14 @@
         return;
       }
 
-      await mkdir("tmp", { recursive: true, baseDir: BaseDirectory.AppData });
+      await mkdir("tmp", {
+        recursive: true,
+        baseDir: BaseDirectory.AppData,
+        mode: PRIVATE_DIR_MODE,
+      });
       await writeTextFile(relativePath, manifestForApply(fresh.yamlText, drift), {
         baseDir: BaseDirectory.AppData,
+        mode: PRIVATE_FILE_MODE,
       });
       const appDataPath = await path.appDataDir();
       const absolutePath = await path.join(appDataPath, relativePath);
