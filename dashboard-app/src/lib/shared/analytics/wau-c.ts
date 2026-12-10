@@ -266,6 +266,28 @@ export async function trackAppOpened(): Promise<void> {
   if (fired) markOpened();
 }
 
+const WINDOW_OPENED_KEY = "rozoom.window_opened";
+
+/**
+ * True when this page load is a reload of a window that was already open, not a launch.
+ * On Linux the app reloads the window after its renderer died; that is the same session.
+ * sessionStorage lives as long as the window, survives the reload and is empty on launch.
+ */
+export function isReloadOfOpenWindow(
+  storage: Pick<Storage, "getItem" | "setItem"> | undefined = typeof sessionStorage === "undefined"
+    ? undefined
+    : sessionStorage,
+): boolean {
+  if (!storage) return false;
+  try {
+    if (storage.getItem(WINDOW_OPENED_KEY)) return true;
+    storage.setItem(WINDOW_OPENED_KEY, "1");
+  } catch {
+    // Storage unavailable: count the load as a launch.
+  }
+  return false;
+}
+
 /** Consent granted on the first-run prompt. */
 export async function trackConsentGranted(): Promise<void> {
   await capture("rozoom_consent_granted");

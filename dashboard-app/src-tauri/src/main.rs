@@ -7,6 +7,7 @@ use tauri_plugin_log;
 mod downloads;
 mod install_kind;
 mod private_files;
+mod renderer_watch;
 mod support_logs;
 
 fn is_loopback_host(host: &str) -> bool {
@@ -218,6 +219,8 @@ fn main() {
             if let Err(e) = support_logs::install_help_menu(app.handle()) {
                 log::warn!("Help menu not installed: {e}");
             }
+            // A dead renderer leaves a frozen last frame: log why and reload instead.
+            renderer_watch::watch_windows(app.handle());
             log::info!("App setup took: {:?}", start.elapsed());
             Ok(())
         })
