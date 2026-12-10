@@ -86,6 +86,7 @@ function buildSyntheticCheck(index: number, clusterId: string, variant: Syntheti
   const nodesTotal = 2 + (index % 6);
   const nodesReady = variant === "critical" ? Math.max(1, nodesTotal - 2) : nodesTotal;
   const status = variant === "critical" ? "critical" : variant === "warning" ? "warning" : "ok";
+  const restartCount = syntheticRestartCount(index, variant);
   const timestamp = Date.now() - index * 1_000;
 
   return {
@@ -174,7 +175,7 @@ function buildSyntheticCheck(index: number, clusterId: string, variant: Syntheti
       updatedAt: timestamp,
     },
     podRestarts:
-      variant === "healthy"
+      restartCount === 0
         ? []
         : [
             {
@@ -182,7 +183,7 @@ function buildSyntheticCheck(index: number, clusterId: string, variant: Syntheti
               podName: `synthetic-${clusterId}-pod`,
               workloadName: `synthetic-${clusterId}`,
               workloadKind: "Deployment",
-              containers: [{ name: "app", restartCount: variant === "critical" ? 6 : 2 }],
+              containers: [{ name: "app", restartCount }],
             },
           ],
     cronJobsHealth: {
@@ -214,6 +215,19 @@ function buildSyntheticCheck(index: number, clusterId: string, variant: Syntheti
     secretsHygiene: buildDiagnosticsSummary(status),
     securityHardening: buildDiagnosticsSummary(status),
   } as unknown as ClusterHealthChecks;
+}
+
+// Cluster 17 is the first critical one, and the dashboard sorts it to the top. It carries
+// a four-digit restart count, so layout checks on the first card see a long number that
+// a truncating label would cut. Other cards keep their one-digit counts.
+export const SYNTHETIC_LONG_RESTART_INDEX = 17;
+export const SYNTHETIC_LONG_RESTART_COUNT = 1459;
+
+export function syntheticRestartCount(index: number, variant: SyntheticClusterVariant) {
+  if (index === SYNTHETIC_LONG_RESTART_INDEX) return SYNTHETIC_LONG_RESTART_COUNT;
+  if (variant === "critical") return 6;
+  if (variant === "healthy") return 0;
+  return 2;
 }
 
 function clusterVariantForIndex(index: number): SyntheticClusterVariant {

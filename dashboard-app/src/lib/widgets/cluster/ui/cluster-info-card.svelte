@@ -815,10 +815,9 @@
   }
 
   const CHECK_SCOPES: CardDiagnosticsScope[] = ["config", "infrastructure", "health"];
-  // From 1280 px the card is half the row, so the third column of sections waits for 1920 px,
-  // where half a row is as wide as the whole row was: at 1536 px it left 238 px a section.
-  const SECTION_GRID_CLASS =
-    "grid grid-cols-1 items-start min-[900px]:grid-cols-2 min-[1920px]:grid-cols-3";
+  // Sections stack in one column, as before 0.26.7: the card is one column of the fleet grid
+  // (443px and up), and side by side two sections left about 200px each and cut numbers.
+  const SECTION_GRID_CLASS = "grid grid-cols-1 items-start";
 
   // Scopes a person asked for; their diagnostics run even where the automatic limit is 0.
   const manualCardScopes = new Set<CardDiagnosticsScope>();
@@ -1612,7 +1611,6 @@
         {/if}
       </div>
     {/if}
-    <!-- A wide card lays its sections out in columns instead of one long narrow strip. -->
     <div class={SECTION_GRID_CLASS}>
       {#if lastCheck}
         <div>

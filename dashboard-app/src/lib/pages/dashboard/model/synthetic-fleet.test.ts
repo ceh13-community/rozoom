@@ -3,6 +3,7 @@ import {
   buildSyntheticFleet,
   resolveSyntheticRefreshProfile,
   resolveSyntheticFleetSize,
+  SYNTHETIC_LONG_RESTART_COUNT,
   SYNTHETIC_STRESS_PRESETS,
 } from "./synthetic-fleet";
 
@@ -37,6 +38,20 @@ describe("synthetic fleet harness", () => {
         }),
       },
     });
+  });
+
+  it("gives one critical card a four-digit restart count for layout checks", () => {
+    const { clusters, healthChecks } = buildSyntheticFleet(50);
+    const counts = (id: string) => {
+      const check = healthChecks[id]?.[0];
+      const pods = check && "podRestarts" in check ? (check.podRestarts ?? []) : [];
+      return pods.flatMap((pod) => pod.containers.map((c) => c.restartCount));
+    };
+    expect(clusters[16]?.tags).toContain("critical");
+    expect(counts("synthetic-50-017")).toEqual([SYNTHETIC_LONG_RESTART_COUNT]);
+    expect(String(SYNTHETIC_LONG_RESTART_COUNT)).toHaveLength(4);
+    const longOnes = clusters.filter((c) => counts(c.uuid).some((n) => n >= 1000));
+    expect(longOnes.map((c) => c.uuid)).toEqual(["synthetic-50-017"]);
   });
 
   it("derives deterministic synthetic refresh profiles for stress waves", () => {

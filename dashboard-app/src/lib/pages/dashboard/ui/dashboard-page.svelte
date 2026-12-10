@@ -24,6 +24,7 @@
   import { Input } from "$shared/ui/input";
   import { ErrorMessage } from "$shared/ui/error-message";
   import { VirtualCardGrid } from "$shared/ui/virtual-card-grid";
+  import { CLUSTER_CARD_GRID_CLASS, clusterCardColumns } from "../model/cluster-card-grid";
   import { ChevronDown, Grid2X2, Grid2X2Check, List, ListCheck, Search } from "$shared/ui/icons";
   import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
@@ -92,10 +93,10 @@
   let errorDetailed: string = $state("");
   let viewMode = $state<"list" | "grid">("grid");
   let cardVersion = $state<"compact" | "detailed">("compact");
-  // A Detailed card takes the whole row, and half of it on a wide window: in a quarter-width
-  // column its checks were cut to a narrow strip, and across a wide window one card was all
-  // the row. items-start keeps a card as tall as its own content when its neighbour opens.
-  const DETAILED_CARD_GRID_CLASS = "grid gap-4 grid-cols-1 xl:grid-cols-2 items-start";
+  // Compact and Detailed share one grid, so a card keeps its width when the mode changes.
+  // items-start keeps a Detailed card as tall as its own content when its neighbour opens.
+  const COMPACT_CARD_GRID_CLASS = CLUSTER_CARD_GRID_CLASS;
+  const DETAILED_CARD_GRID_CLASS = `${CLUSTER_CARD_GRID_CLASS} items-start`;
   let initialLoadComplete: boolean = $state(false);
   let syntheticFleetSize: number | null = $state(null);
   let clusterOrder = $state<string[]>([]);
@@ -621,7 +622,7 @@
             class={viewMode !== "grid"
               ? "space-y-3"
               : cardVersion === "compact"
-                ? "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                ? COMPACT_CARD_GRID_CLASS
                 : DETAILED_CARD_GRID_CLASS}
           >
             {#each section.clusters as cluster, index (cluster.uuid)}
@@ -673,7 +674,11 @@
           {/each}
         </div>
       {:else if filteredClusters.length > 20}
-        <VirtualCardGrid items={filteredClusters}>
+        <VirtualCardGrid
+          items={filteredClusters}
+          gridClass={cardVersion === "compact" ? COMPACT_CARD_GRID_CLASS : DETAILED_CARD_GRID_CLASS}
+          columnsForWidth={clusterCardColumns}
+        >
           {#snippet children({ item, index })}
             {#if cardVersion === "compact"}
               <ClusterInfoCardV2
@@ -691,11 +696,7 @@
           {/snippet}
         </VirtualCardGrid>
       {:else}
-        <div
-          class={cardVersion === "compact"
-            ? "grid gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-            : DETAILED_CARD_GRID_CLASS}
-        >
+        <div class={cardVersion === "compact" ? COMPACT_CARD_GRID_CLASS : DETAILED_CARD_GRID_CLASS}>
           {#each filteredClusters as cluster, index (cluster.uuid)}
             <div
               role="listitem"
@@ -739,7 +740,7 @@
 {:else if loading}
   <h2 class="text-xl font-bold">Available Kubernetes Clusters</h2>
   <p>Loading cluster list...</p>
-  <div class="grid gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mt-4">
+  <div class="{COMPACT_CARD_GRID_CLASS} mt-4">
     {#each Array(4) as _, i}
       <Skeleton class="h-48 w-full rounded-lg" />
     {/each}
