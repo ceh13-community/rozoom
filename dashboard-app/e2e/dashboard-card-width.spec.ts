@@ -65,6 +65,22 @@ test.describe("dashboard cluster card width", () => {
             .filter(Boolean);
         });
       expect(cut, "cut text in a Detailed card").toEqual([]);
+
+      // And nothing reaches past the card's edge.
+      const outside = await page
+        .locator('[data-testid="cluster-card"]')
+        .first()
+        .evaluate((card) => {
+          const edge = card.getBoundingClientRect();
+          return [...card.querySelectorAll<HTMLElement>("*")]
+            .filter((el) => {
+              const box = el.getBoundingClientRect();
+              if (box.width <= 1 || box.height <= 1) return false;
+              return box.left < edge.left - 1 || box.right > edge.right + 1;
+            })
+            .map((el) => `${el.tagName} ${(el.innerText || "").trim().slice(0, 40)}`);
+        });
+      expect(outside, "past the edge of a Detailed card").toEqual([]);
     });
   }
 });
