@@ -19,6 +19,7 @@
     resourceYamlRef,
     type ResourceYamlTarget,
   } from "./apply-resource-yaml";
+  import { yamlAfterApply } from "$features/pod-yaml-editor";
 
   export type ResourceYamlTabsRequest = {
     /** Changes on every row action, also for a tab that is already open. */
@@ -161,9 +162,14 @@
       yamlText: tab.yamlText,
     });
     if (result.status === "applied") {
+      const next = yamlAfterApply({
+        appliedYaml: tab.yamlText,
+        editorYaml: getTab(id)?.yamlText ?? tab.yamlText,
+        clusterYaml: result.clusterYaml,
+      });
       updateTab(id, {
         saving: false,
-        originalYaml: tab.yamlText,
+        ...next,
         driftDetected: false,
         driftMessage: null,
         driftClusterYaml: "",

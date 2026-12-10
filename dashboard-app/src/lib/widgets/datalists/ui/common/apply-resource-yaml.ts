@@ -3,7 +3,7 @@ import { BaseDirectory, mkdir, remove, writeTextFile } from "@tauri-apps/plugin-
 import { load as parseYaml, YAMLException } from "js-yaml";
 import { kubectlRawArgsFront } from "$shared/api/kubectl-proxy";
 import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from "$shared/lib/private-files";
-import { buildDriftMessage, checkYamlDrift } from "$features/pod-yaml-editor";
+import { buildDriftMessage, checkYamlDrift, manifestForApply } from "$features/pod-yaml-editor";
 import { formatApplyErrorMessage } from "$features/pods-workbench";
 
 /** Which object a YAML tab edits: any kind, built in or custom. */
@@ -40,7 +40,8 @@ export async function loadResourceYaml(clusterId: string, target: ResourceYamlTa
 }
 
 export type ApplyResourceYamlResult =
-  | { status: "applied" }
+  /** `clusterYaml`: the object read back after the apply, null when that read failed. */
+  | { status: "applied"; clusterYaml: string | null }
   | { status: "invalid"; error: string }
   | { status: "drift"; message: string; clusterYaml: string }
   | { status: "failed"; error: string };
@@ -94,7 +95,7 @@ export async function applyResourceYaml(options: {
   const relativePath = `tmp/resource-edit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.yaml`;
   try {
     await mkdir("tmp", { recursive: true, baseDir: BaseDirectory.AppData, mode: PRIVATE_DIR_MODE });
-    await writeTextFile(relativePath, yamlText, {
+    await writeTextFile(relativePath, manifestForApply(yamlText, drift), {
       baseDir: BaseDirectory.AppData,
       mode: PRIVATE_FILE_MODE,
     });
@@ -115,7 +116,13 @@ export async function applyResourceYaml(options: {
         error: formatApplyErrorMessage(response.errors || "Failed to apply YAML.", ref),
       };
     }
-    return { status: "applied" };
+    // The server gave the object a new resourceVersion: read it back, so the next Apply from
+    // the same tab compares against this version and not the one the tab was opened with.
+    const readBack = await kubectlRawArgsFront(buildResourceGetArgs(target, "yaml"), {
+      clusterId,
+    });
+    const clusterYaml = readBack.errors || readBack.code !== 0 ? null : readBack.output || null;
+    return { status: "applied", clusterYaml };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to apply YAML.";
     return {

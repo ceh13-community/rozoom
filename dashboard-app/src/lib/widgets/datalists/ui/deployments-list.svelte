@@ -18,6 +18,7 @@
   import type { ColumnDef } from "@tanstack/table-core";
   import { path } from "@tauri-apps/api";
   import { BaseDirectory, mkdir, remove, writeTextFile } from "@tauri-apps/plugin-fs";
+  import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from "$shared/lib/private-files";
   import { load as parseYaml, YAMLException } from "js-yaml";
   import GitCompareArrows from "@lucide/svelte/icons/git-compare-arrows";
   import ClipboardList from "@lucide/svelte/icons/clipboard-list";
@@ -62,7 +63,12 @@
     setInitialDeployments,
     setDeploymentsSyncEnabled,
   } from "$features/check-health";
-  import { checkYamlDrift, buildDriftMessage } from "$features/pod-yaml-editor";
+  import {
+    checkYamlDrift,
+    buildDriftMessage,
+    manifestForApply,
+    yamlAfterApply,
+  } from "$features/pod-yaml-editor";
   import {
     formatApplyErrorMessage,
     buildIncidentTimeline,
@@ -1453,18 +1459,16 @@
     try {
       const current = getYamlTab(tabId);
       if (!current) return;
-      const latest = await kubectlRawArgsFront(
-        [
-          "get",
-          "deployment",
-          current.target.name,
-          "--namespace",
-          current.target.namespace,
-          "-o",
-          "yaml",
-        ],
-        { clusterId: data.slug },
-      );
+      const latestArgs = [
+        "get",
+        "deployment",
+        current.target.name,
+        "--namespace",
+        current.target.namespace,
+        "-o",
+        "yaml",
+      ];
+      const latest = await kubectlRawArgsFront(latestArgs, { clusterId: data.slug });
       if (latest.errors || latest.code !== 0) {
         updateYamlTab(tabId, (value) => ({
           ...value,
@@ -1488,8 +1492,15 @@
         return;
       }
 
-      await mkdir("tmp", { recursive: true, baseDir: BaseDirectory.AppData });
-      await writeTextFile(relativePath, fresh.yamlText, { baseDir: BaseDirectory.AppData });
+      await mkdir("tmp", {
+        recursive: true,
+        baseDir: BaseDirectory.AppData,
+        mode: PRIVATE_DIR_MODE,
+      });
+      await writeTextFile(relativePath, manifestForApply(fresh.yamlText, drift), {
+        baseDir: BaseDirectory.AppData,
+        mode: PRIVATE_FILE_MODE,
+      });
       const appDataPath = await path.appDataDir();
       const absolutePath = await path.join(appDataPath, relativePath);
       const response = await kubectlRawArgsFront(["apply", "-f", absolutePath], {
@@ -1512,13 +1523,25 @@
         );
       invalidateDeploymentsSnapshotCache();
       mutationReconcile.schedule();
-      updateYamlTab(tabId, (value) => ({
-        ...value,
-        yamlOriginalText: value.yamlText,
-        yamlDriftDetected: false,
-        yamlDriftMessage: null,
-        yamlDriftClusterYaml: "",
-      }));
+      // The server gave the object a new resourceVersion: read it back and make it the base,
+      // or the next Apply from this tab reports drift that nobody caused.
+      const readBack = await kubectlRawArgsFront(latestArgs, { clusterId: data.slug });
+      const clusterYaml = readBack.errors || readBack.code !== 0 ? null : readBack.output || null;
+      updateYamlTab(tabId, (value) => {
+        const next = yamlAfterApply({
+          appliedYaml: fresh.yamlText,
+          editorYaml: value.yamlText,
+          clusterYaml,
+        });
+        return {
+          ...value,
+          yamlText: next.yamlText,
+          yamlOriginalText: next.originalYaml,
+          yamlDriftDetected: false,
+          yamlDriftMessage: null,
+          yamlDriftClusterYaml: "",
+        };
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Failed to apply YAML.";
       const normalized = message.toLowerCase();
