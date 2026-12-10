@@ -22,6 +22,7 @@ clusters the grid scrolls to the last card, including unreachable ones.
 - Pods, Nodes and Overview: "updated N ago" keeps counting between refreshes instead of freezing.
 - Security audit: a role that appears twice among the riskiest roles no longer replaces the page with the error screen.
 - Reliability and security: Top risks list critical risks before warnings, as the health score does.
+- Edit YAML: a second Apply from the same tab no longer reports a change in the cluster; a label, annotation or finalizer changed by someone else now does.
 
 ## [0.26.7] - 2026-12-10
 
