@@ -138,6 +138,14 @@ function buildStorageKey(cacheKey: string) {
   return `${WORKLOADS_CACHE_STORAGE_PREFIX}:${encodeURIComponent(cacheKey)}`;
 }
 
+// Secret values stay in memory only: written to localStorage they would sit on disk,
+// in the WebKit profile, for up to a day after the list was opened.
+const MEMORY_ONLY_WORKLOADS = new Set<string>(["secrets"]);
+
+function isMemoryOnlyCacheKey(cacheKey: string | null | undefined) {
+  return MEMORY_ONLY_WORKLOADS.has(cacheKey?.split("::")[1] ?? "");
+}
+
 function decodeStorageCacheKey(storageKey: string): string | null {
   const prefix = `${WORKLOADS_CACHE_STORAGE_PREFIX}:`;
   if (!storageKey.startsWith(prefix)) return null;
@@ -146,6 +154,26 @@ function decodeStorageCacheKey(storageKey: string): string | null {
     return decodeURIComponent(encoded);
   } catch {
     return null;
+  }
+}
+
+/**
+ * Deletes the Secrets list entries older versions wrote to localStorage. Runs once when the
+ * app starts, before any cluster is contacted, and again before every cache write.
+ */
+export function removePersistedSecrets(
+  storage: Storage | undefined = typeof window === "undefined" ? undefined : window.localStorage,
+) {
+  if (!storage) return;
+  try {
+    const stale: string[] = [];
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key && isMemoryOnlyCacheKey(decodeStorageCacheKey(key))) stale.push(key);
+    }
+    for (const key of stale) storage.removeItem(key);
+  } catch {
+    // Storage unavailable: nothing was written either.
   }
 }
 
@@ -325,6 +353,10 @@ class WorkloadsFetcher {
       workloadsCacheMemory.delete(cacheKey);
     }
     if (typeof window === "undefined") return null;
+    if (isMemoryOnlyCacheKey(cacheKey)) {
+      window.localStorage.removeItem(this.getStorageKey(cacheKey));
+      return null;
+    }
     try {
       const parsed = this.parseCacheEntry(
         window.localStorage.getItem(this.getStorageKey(cacheKey)),
@@ -357,8 +389,12 @@ class WorkloadsFetcher {
     workloadsCacheMemory.set(cacheKey, snapshot);
     this.trimMemoryCache();
     if (typeof window === "undefined") return;
+    // Old Secrets entries go first: a write that fails on the storage quota must not skip it.
+    removePersistedSecrets();
     try {
-      window.localStorage.setItem(this.getStorageKey(cacheKey), JSON.stringify(snapshot));
+      if (!isMemoryOnlyCacheKey(cacheKey)) {
+        window.localStorage.setItem(this.getStorageKey(cacheKey), JSON.stringify(snapshot));
+      }
       this.cleanupPersistedCache();
     } catch {
       // ignore storage errors

@@ -14,6 +14,7 @@ import {
   invalidateWorkloadsCache,
   prefetchWorkloadSnapshot,
   prefetchWorkloadSnapshots,
+  removePersistedSecrets,
   useWorkloadsFetcher,
 } from "./workloads-fetcher.svelte";
 import type { WorkloadOverview } from "$shared/model/workloads";
@@ -553,5 +554,105 @@ describe("workloads-fetcher namespace filtering", () => {
           (event.payload?.reason === "max_bytes" || event.payload?.reason === "max_entries"),
       ),
     ).toBe(true);
+  });
+});
+
+describe("workloads-fetcher keeps secrets out of localStorage", () => {
+  const secretsKey = (cluster: string) =>
+    `dashboard.workloads.cache.v1:${encodeURIComponent(`${cluster}::secrets::all::name`)}`;
+  const secretItem = {
+    metadata: { namespace: "default", name: "db" },
+    type: "Opaque",
+    data: { password: "c2VjcmV0" },
+  };
+  // What an older version left on disk. Only the key matters to these tests,
+  // so the stored list holds no values.
+  const oldListEntry = () =>
+    JSON.stringify({
+      schemaVersion: 1,
+      cachedAt: Date.now(),
+      data: [{ metadata: { namespace: "default", name: "db" }, type: "Opaque" }],
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    __resetWorkloadsFetcherCacheForTests();
+    window.localStorage.clear();
+  });
+
+  it("serves the secrets list without writing it to localStorage", async () => {
+    vi.mocked(kubectlJson).mockResolvedValue({ items: [secretItem] });
+
+    const fetcher = useWorkloadsFetcher();
+    await fetcher.fetchWorkloads("secrets", "all", "cluster-s", "name");
+
+    expect(fetcher.data).toHaveLength(1);
+    expect(window.localStorage.getItem(secretsKey("cluster-s"))).toBe(null);
+    const stored = Array.from({ length: window.localStorage.length }, (_, index) =>
+      window.localStorage.getItem(window.localStorage.key(index) ?? ""),
+    ).join("");
+    expect(stored).not.toContain("c2VjcmV0");
+  });
+
+  it("removes a secrets entry an older version wrote, without showing it", async () => {
+    window.localStorage.setItem(secretsKey("cluster-old"), oldListEntry());
+    vi.mocked(kubectlJson).mockImplementation(() => new Promise(() => {}));
+
+    const fetcher = useWorkloadsFetcher();
+    void fetcher.fetchWorkloads("secrets", "all", "cluster-old", "name");
+
+    expect(fetcher.data).toBe(null);
+    expect(window.localStorage.getItem(secretsKey("cluster-old"))).toBe(null);
+  });
+
+  it("deletes old secrets entries at startup without loading anything", () => {
+    const otherKey = `dashboard.workloads.cache.v1:${encodeURIComponent("c::services::all::name")}`;
+    window.localStorage.setItem(secretsKey("cluster-a"), oldListEntry());
+    window.localStorage.setItem(secretsKey("cluster-b"), oldListEntry());
+    window.localStorage.setItem(otherKey, "{}");
+    window.localStorage.setItem("rozoom:ui-zoom", "1");
+
+    removePersistedSecrets();
+
+    expect(window.localStorage.getItem(secretsKey("cluster-a"))).toBe(null);
+    expect(window.localStorage.getItem(secretsKey("cluster-b"))).toBe(null);
+    expect(window.localStorage.getItem(otherKey)).toBe("{}");
+    expect(window.localStorage.getItem("rozoom:ui-zoom")).toBe("1");
+    expect(kubectlJson).not.toHaveBeenCalled();
+    expect(kubectlRawFront).not.toHaveBeenCalled();
+  });
+
+  it("deletes old secrets entries even when the new write hits the storage quota", async () => {
+    window.localStorage.setItem(secretsKey("cluster-q"), oldListEntry());
+    vi.mocked(kubectlJson).mockResolvedValue({
+      items: [{ metadata: { namespace: "default", name: "svc-a" } }],
+    });
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("quota", "QuotaExceededError");
+    });
+    try {
+      const fetcher = useWorkloadsFetcher();
+      await fetcher.fetchWorkloads("services", "all", "cluster-q", "name");
+    } finally {
+      setItem.mockRestore();
+    }
+    expect(window.localStorage.getItem(secretsKey("cluster-q"))).toBe(null);
+  });
+
+  it("removes old secrets entries of other clusters when another list is stored", async () => {
+    window.localStorage.setItem(secretsKey("cluster-other"), oldListEntry());
+    vi.mocked(kubectlJson).mockResolvedValue({
+      items: [{ metadata: { namespace: "default", name: "svc-a" } }],
+    });
+
+    const fetcher = useWorkloadsFetcher();
+    await fetcher.fetchWorkloads("services", "all", "cluster-s", "name");
+
+    expect(window.localStorage.getItem(secretsKey("cluster-other"))).toBe(null);
+    expect(
+      window.localStorage.getItem(
+        `dashboard.workloads.cache.v1:${encodeURIComponent("cluster-s::services::all::name")}`,
+      ),
+    ).not.toBe(null);
   });
 });
