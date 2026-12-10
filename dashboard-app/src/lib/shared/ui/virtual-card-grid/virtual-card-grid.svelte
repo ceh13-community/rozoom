@@ -1,9 +1,11 @@
 <script lang="ts" generics="T">
-  import { uniqueKeyed } from "$shared/lib/unique-keyed";
+  import { uniqueKeyed, type EachKey } from "$shared/lib/unique-keyed";
   import { onMount, onDestroy, type Snippet } from "svelte";
+  import { computeVirtualWindow, findScrollParent } from "./virtual-window";
 
   interface Props {
     items: T[];
+    // First guess of a card's height, used until a rendered row has been measured.
     estimatedCardHeight?: number;
     gap?: number;
     overscan?: number;
@@ -13,42 +15,49 @@
     // both together, so the rows sliced here match the columns the browser lays out.
     gridClass?: string;
     columnsForWidth?: (width: number) => number;
+    // Identity of an item. A card keyed by its position would be handed another item's
+    // data when the list is filtered or re-sorted, while keeping state it built for the
+    // first one; key by a stable id instead.
+    getKey?: (item: T, index: number) => EachKey | null | undefined;
   }
 
   const {
     items,
     estimatedCardHeight = 620,
     gap = 16,
-    overscan = 4,
+    overscan = 2,
     children,
     class: className = "",
     gridClass = "grid gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
     columnsForWidth = breakpointColumns,
+    getKey = (_item: T, index: number) => index,
   }: Props = $props();
 
   let containerEl: HTMLDivElement | undefined = $state();
-  let scrollY = $state(0);
+  let gridEl: HTMLDivElement | undefined = $state();
+  let scrollRoot: HTMLElement | null = null;
+  let scrolledPast = $state(0);
   let viewportHeight = $state(800);
   let columns = $state(4);
+  let measuredRowPitch = $state<number | null>(null);
 
-  const rowHeight = $derived(estimatedCardHeight + gap);
-  const totalRows = $derived(Math.ceil(items.length / columns));
-  const totalHeight = $derived(totalRows * rowHeight);
-
-  const visibleStartRow = $derived(Math.max(0, Math.floor(scrollY / rowHeight) - overscan));
-  const visibleEndRow = $derived(
-    Math.min(totalRows, Math.ceil((scrollY + viewportHeight) / rowHeight) + overscan),
+  const rowPitch = $derived(measuredRowPitch ?? estimatedCardHeight + gap);
+  const view = $derived(
+    computeVirtualWindow({
+      total: items.length,
+      columns,
+      rowPitch,
+      scrolledPast,
+      viewportHeight,
+      overscan,
+    }),
   );
-  const visibleStartIndex = $derived(visibleStartRow * columns);
-  const visibleEndIndex = $derived(Math.min(items.length, visibleEndRow * columns));
   const visibleItems = $derived(
-    items.slice(visibleStartIndex, visibleEndIndex).map((item, i) => ({
+    items.slice(view.startIndex, view.endIndex).map((item, i) => ({
       item,
-      index: visibleStartIndex + i,
+      index: view.startIndex + i,
     })),
   );
-  const paddingTop = $derived(visibleStartRow * rowHeight);
-  const paddingBottom = $derived(Math.max(0, (totalRows - visibleEndRow) * rowHeight));
 
   function breakpointColumns(width: number) {
     if (width >= 1280) return 4;
@@ -62,48 +71,67 @@
     columns = Math.max(1, columnsForWidth(containerEl.clientWidth));
   }
 
-  function onScroll() {
-    scrollY = window.scrollY;
+  // Where the visible area is, measured against the grid itself, so panels above the grid
+  // and whichever element scrolls are both accounted for.
+  function updateViewport() {
+    if (!containerEl) return;
+    const rootTop = scrollRoot ? scrollRoot.getBoundingClientRect().top : 0;
+    viewportHeight = scrollRoot ? scrollRoot.clientHeight : window.innerHeight;
+    scrolledPast = rootTop - containerEl.getBoundingClientRect().top;
   }
 
-  let resizeObserver: ResizeObserver | undefined;
+  // Row pitch measured once, on the first rows the grid renders. Cards differ in height by
+  // mode, so a fixed guess left the scroll height wrong; measuring again on every slice
+  // changed the scroll height under the user and the page jumped.
+  function measureRows() {
+    if (measuredRowPitch !== null || !gridEl || visibleItems.length === 0) return;
+    const rows = Math.ceil(visibleItems.length / columns);
+    const pitch = (gridEl.offsetHeight + gap) / rows;
+    if (pitch > gap) measuredRowPitch = pitch;
+  }
+
+  let containerObserver: ResizeObserver | undefined;
+  let gridObserver: ResizeObserver | undefined;
+  const scrollTarget = () => scrollRoot ?? window;
 
   onMount(() => {
-    scrollY = window.scrollY;
-    viewportHeight = window.innerHeight;
+    scrollRoot = findScrollParent(containerEl ?? null);
     updateColumns();
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", () => {
-      viewportHeight = window.innerHeight;
+    updateViewport();
+    scrollTarget().addEventListener("scroll", updateViewport, { passive: true });
+    window.addEventListener("resize", updateViewport);
+    containerObserver = new ResizeObserver(() => {
+      updateColumns();
+      updateViewport();
     });
-
-    if (containerEl) {
-      resizeObserver = new ResizeObserver(() => updateColumns());
-      resizeObserver.observe(containerEl);
-    }
+    if (containerEl) containerObserver.observe(containerEl);
+    if (scrollRoot) containerObserver.observe(scrollRoot);
+    gridObserver = new ResizeObserver(() => measureRows());
+    if (gridEl) gridObserver.observe(gridEl);
   });
 
   onDestroy(() => {
     if (typeof window !== "undefined") {
-      window.removeEventListener("scroll", onScroll);
+      scrollTarget().removeEventListener("scroll", updateViewport);
+      window.removeEventListener("resize", updateViewport);
     }
-    resizeObserver?.disconnect();
+    containerObserver?.disconnect();
+    gridObserver?.disconnect();
   });
 </script>
 
 <div bind:this={containerEl} class={className} style="position: relative;">
-  <div style="height: {totalHeight}px; position: relative;">
+  <div style="height: {view.totalHeight}px; position: relative;">
     <div
       style="
         position: absolute;
-        top: {paddingTop}px;
+        top: {view.paddingTop}px;
         left: 0;
         right: 0;
       "
     >
-      <div class={gridClass}>
-        {#each uniqueKeyed(visibleItems, (entry) => entry.index) as [entry, eachKey] (eachKey)}
+      <div bind:this={gridEl} class={gridClass}>
+        {#each uniqueKeyed( visibleItems, (entry) => getKey(entry.item, entry.index), ) as [entry, eachKey] (eachKey)}
           {@render children(entry)}
         {/each}
       </div>

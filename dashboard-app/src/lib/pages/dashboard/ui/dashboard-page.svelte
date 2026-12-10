@@ -678,6 +678,8 @@
           items={filteredClusters}
           gridClass={cardVersion === "compact" ? COMPACT_CARD_GRID_CLASS : DETAILED_CARD_GRID_CLASS}
           columnsForWidth={clusterCardColumns}
+          estimatedCardHeight={cardVersion === "compact" ? 330 : 960}
+          getKey={(cluster) => cluster.uuid}
         >
           {#snippet children({ item, index })}
             {#if cardVersion === "compact"}
