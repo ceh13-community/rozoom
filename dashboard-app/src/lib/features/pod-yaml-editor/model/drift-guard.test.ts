@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDriftMessage, checkYamlDrift } from "./drift-guard";
+import { buildDriftMessage, checkYamlDrift, yamlAfterApply } from "./drift-guard";
 
 const BASE_YAML = `
 apiVersion: v1
@@ -51,5 +51,32 @@ describe("buildDriftMessage", () => {
       currentResourceVersion: "101",
     });
     expect(message).toContain("rv 100 -> 101");
+  });
+});
+
+describe("yamlAfterApply", () => {
+  const applied = BASE_YAML.replace("spec: {}", "spec: { replicas: 3 }");
+  const fromCluster = applied.replace('"100"', '"101"');
+
+  it("takes the object as the cluster stored it for the base and the editor", () => {
+    expect(
+      yamlAfterApply({ appliedYaml: applied, editorYaml: applied, clusterYaml: fromCluster }),
+    ).toEqual({ originalYaml: fromCluster, yamlText: fromCluster });
+  });
+
+  it("keeps what was typed during Apply, on the new base", () => {
+    const typedOn = `${applied}# more\n`;
+    expect(
+      yamlAfterApply({ appliedYaml: applied, editorYaml: typedOn, clusterYaml: fromCluster }),
+    ).toEqual({ originalYaml: fromCluster, yamlText: typedOn });
+  });
+
+  it("falls back to the applied text when the object could not be read back", () => {
+    for (const clusterYaml of [null, "", "   "]) {
+      expect(yamlAfterApply({ appliedYaml: applied, editorYaml: applied, clusterYaml })).toEqual({
+        originalYaml: applied,
+        yamlText: applied,
+      });
+    }
   });
 });

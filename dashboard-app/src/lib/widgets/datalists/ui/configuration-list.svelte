@@ -108,7 +108,7 @@
     trackWorkloadEvent,
     upsertSavedView,
   } from "$features/workloads-management";
-  import { checkYamlDrift, buildDriftMessage } from "$features/pod-yaml-editor";
+  import { checkYamlDrift, buildDriftMessage, yamlAfterApply } from "$features/pod-yaml-editor";
   import { formatApplyErrorMessage, orderPinnedTabs } from "$features/pods-workbench";
   import {
     applyConfigurationItemEvent,
@@ -1712,7 +1712,6 @@
   function clearAllNamespaces() {
     selectedNamespaces = new Set();
   }
-
 
   async function copyTextToClipboard(text: string, successMessage: string) {
     if (typeof window === "undefined") return;
@@ -3779,14 +3778,26 @@
         }));
         return;
       }
-      updateYamlTab(tabId, (value) => ({
-        ...value,
-        yamlSaving: false,
-        yamlOriginalText: value.yamlText,
-        yamlDriftDetected: false,
-        yamlDriftMessage: null,
-        yamlDriftClusterYaml: "",
-      }));
+      // The server gave the object a new resourceVersion: read it back and make it the base,
+      // or the next Apply from this tab reports drift that nobody caused.
+      const readBack = await kubectlRawArgsFront(latestArgs, { clusterId });
+      const clusterYaml = readBack.errors || readBack.code !== 0 ? null : readBack.output || null;
+      updateYamlTab(tabId, (value) => {
+        const next = yamlAfterApply({
+          appliedYaml: fresh.yamlText,
+          editorYaml: value.yamlText,
+          clusterYaml,
+        });
+        return {
+          ...value,
+          yamlSaving: false,
+          yamlText: next.yamlText,
+          yamlOriginalText: next.originalYaml,
+          yamlDriftDetected: false,
+          yamlDriftMessage: null,
+          yamlDriftClusterYaml: "",
+        };
+      });
       actionNotification = notifySuccess(
         `Applied YAML: ${fresh.target.namespace}/${fresh.target.name}`,
       );

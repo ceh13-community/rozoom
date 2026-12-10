@@ -40,7 +40,8 @@ export async function loadResourceYaml(clusterId: string, target: ResourceYamlTa
 }
 
 export type ApplyResourceYamlResult =
-  | { status: "applied" }
+  /** `clusterYaml`: the object read back after the apply, null when that read failed. */
+  | { status: "applied"; clusterYaml: string | null }
   | { status: "invalid"; error: string }
   | { status: "drift"; message: string; clusterYaml: string }
   | { status: "failed"; error: string };
@@ -115,7 +116,13 @@ export async function applyResourceYaml(options: {
         error: formatApplyErrorMessage(response.errors || "Failed to apply YAML.", ref),
       };
     }
-    return { status: "applied" };
+    // The server gave the object a new resourceVersion: read it back, so the next Apply from
+    // the same tab compares against this version and not the one the tab was opened with.
+    const readBack = await kubectlRawArgsFront(buildResourceGetArgs(target, "yaml"), {
+      clusterId,
+    });
+    const clusterYaml = readBack.errors || readBack.code !== 0 ? null : readBack.output || null;
+    return { status: "applied", clusterYaml };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to apply YAML.";
     return {

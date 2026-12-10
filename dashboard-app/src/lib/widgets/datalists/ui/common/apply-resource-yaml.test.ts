@@ -15,6 +15,7 @@ vi.mock("@tauri-apps/api", () => ({
   },
 }));
 
+import { yamlAfterApply } from "$features/pod-yaml-editor";
 import { applyResourceYaml, buildResourceGetArgs } from "./apply-resource-yaml";
 
 const crd = {
@@ -57,10 +58,63 @@ describe("applyResourceYaml", () => {
       originalYaml: yamlAt("7"),
       yamlText: yamlAt("7", 3),
     });
-    expect(result).toEqual({ status: "applied" });
+    expect(result).toEqual({ status: "applied", clusterYaml: yamlAt("7") });
     const calls = kubectl.mock.calls.map((call) => (call[0] as string[]).slice(0, 2).join(" "));
-    expect(calls).toEqual(["get customresourcedefinitions", "apply --dry-run=server", "apply -f"]);
+    expect(calls).toEqual([
+      "get customresourcedefinitions",
+      "apply --dry-run=server",
+      "apply -f",
+      "get customresourcedefinitions",
+    ]);
     expect(fs.remove).toHaveBeenCalledOnce();
+  });
+
+  describe("two Applies from one tab", () => {
+    // A cluster that bumps resourceVersion on every apply, as the API server does.
+    function fakeCluster(start: number) {
+      let version = start;
+      let replicas = 1;
+      kubectl.mockImplementation(async (args: string[]) => {
+        if (args[0] === "apply" && !args.includes("--dry-run=server")) version += 1;
+        return {
+          output: args[0] === "get" ? yamlAt(String(version), replicas) : "",
+          errors: "",
+          code: 0,
+        };
+      });
+      return {
+        changeFromOutside() {
+          version += 1;
+          replicas += 10;
+        },
+      };
+    }
+
+    async function applyTwice(between?: () => void) {
+      let tab = { originalYaml: yamlAt("7"), yamlText: yamlAt("7", 3) };
+      const first = await applyResourceYaml({ clusterId: "c1", target: crd, ...tab });
+      expect(first.status).toBe("applied");
+      if (first.status === "applied") {
+        tab = yamlAfterApply({
+          appliedYaml: tab.yamlText,
+          editorYaml: tab.yamlText,
+          clusterYaml: first.clusterYaml,
+        });
+      }
+      between?.();
+      tab = { ...tab, yamlText: tab.yamlText.replace(/replicas: \d+/, "replicas: 5") };
+      return applyResourceYaml({ clusterId: "c1", target: crd, ...tab });
+    }
+
+    it("applies the second time without a drift warning when nothing else changed", async () => {
+      fakeCluster(7);
+      expect((await applyTwice()).status).toBe("applied");
+    });
+
+    it("still warns when the object changed in the cluster between the two", async () => {
+      const cluster = fakeCluster(7);
+      expect((await applyTwice(() => cluster.changeFromOutside())).status).toBe("drift");
+    });
   });
 
   it("refuses to apply over a version changed in the cluster", async () => {

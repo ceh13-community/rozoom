@@ -62,7 +62,7 @@
     setInitialDeployments,
     setDeploymentsSyncEnabled,
   } from "$features/check-health";
-  import { checkYamlDrift, buildDriftMessage } from "$features/pod-yaml-editor";
+  import { checkYamlDrift, buildDriftMessage, yamlAfterApply } from "$features/pod-yaml-editor";
   import {
     formatApplyErrorMessage,
     buildIncidentTimeline,
@@ -1453,18 +1453,16 @@
     try {
       const current = getYamlTab(tabId);
       if (!current) return;
-      const latest = await kubectlRawArgsFront(
-        [
-          "get",
-          "deployment",
-          current.target.name,
-          "--namespace",
-          current.target.namespace,
-          "-o",
-          "yaml",
-        ],
-        { clusterId: data.slug },
-      );
+      const latestArgs = [
+        "get",
+        "deployment",
+        current.target.name,
+        "--namespace",
+        current.target.namespace,
+        "-o",
+        "yaml",
+      ];
+      const latest = await kubectlRawArgsFront(latestArgs, { clusterId: data.slug });
       if (latest.errors || latest.code !== 0) {
         updateYamlTab(tabId, (value) => ({
           ...value,
@@ -1512,13 +1510,25 @@
         );
       invalidateDeploymentsSnapshotCache();
       mutationReconcile.schedule();
-      updateYamlTab(tabId, (value) => ({
-        ...value,
-        yamlOriginalText: value.yamlText,
-        yamlDriftDetected: false,
-        yamlDriftMessage: null,
-        yamlDriftClusterYaml: "",
-      }));
+      // The server gave the object a new resourceVersion: read it back and make it the base,
+      // or the next Apply from this tab reports drift that nobody caused.
+      const readBack = await kubectlRawArgsFront(latestArgs, { clusterId: data.slug });
+      const clusterYaml = readBack.errors || readBack.code !== 0 ? null : readBack.output || null;
+      updateYamlTab(tabId, (value) => {
+        const next = yamlAfterApply({
+          appliedYaml: fresh.yamlText,
+          editorYaml: value.yamlText,
+          clusterYaml,
+        });
+        return {
+          ...value,
+          yamlText: next.yamlText,
+          yamlOriginalText: next.originalYaml,
+          yamlDriftDetected: false,
+          yamlDriftMessage: null,
+          yamlDriftClusterYaml: "",
+        };
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Failed to apply YAML.";
       const normalized = message.toLowerCase();
