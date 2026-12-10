@@ -25,6 +25,15 @@ describe("dashboard page loading contract", () => {
     expect(source).toContain("<RuntimeHealthPanel />");
   });
 
+  it("lays out Compact and Detailed cards on one grid", () => {
+    expect(source).toContain("const COMPACT_CARD_GRID_CLASS = CLUSTER_CARD_GRID_CLASS;");
+    expect(source).toContain(
+      "const DETAILED_CARD_GRID_CLASS = `${CLUSTER_CARD_GRID_CLASS} items-start`;",
+    );
+    expect(source).toContain("columnsForWidth={clusterCardColumns}");
+    expect(source).not.toMatch(/grid-cols-\d/);
+  });
+
   it("renders a synthetic-only fleet stress panel when the synthetic harness is active", () => {
     expect(source).toContain(
       'import SyntheticFleetStressPanel from "./synthetic-fleet-stress-panel.svelte"',

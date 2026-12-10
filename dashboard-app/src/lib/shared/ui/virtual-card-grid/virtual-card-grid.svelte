@@ -9,6 +9,10 @@
     overscan?: number;
     children: Snippet<[{ item: T; index: number }]>;
     class?: string;
+    // Class of the inner grid and the column count it yields for a container width. Pass
+    // both together, so the rows sliced here match the columns the browser lays out.
+    gridClass?: string;
+    columnsForWidth?: (width: number) => number;
   }
 
   const {
@@ -18,6 +22,8 @@
     overscan = 4,
     children,
     class: className = "",
+    gridClass = "grid gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
+    columnsForWidth = breakpointColumns,
   }: Props = $props();
 
   let containerEl: HTMLDivElement | undefined = $state();
@@ -44,13 +50,16 @@
   const paddingTop = $derived(visibleStartRow * rowHeight);
   const paddingBottom = $derived(Math.max(0, (totalRows - visibleEndRow) * rowHeight));
 
+  function breakpointColumns(width: number) {
+    if (width >= 1280) return 4;
+    if (width >= 1024) return 3;
+    if (width >= 768) return 2;
+    return 1;
+  }
+
   function updateColumns() {
     if (!containerEl) return;
-    const width = containerEl.clientWidth;
-    if (width >= 1280) columns = 4;
-    else if (width >= 1024) columns = 3;
-    else if (width >= 768) columns = 2;
-    else columns = 1;
+    columns = Math.max(1, columnsForWidth(containerEl.clientWidth));
   }
 
   function onScroll() {
@@ -93,9 +102,7 @@
         right: 0;
       "
     >
-      <div
-        class="grid gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-      >
+      <div class={gridClass}>
         {#each uniqueKeyed(visibleItems, (entry) => entry.index) as [entry, eachKey] (eachKey)}
           {@render children(entry)}
         {/each}
