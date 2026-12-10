@@ -47,4 +47,51 @@ describe("computeVirtualWindow", () => {
     expect(bad.startIndex).toBe(0);
     expect(bad.endIndex).toBeGreaterThan(0);
   });
+
+  it("uses measured row pitches where it has them and the estimate elsewhere", () => {
+    // 10 rows of 2: rows 0-3 measured tall (500), the tail measured short (200).
+    const measuredPitches = [500, 500, 500, 500, 200, 200, 200, 200, 200, 200];
+    const view = computeVirtualWindow({
+      ...base,
+      total: 20,
+      measuredPitches,
+      scrolledPast: 3200 - 300,
+    });
+    expect(view.totalHeight).toBe(3200);
+    // The last row is on screen at the bottom of the real height.
+    expect(view.endIndex).toBe(20);
+    expect(view.paddingBottom).toBe(0);
+    expect(view.paddingTop + 200 * ((view.endIndex - view.startIndex) / 2)).toBe(3200);
+    expect(view.firstVisibleRow).toBe(8);
+  });
+
+  it("reaches the tail that is shorter than the pitch measured on the first rows", () => {
+    // The first rows measured 516, the tail is 216: with one pitch for all rows the slice at
+    // the bottom started well below the last cards.
+    const measuredPitches = [516, 516, ...Array<number>(18).fill(216)];
+    const total = 40;
+    const real = 2 * 516 + 18 * 216;
+    const view = computeVirtualWindow({
+      total,
+      columns: 2,
+      rowPitch: 516,
+      measuredPitches,
+      scrolledPast: real - 876,
+      viewportHeight: 876,
+      overscan: 2,
+    });
+    expect(view.totalHeight).toBe(real);
+    expect(view.endIndex).toBe(total);
+    expect(view.paddingTop).toBeLessThanOrEqual(real - 876);
+  });
+
+  it("ignores bad measurements", () => {
+    const view = computeVirtualWindow({
+      ...base,
+      total: 4,
+      measuredPitches: [0, -5],
+      scrolledPast: 0,
+    });
+    expect(view.totalHeight).toBe(200);
+  });
 });

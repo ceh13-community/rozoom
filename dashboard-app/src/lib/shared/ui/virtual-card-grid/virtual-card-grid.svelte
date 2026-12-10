@@ -1,6 +1,6 @@
 <script lang="ts" generics="T">
   import { uniqueKeyed, type EachKey } from "$shared/lib/unique-keyed";
-  import { onMount, onDestroy, type Snippet } from "svelte";
+  import { onMount, onDestroy, tick, type Snippet } from "svelte";
   import { computeVirtualWindow, findScrollParent } from "./virtual-window";
 
   interface Props {
@@ -39,14 +39,19 @@
   let scrolledPast = $state(0);
   let viewportHeight = $state(800);
   let columns = $state(4);
-  let measuredRowPitch = $state<number | null>(null);
+  // Pitch for rows not rendered yet: the average of the first rows the grid rendered, fixed
+  // after that so the scroll height does not shift under the user.
+  let rowEstimate = $state<number | null>(null);
+  // Pitch of each row that has been on screen, by row index.
+  let measuredPitches = $state<(number | undefined)[]>([]);
 
-  const rowPitch = $derived(measuredRowPitch ?? estimatedCardHeight + gap);
+  const rowPitch = $derived(rowEstimate ?? estimatedCardHeight + gap);
   const view = $derived(
     computeVirtualWindow({
       total: items.length,
       columns,
       rowPitch,
+      measuredPitches,
       scrolledPast,
       viewportHeight,
       overscan,
@@ -68,7 +73,13 @@
 
   function updateColumns() {
     if (!containerEl) return;
-    columns = Math.max(1, columnsForWidth(containerEl.clientWidth));
+    const next = Math.max(1, columnsForWidth(containerEl.clientWidth));
+    if (next === columns) return;
+    columns = next;
+    // Other cards share a row now (window resized, interface zoomed): measure afresh.
+    rowEstimate = null;
+    measuredPitches = [];
+    measuredRange = { start: 0, end: 0 };
   }
 
   // Where the visible area is, measured against the grid itself, so panels above the grid
@@ -80,15 +91,61 @@
     scrolledPast = rootTop - containerEl.getBoundingClientRect().top;
   }
 
-  // Row pitch measured once, on the first rows the grid renders. Cards differ in height by
-  // mode, so a fixed guess left the scroll height wrong; measuring again on every slice
-  // changed the scroll height under the user and the page jumped.
-  function measureRows() {
-    if (measuredRowPitch !== null || !gridEl || visibleItems.length === 0) return;
+  // Rows rendered at the previous measurement.
+  let measuredRange = { start: 0, end: 0 };
+
+  // Pitch of each rendered row, from where its first card starts. Cards above the visible
+  // area that moved the cards on screen move the scroll position by the same amount, so what
+  // the user looks at stays put: a card above that changed height, or a row that came in above
+  // while scrolling up and is taller or shorter than assumed. A jump to a new position has
+  // nothing on screen to keep.
+  async function measureRows() {
+    if (!gridEl || visibleItems.length === 0) return;
     const rows = Math.ceil(visibleItems.length / columns);
-    const pitch = (gridEl.offsetHeight + gap) / rows;
-    if (pitch > gap) measuredRowPitch = pitch;
+    const gridTop = gridEl.getBoundingClientRect().top;
+    const gridHeight = gridEl.offsetHeight;
+    const cards = gridEl.children;
+    const rowTop = (row: number) =>
+      cards.length === visibleItems.length
+        ? (cards[row * columns] as HTMLElement).getBoundingClientRect().top - gridTop
+        : (row * (gridHeight + gap)) / rows;
+    const startRow = view.startIndex / columns;
+    const firstVisibleRow = view.firstVisibleRow;
+    const fallback = rowPitch;
+    const previous = measuredRange;
+    const overlaps = startRow < previous.end && startRow + rows > previous.start;
+    measuredRange = { start: startRow, end: startRow + rows };
+
+    const next = measuredPitches.slice();
+    let changed = false;
+    let shiftAbove = 0;
+    for (let i = 0; i < rows; i++) {
+      const pitch = (i + 1 < rows ? rowTop(i + 1) : gridHeight + gap) - rowTop(i);
+      if (!(pitch > gap)) continue;
+      const row = startRow + i;
+      const wasMeasured = next[row] !== undefined;
+      const before = next[row] ?? fallback;
+      if (wasMeasured && Math.abs(pitch - before) < 0.5) continue;
+      next[row] = pitch;
+      changed = true;
+      const wasRendered = row >= previous.start && row < previous.end;
+      const movedScreen = wasRendered ? wasMeasured : overlaps && row < previous.start;
+      if (row < firstVisibleRow && movedScreen) shiftAbove += pitch - before;
+    }
+    if (rowEstimate === null && gridHeight > 0) rowEstimate = (gridHeight + gap) / rows;
+    if (!changed) return;
+    measuredPitches = next;
+    if (Math.abs(shiftAbove) < 0.5) return;
+    await tick();
+    if (scrollRoot) scrollRoot.scrollTop += shiftAbove;
+    else window.scrollBy(0, shiftAbove);
   }
+
+  // A new slice renders rows that may not have been measured yet.
+  $effect(() => {
+    if (visibleItems.length === 0) return;
+    void tick().then(measureRows);
+  });
 
   let containerObserver: ResizeObserver | undefined;
   let gridObserver: ResizeObserver | undefined;
@@ -106,7 +163,7 @@
     });
     if (containerEl) containerObserver.observe(containerEl);
     if (scrollRoot) containerObserver.observe(scrollRoot);
-    gridObserver = new ResizeObserver(() => measureRows());
+    gridObserver = new ResizeObserver(() => void measureRows());
     if (gridEl) gridObserver.observe(gridEl);
   });
 
@@ -120,7 +177,10 @@
   });
 </script>
 
-<div bind:this={containerEl} class={className} style="position: relative;">
+<!-- The grid keeps the cards on screen in place itself (measureRows). Browser scroll anchoring,
+     where the engine has it, would move the page a second time: turn it off here so every
+     engine behaves the same. -->
+<div bind:this={containerEl} class={className} style="position: relative; overflow-anchor: none;">
   <div style="height: {view.totalHeight}px; position: relative;">
     <div
       style="

@@ -1,8 +1,12 @@
 export interface VirtualWindowInput {
   total: number;
   columns: number;
-  // Distance from one row's top to the next row's top: card height plus the gap.
+  // Distance from one row's top to the next row's top: card height plus the gap. Used for
+  // every row that has no measured pitch.
   rowPitch: number;
+  // Pitches measured on rendered rows, by row index. Cards differ in height (an unreachable
+  // cluster draws no health tiles), so one pitch for all rows leaves the tail unreachable.
+  measuredPitches?: ReadonlyArray<number | undefined>;
   // How far the top of the grid sits above the top of the visible area (negative while the
   // grid starts lower down the page), and how tall the visible area is.
   scrolledPast: number;
@@ -16,6 +20,9 @@ export interface VirtualWindow {
   paddingTop: number;
   paddingBottom: number;
   totalHeight: number;
+  // Row under the top edge of the visible area. Rows above it are out of sight, so a change
+  // in their height has to be offset in the scroll position.
+  firstVisibleRow: number;
 }
 
 // Rows of a card grid that intersect the visible area, plus `overscan` rows on each side.
@@ -25,24 +32,34 @@ export function computeVirtualWindow(input: VirtualWindowInput): VirtualWindow {
   const rowPitch = input.rowPitch > 0 ? input.rowPitch : 1;
   const overscan = Math.max(0, Math.floor(input.overscan) || 0);
   const viewportHeight = Math.max(0, input.viewportHeight || 0);
-  const scrolledPast = Number.isFinite(input.scrolledPast) ? input.scrolledPast : 0;
+  const scrolledPast = Math.max(0, Number.isFinite(input.scrolledPast) ? input.scrolledPast : 0);
 
   const totalRows = Math.ceil(total / columns);
-  const firstVisibleRow = Math.floor(Math.max(0, scrolledPast) / rowPitch);
+  const tops = [0];
+  for (let row = 0; row < totalRows; row++) {
+    const measured = input.measuredPitches?.[row];
+    tops.push(tops[row] + (measured !== undefined && measured > 0 ? measured : rowPitch));
+  }
+  const totalHeight = tops[totalRows];
+
+  let firstVisibleRow = 0;
+  while (firstVisibleRow + 1 < totalRows && tops[firstVisibleRow + 1] <= scrolledPast)
+    firstVisibleRow++;
   // The row under the top edge always counts, even when the visible area has no height yet.
-  const lastVisibleRow = Math.max(
-    firstVisibleRow + 1,
-    Math.ceil(Math.max(0, scrolledPast + viewportHeight) / rowPitch),
-  );
+  let lastVisibleRow = firstVisibleRow + 1;
+  while (lastVisibleRow < totalRows && tops[lastVisibleRow] < scrolledPast + viewportHeight)
+    lastVisibleRow++;
+
   const startRow = Math.min(totalRows, Math.max(0, firstVisibleRow - overscan));
   const endRow = Math.min(totalRows, Math.max(startRow, lastVisibleRow + overscan));
 
   return {
     startIndex: startRow * columns,
     endIndex: Math.min(total, endRow * columns),
-    paddingTop: startRow * rowPitch,
-    paddingBottom: (totalRows - endRow) * rowPitch,
-    totalHeight: totalRows * rowPitch,
+    paddingTop: tops[startRow],
+    paddingBottom: totalHeight - tops[endRow],
+    totalHeight,
+    firstVisibleRow: Math.min(firstVisibleRow, Math.max(0, totalRows - 1)),
   };
 }
 
