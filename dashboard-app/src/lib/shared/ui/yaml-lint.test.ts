@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   validateYamlSyntax,
-  detectDuplicateKeys,
   checkIndentation,
+  lintYamlText,
   parseKubeconformOutput,
   kubeconformToDiagnostics,
   schemaProblems,
@@ -77,50 +77,117 @@ describe("validateYamlSyntax", () => {
 });
 
 // ---------------------------------------------------------------------------
-// detectDuplicateKeys
+// lintYamlText: what the editor shows for a whole manifest
 // ---------------------------------------------------------------------------
 
-describe("detectDuplicateKeys", () => {
-  it("detects duplicate keys at root level", () => {
-    const doc = "name: foo\nversion: 1\nname: bar\n";
+const LIVE_DEPLOYMENT = `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: shop
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.27
+status:
+  conditions:
+    - lastTransitionTime: "2026-12-01T10:00:00Z"
+      lastUpdateTime: "2026-12-01T10:00:00Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-01T09:59:00Z"
+      lastUpdateTime: "2026-12-01T10:00:00Z"
+      message: ReplicaSet "web-5d9c7f" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+`;
+
+const POD_TWO_CONTAINERS = `apiVersion: v1
+kind: Pod
+metadata:
+  name: pair
+spec:
+  containers:
+  - name: app
+    image: nginx:1.27
+    ports:
+    - containerPort: 80
+      protocol: TCP
+    - containerPort: 443
+      protocol: TCP
+  - name: sidecar
+    image: busybox:1.36
+`;
+
+describe("lintYamlText", () => {
+  const lint = (doc: string) => lintYamlText(doc, makeDocHelpers(doc)).diagnostics;
+
+  it("is silent on a live Deployment with two status conditions", () => {
+    expect(lint(LIVE_DEPLOYMENT)).toEqual([]);
+  });
+
+  it("is silent on a pod with two containers, with the dash at the parent indent", () => {
+    expect(lint(POD_TWO_CONTAINERS)).toEqual([]);
+  });
+
+  it("is silent on repeated lines inside a block scalar", () => {
+    const doc = "kind: ConfigMap\ndata:\n  app.conf: |\n    retries: 3\n    retries: 5\n";
+    expect(lint(doc)).toEqual([]);
+  });
+
+  it("is silent when a key overrides one that came from a merge", () => {
+    const doc = "base: &base\n  image: nginx\npod:\n  <<: *base\n  image: busybox\n";
+    expect(lint(doc)).toEqual([]);
+  });
+
+  it("reports a real duplicate as one error on the line of the second key", () => {
+    const doc = "apiVersion: v1\nkind: Pod\nmetadata:\n  name: x\nkind: Service\n";
     const h = makeDocHelpers(doc);
-    const result = detectDuplicateKeys(doc, h.lineStart, h.lineLength);
+    const result = lintYamlText(doc, h).diagnostics;
     expect(result).toHaveLength(1);
-    expect(result[0].severity).toBe("warning");
-    expect(result[0].message).toContain('Duplicate key "name"');
-    expect(result[0].message).toContain("first at line 1");
+    expect(result[0].severity).toBe("error");
+    expect(result[0].message).toBe('Duplicate key "kind"');
+    expect(result[0].from).toBe(h.lineStart(5));
   });
 
-  it("allows same key in different indent scopes", () => {
-    const doc = "metadata:\n  name: foo\nspec:\n  name: bar\n";
+  it("reports a duplicate inside one list item", () => {
+    const doc = "spec:\n  containers:\n    - name: app\n      image: a\n      image: b\n";
     const h = makeDocHelpers(doc);
-    expect(detectDuplicateKeys(doc, h.lineStart, h.lineLength)).toEqual([]);
-  });
-
-  it("resets scope on document separator", () => {
-    const doc = "name: foo\n---\nname: bar\n";
-    const h = makeDocHelpers(doc);
-    expect(detectDuplicateKeys(doc, h.lineStart, h.lineLength)).toEqual([]);
-  });
-
-  it("allows same key at different nesting levels", () => {
-    const doc = "name: root\nmetadata:\n  name: nested\n";
-    const h = makeDocHelpers(doc);
-    expect(detectDuplicateKeys(doc, h.lineStart, h.lineLength)).toEqual([]);
-  });
-
-  it("ignores comments and blank lines", () => {
-    const doc = "name: foo\n# comment\n\nversion: 1\n";
-    const h = makeDocHelpers(doc);
-    expect(detectDuplicateKeys(doc, h.lineStart, h.lineLength)).toEqual([]);
-  });
-
-  it("detects duplicates inside nested scope", () => {
-    const doc = "metadata:\n  name: foo\n  name: bar\n";
-    const h = makeDocHelpers(doc);
-    const result = detectDuplicateKeys(doc, h.lineStart, h.lineLength);
+    const result = lintYamlText(doc, h).diagnostics;
     expect(result).toHaveLength(1);
-    expect(result[0].message).toContain('Duplicate key "name"');
+    expect(result[0].severity).toBe("error");
+    expect(result[0].message).toBe('Duplicate key "image"');
+    expect(result[0].from).toBe(h.lineStart(5));
+  });
+
+  it("names a quoted duplicate and one inside a flow mapping", () => {
+    expect(lint('"kind": Pod\nkind: Service\n')[0].message).toBe('Duplicate key "kind"');
+    expect(lint("labels: {app: web, app: api}\n")[0].message).toBe('Duplicate key "app"');
+  });
+
+  it("names the key in text with Windows line endings", () => {
+    expect(lint("kind: Pod\r\nkind: Service\r\n")[0].message).toBe('Duplicate key "kind"');
+    expect(lint(LIVE_DEPLOYMENT.replaceAll("\n", "\r\n"))).toEqual([]);
+  });
+
+  it("says whether the text parsed, so the schema check runs only on text that did", () => {
+    const parsed = (doc: string) => lintYamlText(doc, makeDocHelpers(doc)).parsed;
+    expect(parsed(LIVE_DEPLOYMENT)).toBe(true);
+    expect(parsed("kind: Pod\nkind: Service\n")).toBe(false);
+    expect(parsed("  \n")).toBe(false);
+    expect(lint("  \n")).toEqual([]);
   });
 });
 

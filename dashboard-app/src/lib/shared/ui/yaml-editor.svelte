@@ -49,9 +49,7 @@
   } from "@codemirror/lint";
   import { load as parseYaml, YAMLException } from "js-yaml";
   import {
-    validateYamlSyntax,
-    detectDuplicateKeys,
-    checkIndentation,
+    lintYamlText,
     parseKubeconformOutput,
     kubeconformToDiagnostics,
     schemaCheckUnavailableDiagnostic,
@@ -757,33 +755,30 @@
     const doc = editorView.state.doc.toString();
     if (!doc.trim()) return [];
 
-    const lineStart = (lineNo: number) => editorView.state.doc.line(lineNo).from;
-    const lineLen = (pos: number) => editorView.state.doc.lineAt(pos).length;
-    const totalLines = editorView.state.doc.lines;
-    const docLength = editorView.state.doc.length;
+    const lineLength = (pos: number) => editorView.state.doc.lineAt(pos).length;
 
-    // Syntax errors (multi-document aware)
-    const syntaxErrors = validateYamlSyntax(doc, lineStart, lineLen, totalLines, docLength);
-    if (syntaxErrors.length > 0) return syntaxErrors;
-
-    // Duplicate key detection
-    const dupeWarnings = detectDuplicateKeys(doc, lineStart, lineLen);
-
-    // Indentation checks
-    const indentWarnings = checkIndentation(doc, lineStart, lineLen);
+    // Syntax errors (multi-document aware, duplicate keys included), else indentation
+    const { diagnostics, parsed } = lintYamlText(doc, {
+      lineStart: (lineNo: number) => editorView.state.doc.line(lineNo).from,
+      lineLength,
+      totalLines: editorView.state.doc.lines,
+      docLength: editorView.state.doc.length,
+    });
 
     // Without kubeconform the note is part of this pass: as a deferred finding it would
     // vanish on every edit and come back two seconds later
     if (!schemaCheckAvailable()) {
       const note =
-        schemaCheckInput(doc) === null ? [] : [schemaCheckUnavailableDiagnostic(lineLen(0))];
-      return [...dupeWarnings, ...indentWarnings, ...note];
+        !parsed || schemaCheckInput(doc) === null
+          ? []
+          : [schemaCheckUnavailableDiagnostic(lineLength(0))];
+      return [...diagnostics, ...note];
     }
 
     // Schedule async kubeconform validation (runs separately, merges results)
-    scheduleKubeconform(editorView);
+    if (parsed) scheduleKubeconform(editorView);
 
-    return [...dupeWarnings, ...indentWarnings];
+    return diagnostics;
   }
 
   // -- Kubeconform async schema validation ------------------------------------

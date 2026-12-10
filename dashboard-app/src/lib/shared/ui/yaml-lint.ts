@@ -1,8 +1,9 @@
 /**
  * YAML linting utilities for the CodeMirror editor.
  *
- * Provides syntax validation, duplicate key detection, indentation checks,
- * and kubeconform schema validation for Kubernetes manifests.
+ * Provides syntax validation, indentation checks, and kubeconform schema
+ * validation for Kubernetes manifests. Duplicate keys are reported by the
+ * parser: it knows list items, block scalars and merge keys, a line scan does not.
  */
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -40,7 +41,7 @@ export function validateYamlSyntax(
           from: pos,
           to: Math.min(pos + lineLength(pos), docLength),
           severity: "error",
-          message: err.reason || "Invalid YAML syntax",
+          message: describeSyntaxError(err.reason, doc, err.mark.position),
         },
       ];
     }
@@ -48,68 +49,17 @@ export function validateYamlSyntax(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Duplicate key detection
-// ---------------------------------------------------------------------------
+const DUPLICATE_KEY_REASON = "duplicated mapping key";
+const KEY_AT_MARK = /^(["']?)(.+?)\1\s*:/;
 
-export function detectDuplicateKeys(
-  doc: string,
-  lineStart: (lineNo: number) => number,
-  lineLength: (pos: number) => number,
-): LintDiagnostic[] {
-  const diagnostics: LintDiagnostic[] = [];
-  const lines = doc.split("\n");
-
-  // Track keys per indentation scope.
-  // Each entry: Map<indent, Set<key>> for current document.
-  // Reset on `---` separator.
-  let scopeKeys: Map<number, Map<string, number>> = new Map();
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-
-    // Multi-document separator resets scope
-    if (/^---\s*$/.test(line) || /^\.\.\.\s*$/.test(line)) {
-      scopeKeys = new Map();
-      continue;
-    }
-
-    // Skip comments and blank lines
-    if (/^\s*(#|$)/.test(line)) continue;
-
-    // Match a YAML key at any indent level
-    const keyMatch = line.match(/^(\s*)([\w./-]+)\s*:/);
-    if (!keyMatch) continue;
-
-    const indent = keyMatch[1].length;
-    const key = keyMatch[2];
-
-    // When we encounter a key at indent N, clear all deeper scopes (indent > N)
-    for (const [scopeIndent] of scopeKeys) {
-      if (scopeIndent > indent) scopeKeys.delete(scopeIndent);
-    }
-
-    if (!scopeKeys.has(indent)) {
-      scopeKeys.set(indent, new Map());
-    }
-    const keysAtLevel = scopeKeys.get(indent)!; // eslint-disable-line @typescript-eslint/no-non-null-assertion
-
-    if (keysAtLevel.has(key)) {
-      const lineNo = i + 1;
-      const pos = lineStart(lineNo);
-      diagnostics.push({
-        from: pos,
-        to: Math.min(pos + lineLength(pos), pos + line.length),
-        severity: "warning",
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        message: `Duplicate key "${key}" (first at line ${keysAtLevel.get(key)!})`,
-      });
-    } else {
-      keysAtLevel.set(key, i + 1);
-    }
-  }
-
-  return diagnostics;
+/** The parser marks the second key of a duplicate; name it instead of the generic reason. */
+function describeSyntaxError(reason: string, doc: string, markPosition: number): string {
+  if (!reason) return "Invalid YAML syntax";
+  if (reason !== DUPLICATE_KEY_REASON) return reason;
+  const lineEnd = doc.indexOf("\n", markPosition);
+  const rest = doc.slice(markPosition, lineEnd === -1 ? doc.length : lineEnd);
+  const match = KEY_AT_MARK.exec(rest);
+  return match ? `Duplicate key "${match[2]}"` : "Duplicate key";
 }
 
 // ---------------------------------------------------------------------------
@@ -162,6 +112,31 @@ export function checkIndentation(
   }
 
   return diagnostics;
+}
+
+// ---------------------------------------------------------------------------
+// Synchronous checks the editor runs on every change
+// ---------------------------------------------------------------------------
+
+export type LintDocHelpers = {
+  lineStart: (lineNo: number) => number;
+  lineLength: (pos: number) => number;
+  totalLines: number;
+  docLength: number;
+};
+
+export type YamlTextLint = {
+  diagnostics: LintDiagnostic[];
+  /** False when the text is empty or does not parse: nothing to hand to a schema check. */
+  parsed: boolean;
+};
+
+export function lintYamlText(doc: string, helpers: LintDocHelpers): YamlTextLint {
+  if (!doc.trim()) return { diagnostics: [], parsed: false };
+  const { lineStart, lineLength, totalLines, docLength } = helpers;
+  const syntaxErrors = validateYamlSyntax(doc, lineStart, lineLength, totalLines, docLength);
+  if (syntaxErrors.length > 0) return { diagnostics: syntaxErrors, parsed: false };
+  return { diagnostics: checkIndentation(doc, lineStart, lineLength), parsed: true };
 }
 
 // ---------------------------------------------------------------------------
