@@ -32,6 +32,7 @@ ROZOOM is built with [Tauri v2](https://v2.tauri.app/), which provides process i
 | Helm repository hosts                                | When you add a repository or install a chart                                          | Chart downloads via the helm sidecar                               |
 | External web pages                                   | When you click an external link in the app                                            | The page opens in an app window                                    |
 | Trivy database hosts                                 | When you run a local Trivy scan, full-offline build                                   | The Trivy sidecar downloads its vulnerability database             |
+| `raw.githubusercontent.com`                          | Editing a manifest in the YAML editor, full-offline build; once per kind, then cached | kubeconform downloads the kind schema; the manifest stays local    |
 | `fonts.googleapis.com`, `fonts.gstatic.com`          | Every start, releases up to and including 0.26.0                                      | Removed in 0.26.1. No font was loaded                              |
 
 An exec plugin named in a kubeconfig is started by kubectl and makes its own connections.
