@@ -7,7 +7,7 @@ export type DeferredLint = {
   extension: Extension;
   /** Asks for a check of the current text once typing has paused. */
   schedule: (view: EditorView) => void;
-  /** Drops the pending check and any answer still on its way. */
+  /** Drops the pending check, stops the one running and ignores any answer on its way. */
   cancel: () => void;
 };
 
@@ -21,9 +21,12 @@ export type DeferredLint = {
  * `schedule` may be called from another lint source on every pass. A text that was
  * already checked is not checked again, otherwise the pass caused by new findings would
  * start the next check, and so on in a circle.
+ *
+ * Each check gets an AbortSignal. It fires when a newer text is scheduled and on `cancel`,
+ * so a slow check (an external process) can be stopped instead of left running.
  */
 export function createDeferredLint(
-  check: (doc: Text) => Promise<Diagnostic[]>,
+  check: (doc: Text, signal: AbortSignal) => Promise<Diagnostic[]>,
   delayMs: number,
 ): DeferredLint {
   const setFindings = StateEffect.define<Diagnostic[]>();
@@ -41,15 +44,26 @@ export function createDeferredLint(
   let timer: ReturnType<typeof setTimeout> | null = null;
   let checkedDoc: Text | null = null;
   let cancelled = false;
+  let running: AbortController | null = null;
+
+  function stopRunning() {
+    running?.abort();
+    running = null;
+  }
 
   async function run(view: EditorView) {
     const doc = view.state.doc;
     checkedDoc = doc;
+    stopRunning();
+    const controller = new AbortController();
+    running = controller;
     let found: Diagnostic[];
     try {
-      found = await check(doc);
+      found = await check(doc, controller.signal);
     } catch {
       return;
+    } finally {
+      if (running === controller) running = null;
     }
     // A newer edit has its own check on the way
     if (cancelled || found.length === 0 || view.state.doc !== doc) return;
@@ -67,6 +81,8 @@ export function createDeferredLint(
     ],
     schedule(view) {
       if (cancelled || view.state.doc === checkedDoc) return;
+      // The text changed: what is running checks a text that is gone
+      stopRunning();
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         timer = null;
@@ -75,6 +91,7 @@ export function createDeferredLint(
     },
     cancel() {
       cancelled = true;
+      stopRunning();
       if (timer) clearTimeout(timer);
       timer = null;
     },

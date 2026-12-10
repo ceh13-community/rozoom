@@ -55,6 +55,7 @@
     parseKubeconformOutput,
     kubeconformToDiagnostics,
     schemaCheckUnavailableDiagnostic,
+    schemaCheckTimedOutDiagnostic,
   } from "./yaml-lint";
   import {
     getYamlPathAtOffset,
@@ -64,7 +65,7 @@
   } from "./yaml-path";
   import { parseYamlDocuments, getDocumentAtOffset, type YamlDocumentInfo } from "./yaml-documents";
   import { getFieldDoc, extractFieldAtPosition } from "./yaml-k8s-schema";
-  import { runKubeconform, schemaCheckAvailable } from "./yaml-schema-check";
+  import { runKubeconform, schemaCheckAvailable, schemaCheckInput } from "./yaml-schema-check";
   import { createDeferredLint } from "./deferred-lint";
   import { appTheme, type AppTheme } from "$shared/theme";
   import { yamlSyntaxHighlight, isDarkEditorTheme } from "./yaml-editor-theme";
@@ -779,19 +780,22 @@
 
   // -- Kubeconform async schema validation ------------------------------------
 
-  async function schemaDiagnostics(text: Text): Promise<Diagnostic[]> {
+  async function schemaDiagnostics(text: Text, signal: AbortSignal): Promise<Diagnostic[]> {
     const doc = text.toString();
 
-    // Only run on K8s manifests (must have apiVersion or kind)
-    if (!doc.includes("apiVersion:") && !doc.includes("kind:")) return [];
+    // Manifests of built-in kinds only: Helm values, custom resources and text whose kind
+    // cannot go into a schema URL are not checked
+    const input = schemaCheckInput(doc);
+    if (input === null) return [];
 
     if (!schemaCheckAvailable()) return [schemaCheckUnavailableDiagnostic(text.line(1).length)];
 
-    // null - the check could not run (the buffer could not be written, the tool failed to start)
-    const stdout = await runKubeconform(doc);
-    if (stdout === null) return [];
+    const run = await runKubeconform(input, signal);
+    if (run.status === "timeout") return [schemaCheckTimedOutDiagnostic(text.line(1).length)];
+    // aborted - a newer check replaces it; failed - the check could not run
+    if (run.status !== "done") return [];
 
-    const invalid = parseKubeconformOutput(stdout).filter(
+    const invalid = parseKubeconformOutput(run.stdout).filter(
       (r) => r.status === "INVALID" || r.status === "ERROR",
     );
     return kubeconformToDiagnostics(

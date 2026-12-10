@@ -18,7 +18,7 @@ function finding(message: string): Diagnostic {
  * An editor wired the way the YAML editor is: a plain lint source that asks for the
  * deferred check on every pass, plus the deferred source itself.
  */
-function editor(check: (doc: Text) => Promise<Diagnostic[]>) {
+function editor(check: (doc: Text, signal: AbortSignal) => Promise<Diagnostic[]>) {
   const deferred: DeferredLint = createDeferredLint(check, DELAY_MS);
   const passes = { count: 0 };
   const view = new EditorView({
@@ -136,6 +136,29 @@ describe("deferred lint", () => {
 
     expect(check).toHaveBeenCalledTimes(1);
     expect(shown(view)).toEqual([]);
+  });
+
+  it("stops the running check when the text changes, and when the editor closes", async () => {
+    const signals: AbortSignal[] = [];
+    const check = vi.fn(
+      (_doc: Text, signal: AbortSignal) =>
+        new Promise<Diagnostic[]>(() => {
+          signals.push(signal);
+        }),
+    );
+    const { view, deferred } = editor(check);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(signals).toHaveLength(1);
+    expect(signals[0].aborted).toBe(false);
+
+    view.dispatch({ changes: { from: 0, insert: "# edited\n" } });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(signals[0].aborted, "the check of a text that is gone keeps running").toBe(true);
+
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(signals).toHaveLength(2);
+    deferred.cancel();
+    expect(signals[1].aborted, "the check keeps running after the editor closed").toBe(true);
   });
 
   it("does not start or show anything after cancel", async () => {

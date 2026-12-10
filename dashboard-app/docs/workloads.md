@@ -106,7 +106,7 @@ This is consistent across Pods, Deployments, DaemonSets, StatefulSets, ReplicaSe
 - YAML syntax validation (js-yaml, multi-document aware)
 - Duplicate key detection (scope-aware)
 - Indentation checks (tabs, odd spacing)
-- Kubeconform schema validation (async, 2s debounce; full-offline build). The schema of a resource kind is downloaded once and cached; a kind without a published schema, such as a custom resource, is not checked. The slim build has no kubeconform and shows "Schema check not available in this build" instead
+- Kubeconform schema validation (async, 2s debounce, stopped after 20 s; full-offline build). Only manifests of built-in Kubernetes kinds are checked; their schema is downloaded once per kind and app version and cached. Custom resources, Helm values and text whose kind or apiVersion is not a Kubernetes name are not checked and cause no request. The slim build has no kubeconform and shows "Schema check not available in this build" instead
 - Lint gutter with error/warning markers + lint panel (Ctrl+Shift+M)
 - K8s-aware autocompletion (kind, apiVersion, spec fields, 11 snippets)
 - Hover tooltips with K8s API documentation (100+ fields)

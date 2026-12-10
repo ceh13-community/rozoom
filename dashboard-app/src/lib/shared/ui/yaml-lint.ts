@@ -255,7 +255,16 @@ export function schemaProblems(msg: string): SchemaProblem[] {
   );
 }
 
-const SCHEMA_NOT_DOWNLOADED = "failed downloading schema";
+/**
+ * kubeconform v0.8.0 (pkg/loader/http.go): every way the schema itself could not be had. The
+ * resource was not checked; that is a note, not a finding, and the URL stays out of it.
+ */
+const SCHEMA_NOT_LOADED = [
+  "failed downloading schema",
+  "error while downloading schema",
+  "failed parsing schema from",
+  "failed to write cache to disk",
+];
 const SCHEMA_NOT_FOUND = "could not find schema";
 
 /**
@@ -287,7 +296,7 @@ export function kubeconformToDiagnostics(
   for (const result of results) {
     if (result.status === "VALID" || result.status === "SKIPPED") continue;
     if (result.msg.startsWith(SCHEMA_NOT_FOUND)) continue;
-    if (result.msg.startsWith(SCHEMA_NOT_DOWNLOADED)) {
+    if (SCHEMA_NOT_LOADED.some((prefix) => result.msg.startsWith(prefix))) {
       notChecked.push(result.kind || "resource");
       continue;
     }
@@ -337,6 +346,13 @@ export const SCHEMA_CHECK_UNAVAILABLE = "Schema check not available in this buil
 /** The one note a build without kubeconform shows instead of schema findings, on line 1. */
 export function schemaCheckUnavailableDiagnostic(firstLineLength: number): LintDiagnostic {
   return { from: 0, to: firstLineLength, severity: "info", message: SCHEMA_CHECK_UNAVAILABLE };
+}
+
+export const SCHEMA_CHECK_TIMED_OUT = "Schema check stopped: kubeconform did not answer in 20 s";
+
+/** The note for a check that was stopped on its time limit, on line 1. */
+export function schemaCheckTimedOutDiagnostic(firstLineLength: number): LintDiagnostic {
+  return { from: 0, to: firstLineLength, severity: "info", message: SCHEMA_CHECK_TIMED_OUT };
 }
 
 // -- Kubeconform targeting helpers ------------------------------------------

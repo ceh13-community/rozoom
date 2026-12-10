@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const DATA_DIR = "/home/u/.local/share/com.example.app"; // no trailing separator, as the runtime returns it
 const CACHE_DIR = "/home/u/.cache/com.example.app";
@@ -10,17 +10,12 @@ vi.mock("@tauri-apps/api/path", () => ({
 }));
 
 const files = new Map<string, string>();
-const mkdirMock = vi.fn(async (..._args: unknown[]) => {});
 const removeMock = vi.fn(async (path: string, _options?: unknown) => {
   files.delete(`${DATA_DIR}/${path}`);
 });
 const readDirMock = vi.fn();
 vi.mock("@tauri-apps/plugin-fs", () => ({
   BaseDirectory: { Resource: 11, AppData: 14, AppCache: 16 },
-  mkdir: (...args: unknown[]) => mkdirMock(...args),
-  writeTextFile: async (path: string, data: string, _options?: unknown) => {
-    files.set(`${DATA_DIR}/${path}`, data);
-  },
   remove: (path: string, options?: unknown) => removeMock(path, options),
   readDir: (...args: unknown[]) => readDirMock(...args),
 }));
@@ -37,10 +32,38 @@ vi.mock("$shared/lib/private-files", () => ({
   },
 }));
 
-type CliResult = { code: number; stdout: string; stderr: string };
-const execCliMock = vi.fn<(tool: string, args: string[]) => Promise<CliResult>>();
+type Handlers = {
+  onStdoutLine?: (line: string) => void;
+  onClose?: (e: unknown) => void;
+  onError?: (e: unknown) => void;
+};
+type Spawned = { args: string[]; handlers: Handlers; kill: ReturnType<typeof vi.fn> };
+const spawned: Spawned[] = [];
+/** When true, a spawned check answers only on `answer(i)`; otherwise at once. */
+const hold = { value: false };
+
+function answer(index: number) {
+  const { args, handlers } = spawned[index];
+  // kubeconform reads the buffer it was pointed at
+  const text = files.get(args.at(-1) ?? "") ?? "NO FILE";
+  for (const line of text.split("\n")) handlers.onStdoutLine?.(line);
+  handlers.onClose?.({ code: 0 });
+}
+
+const spawnCliMock = vi.fn(async (_tool: string, args: string[], handlers: Handlers) => {
+  const entry: Spawned = { args, handlers, kill: vi.fn(async () => {}) };
+  spawned.push(entry);
+  const index = spawned.length - 1;
+  if (!hold.value) {
+    queueMicrotask(() => {
+      answer(index);
+    });
+  }
+  return { command: {}, child: { kill: entry.kill } };
+});
 vi.mock("$shared/api/cli", () => ({
-  execCli: (tool: string, args: string[]) => execCliMock(tool, args),
+  spawnCli: (tool: string, args: string[], handlers: Handlers) =>
+    spawnCliMock(tool, args, handlers),
 }));
 
 const bundled = { kubeconform: true };
@@ -48,44 +71,117 @@ vi.mock("$shared/config/tooling", () => ({
   isToolBundled: (tool: string) => tool === "kubeconform" && bundled.kubeconform,
 }));
 
-import { runKubeconform, schemaCheckAvailable, sweepSchemaCheckBuffers } from "./yaml-schema-check";
+import {
+  runKubeconform,
+  schemaCacheDirName,
+  schemaCheckAvailable,
+  schemaCheckInput,
+  sweepSchemaCheckBuffers,
+  SCHEMA_CHECK_TIMEOUT_MS,
+} from "./yaml-schema-check";
 
 const APP_DATA = 14;
 const APP_CACHE = 16;
 
+const DEPLOYMENT = "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec: {}";
+const SERVICE = "apiVersion: v1\nkind: Service\nmetadata:\n  name: s\nspec: {}";
+const CERTIFICATE =
+  "apiVersion: cert-manager.io/v1\nkind: Certificate\nmetadata:\n  name: c\nspec: {}";
+
+describe("schemaCheckInput", () => {
+  it("keeps manifests of built-in kinds, core and named groups", () => {
+    expect(schemaCheckInput(DEPLOYMENT)).toBe(`${DEPLOYMENT}\n`);
+    expect(schemaCheckInput(`${SERVICE}\n---\n${DEPLOYMENT}`)).toBe(
+      `${SERVICE}\n---\n${DEPLOYMENT}\n`,
+    );
+    const ingress = "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: i";
+    expect(schemaCheckInput(ingress)).toBe(`${ingress}\n`);
+  });
+
+  it("refuses a kind or apiVersion that would change the path of the schema URL", () => {
+    for (const [kind, apiVersion] of [
+      ["../../../../owner/repo/main/x", "v1"],
+      ["Deployment/../x", "apps/v1"],
+      ["Deploy ment", "apps/v1"],
+      ["Deployment", "apps/../../v1"],
+      ["Deployment", "../v1"],
+      ["Deployment", "apps/v1/x"],
+      ["Deployment", "https://evil.example/v1"],
+      ["Pod%2F..", "v1"],
+    ]) {
+      const text = `apiVersion: ${JSON.stringify(apiVersion)}\nkind: ${JSON.stringify(kind)}\n`;
+      expect(schemaCheckInput(text), `${kind} ${apiVersion}`).toBeNull();
+      // one such document stops the whole check, not only itself
+      expect(schemaCheckInput(`${DEPLOYMENT}\n---\n${text}`), `${kind} in two`).toBeNull();
+    }
+  });
+
+  it("does not check Helm values or other YAML that is not a manifest", () => {
+    for (const values of [
+      "controller:\n  kind: Deployment\n  image:\n    apiVersion: v1\n",
+      "replicaCount: 2\nkind: Deployment\n",
+      "apiVersion: v1\n",
+      "- kind: Pod\n  apiVersion: v1\n",
+      "kind: 3\napiVersion: v1\n",
+      "just text",
+    ]) {
+      expect(schemaCheckInput(values), values).toBeNull();
+      // a file that is not all manifests is not a manifest file: no check at all
+      expect(schemaCheckInput(`${DEPLOYMENT}\n---\n${values}`), `${values} in two`).toBeNull();
+    }
+  });
+
+  it("leaves custom resources and Lists out, and sends nothing when only they are left", () => {
+    expect(schemaCheckInput(CERTIFICATE)).toBeNull();
+    expect(schemaCheckInput(`${CERTIFICATE}\n---\n${DEPLOYMENT}`)).toBe(`${DEPLOYMENT}\n`);
+    const list = "apiVersion: v1\nkind: List\nitems:\n  - apiVersion: v1\n    kind: ../../x\n";
+    expect(schemaCheckInput(list)).toBeNull();
+    expect(schemaCheckInput(`${list}---\n${SERVICE}`)).toBe(`${SERVICE}\n`);
+  });
+
+  it("skips empty and comment-only documents and reads Windows line endings", () => {
+    expect(schemaCheckInput(`---\n# note\n---\n${DEPLOYMENT}`)).toBe(`${DEPLOYMENT}\n`);
+    expect(schemaCheckInput(DEPLOYMENT.replace(/\n/g, "\r\n"))).toBe(`${DEPLOYMENT}\n`);
+    expect(schemaCheckInput("")).toBeNull();
+    expect(schemaCheckInput("# only a comment\n")).toBeNull();
+  });
+});
+
 describe("runKubeconform", () => {
   beforeEach(() => {
     files.clear();
+    spawned.length = 0;
+    hold.value = false;
     vi.clearAllMocks();
     bundled.kubeconform = true;
-    execCliMock.mockImplementation(async (_tool, args) => {
-      // kubeconform reads the buffer it was pointed at
-      const text = files.get(args.at(-1) ?? "");
-      return { code: text === undefined ? 1 : 0, stdout: text ?? "NO FILE", stderr: "" };
-    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("hands kubeconform a file that exists, inside the app data directory, and removes it", async () => {
-    const stdout = await runKubeconform("kind: Secret\n");
+    const run = await runKubeconform("kind: Secret\n");
 
-    expect(stdout).toBe("kind: Secret\n");
+    expect(run).toEqual({ status: "done", stdout: "kind: Secret\n" });
     expect(mkdirPrivateMock).toHaveBeenCalledWith("yaml-lint", APP_DATA);
     expect(writePrivateMock).toHaveBeenCalledWith(
       expect.stringMatching(/^yaml-lint\/[0-9a-f-]{36}\.yaml$/),
       APP_DATA,
     );
-    const [tool, args] = execCliMock.mock.calls[0];
-    expect(tool).toBe("kubeconform");
-    expect(args.at(-1)).toMatch(new RegExp(`^${DATA_DIR}/yaml-lint/[0-9a-f-]{36}\\.yaml$`));
+    expect(spawnCliMock.mock.calls[0][0]).toBe("kubeconform");
+    expect(spawned[0].args.at(-1)).toMatch(
+      new RegExp(`^${DATA_DIR}/yaml-lint/[0-9a-f-]{36}\\.yaml$`),
+    );
     expect(removeMock).toHaveBeenCalledWith(writePrivateMock.mock.calls[0][0], {
       baseDir: APP_DATA,
     });
     expect(files.size).toBe(0);
   });
 
-  it("asks for JSON, strict schemas, no error for kinds without a schema, and a schema cache", async () => {
+  it("asks for JSON, strict schemas, no error for kinds without a schema, and a private cache per app version", async () => {
     await runKubeconform("kind: Pod\n");
-    const args = execCliMock.mock.calls[0][1];
+    const args = spawned[0].args;
     expect(args.slice(0, 6)).toEqual([
       "-output",
       "json",
@@ -94,63 +190,95 @@ describe("runKubeconform", () => {
       "-strict",
       "-ignore-missing-schemas",
     ]);
-    expect(args.slice(6, 8)).toEqual(["-cache", `${CACHE_DIR}/kubeconform-schemas`]);
-    expect(mkdirMock).toHaveBeenCalledWith("kubeconform-schemas", {
-      baseDir: APP_CACHE,
-      recursive: true,
-    });
+    const cacheDir = schemaCacheDirName();
+    expect(cacheDir).toMatch(/^kubeconform-schemas-[0-9A-Za-z._-]+$/);
+    expect(args.slice(6, 8)).toEqual(["-cache", `${CACHE_DIR}/${cacheDir}`]);
+    expect(mkdirPrivateMock).toHaveBeenCalledWith(cacheDir, APP_CACHE);
   });
 
   it("runs without the cache when its directory cannot be made", async () => {
-    mkdirMock.mockRejectedValueOnce(new Error("read-only"));
-    expect(await runKubeconform("kind: Pod\n")).toBe("kind: Pod\n");
-    expect(execCliMock.mock.calls[0][1]).not.toContain("-cache");
+    mkdirPrivateMock.mockImplementation((path: string) => {
+      if (path.startsWith("kubeconform-schemas")) throw new Error("read-only");
+    });
+    expect((await runKubeconform("kind: Pod\n")).status).toBe("done");
+    expect(spawned[0].args).not.toContain("-cache");
+    mkdirPrivateMock.mockReset();
   });
 
   it("gives two checks that overlap their own files: one cleanup does not take the other's buffer", async () => {
-    const release: Array<() => void> = [];
-    execCliMock.mockImplementation(async (_tool, args) => {
-      await new Promise<void>((resolve) => release.push(resolve));
-      const text = files.get(args.at(-1) ?? "");
-      return { code: 0, stdout: text ?? "NO FILE", stderr: "" };
-    });
-
+    hold.value = true;
     const first = runKubeconform("first\n");
     const second = runKubeconform("second\n");
-    await vi.waitFor(() => expect(release).toHaveLength(2));
+    await vi.waitFor(() => {
+      expect(spawned).toHaveLength(2);
+    });
     expect(files.size).toBe(2);
 
-    release[0]();
-    expect(await first).toBe("first\n");
+    answer(0);
+    expect(await first).toEqual({ status: "done", stdout: "first\n" });
     // The first check has cleaned up; the second one still finds its text.
     expect(files.size).toBe(1);
-    release[1]();
-    expect(await second).toBe("second\n");
+    answer(1);
+    expect(await second).toEqual({ status: "done", stdout: "second\n" });
     expect(files.size).toBe(0);
   });
 
-  it("returns null and leaves nothing behind when kubeconform is not in the build", async () => {
-    execCliMock.mockRejectedValue(new Error("program not found"));
-    expect(await runKubeconform("kind: Secret\n")).toBeNull();
+  it("kills a check that does not answer in time and removes its buffer", async () => {
+    vi.useFakeTimers();
+    hold.value = true;
+    const run = runKubeconform("kind: Secret\n");
+    // waitFor would move the fake clock: let the chain of awaits reach the spawn instead
+    for (let i = 0; i < 100 && spawned.length === 0; i += 1) await Promise.resolve();
+    expect(spawned).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(SCHEMA_CHECK_TIMEOUT_MS - 1);
+    expect(spawned[0].kill).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(await run).toEqual({ status: "timeout" });
+    expect(spawned[0].kill).toHaveBeenCalledOnce();
+    expect(files.size).toBe(0);
+  });
+
+  it("kills a check when its signal fires, and starts nothing for a signal already fired", async () => {
+    hold.value = true;
+    const controller = new AbortController();
+    const run = runKubeconform("kind: Secret\n", controller.signal);
+    await vi.waitFor(() => {
+      expect(spawned).toHaveLength(1);
+    });
+    controller.abort();
+
+    expect(await run).toEqual({ status: "aborted" });
+    expect(spawned[0].kill).toHaveBeenCalledOnce();
+    expect(files.size).toBe(0);
+
+    expect(await runKubeconform("kind: Pod\n", controller.signal)).toEqual({ status: "failed" });
+    expect(spawned).toHaveLength(1);
+    expect(writePrivateMock).toHaveBeenCalledOnce();
+  });
+
+  it("fails and leaves nothing behind when the tool cannot be started", async () => {
+    spawnCliMock.mockRejectedValueOnce(new Error("program not found"));
+    expect(await runKubeconform("kind: Secret\n")).toEqual({ status: "failed" });
     expect(files.size).toBe(0);
   });
 
   it("does not write the text or start anything in a build without kubeconform", async () => {
     bundled.kubeconform = false;
     expect(schemaCheckAvailable()).toBe(false);
-    expect(await runKubeconform("kind: Secret\n")).toBeNull();
+    expect(await runKubeconform("kind: Secret\n")).toEqual({ status: "failed" });
     expect(writePrivateMock).not.toHaveBeenCalled();
-    expect(execCliMock).not.toHaveBeenCalled();
+    expect(spawnCliMock).not.toHaveBeenCalled();
     expect(files.size).toBe(0);
   });
 
-  it("returns null without a cleanup call when the buffer could not be written", async () => {
+  it("removes the buffer also when its write failed half way, and starts nothing", async () => {
     writePrivateMock.mockImplementationOnce(() => {
       throw new Error("disk full");
     });
-    expect(await runKubeconform("kind: Pod\n")).toBeNull();
-    expect(execCliMock).not.toHaveBeenCalled();
-    expect(removeMock).not.toHaveBeenCalled();
+    expect(await runKubeconform("kind: Pod\n")).toEqual({ status: "failed" });
+    expect(spawnCliMock).not.toHaveBeenCalled();
+    expect(removeMock).toHaveBeenCalledOnce();
   });
 });
 
@@ -159,21 +287,37 @@ describe("sweepSchemaCheckBuffers", () => {
     vi.clearAllMocks();
   });
 
-  it("removes buffers a crashed check left behind, files only", async () => {
-    readDirMock.mockResolvedValue([
-      { name: "a.yaml", isFile: true },
-      { name: "nested", isFile: false },
-      { name: "b.yaml", isFile: true },
-    ]);
+  it("removes buffers a crashed check left behind, files only, and schema caches of other versions", async () => {
+    const current = schemaCacheDirName();
+    readDirMock.mockImplementation(async (_dir: string, options: { baseDir: number }) =>
+      options.baseDir === APP_DATA
+        ? [
+            { name: "a.yaml", isFile: true, isDirectory: false },
+            { name: "nested", isFile: false, isDirectory: true },
+            { name: "b.yaml", isFile: true, isDirectory: false },
+          ]
+        : [
+            { name: "kubeconform-schemas", isFile: false, isDirectory: true },
+            { name: "kubeconform-schemas-0.0.1", isFile: false, isDirectory: true },
+            { name: current, isFile: false, isDirectory: true },
+            { name: "other-cache", isFile: false, isDirectory: true },
+            { name: "kubeconform-schemas-note.txt", isFile: true, isDirectory: false },
+          ],
+    );
     await sweepSchemaCheckBuffers();
     expect(readDirMock).toHaveBeenCalledWith("yaml-lint", { baseDir: APP_DATA });
-    expect(removeMock.mock.calls.map((call) => call[0])).toEqual([
-      "yaml-lint/a.yaml",
-      "yaml-lint/b.yaml",
-    ]);
+    expect(removeMock.mock.calls).toEqual(
+      expect.arrayContaining([
+        ["yaml-lint/a.yaml", { baseDir: APP_DATA, recursive: false }],
+        ["yaml-lint/b.yaml", { baseDir: APP_DATA, recursive: false }],
+        ["kubeconform-schemas", { baseDir: APP_CACHE, recursive: true }],
+        ["kubeconform-schemas-0.0.1", { baseDir: APP_CACHE, recursive: true }],
+      ]),
+    );
+    expect(removeMock).toHaveBeenCalledTimes(4);
   });
 
-  it("does not throw when the directory is not there", async () => {
+  it("does not throw when the directories are not there", async () => {
     readDirMock.mockRejectedValue(new Error("no such directory"));
     await expect(sweepSchemaCheckBuffers()).resolves.toBeUndefined();
     expect(removeMock).not.toHaveBeenCalled();

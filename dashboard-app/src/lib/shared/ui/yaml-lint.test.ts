@@ -8,6 +8,7 @@ import {
   schemaProblems,
   findPathLine,
   schemaCheckUnavailableDiagnostic,
+  schemaCheckTimedOutDiagnostic,
 } from "./yaml-lint";
 
 // ---------------------------------------------------------------------------
@@ -504,6 +505,28 @@ describe("kubeconformToDiagnostics", () => {
     );
   });
 
+  it("turns every other way the schema could not be had into the same note, without the URL", () => {
+    for (const msg of [
+      `error while downloading schema at ${SCHEMA_URL} - received HTTP status 429`,
+      `error while downloading schema at ${SCHEMA_URL} - received HTTP status 403`,
+      `failed parsing schema from ${SCHEMA_URL}: unexpected EOF`,
+      "failed to write cache to disk: open /cache/x: permission denied",
+    ]) {
+      const diags = diagnose([
+        { filename: "", kind: "Service", name: "web", version: "v1", status: "ERROR", msg },
+      ]);
+      expect(
+        diags.map((d) => [d.severity, d.message]),
+        msg,
+      ).toEqual([
+        [
+          "info",
+          "[kubeconform] Schema check did not run for Service: the schema could not be downloaded",
+        ],
+      ]);
+    }
+  });
+
   it("reports any other error on the first line of its document", () => {
     const diags = diagnose([
       {
@@ -528,6 +551,17 @@ describe("schemaCheckUnavailableDiagnostic", () => {
       to: 19,
       severity: "info",
       message: "Schema check not available in this build",
+    });
+  });
+});
+
+describe("schemaCheckTimedOutDiagnostic", () => {
+  it("is one note on the first line that says the check was stopped", () => {
+    expect(schemaCheckTimedOutDiagnostic(5)).toEqual({
+      from: 0,
+      to: 5,
+      severity: "info",
+      message: "Schema check stopped: kubeconform did not answer in 20 s",
     });
   });
 });

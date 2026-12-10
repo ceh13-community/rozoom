@@ -34,6 +34,9 @@ env:
   # downloader's checksum lookup. Hold at the last compatible release until
   # the downloader is taught the new naming scheme.
   DOGGO_VERSION: "1.1.7"
+  # Pin kubeconform: the YAML editor parses its JSON output and the text of its
+  # messages. Move this only together with a check of that parser.
+  KUBECONFORM_VERSION: "0.8.0"
 
 jobs:
   pr_checks:
