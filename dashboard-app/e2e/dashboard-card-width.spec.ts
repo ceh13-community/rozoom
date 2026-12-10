@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // Compact and Detailed cluster cards share one grid: a card keeps its width when the mode
-// changes, and no column gets narrower than 520px unless the window itself is narrower.
-const MIN_CARD_WIDTH = 520;
+// changes, and no column gets narrower than 443px unless the window itself is narrower.
+const MIN_CARD_WIDTH = 443;
 
 async function cardWidths(page: Page) {
   const cards = page.locator('[data-testid="cluster-card"]');
@@ -47,6 +47,40 @@ test.describe("dashboard cluster card width", () => {
       expect(new Set(detailed).size).toBe(1);
       expect(detailed[0]).toBe(compact[0]);
       expect(compact[0]).toBeGreaterThanOrEqual(Math.min(MIN_CARD_WIDTH, available));
+
+      // Nothing in an open Detailed card is cut: long labels and badges wrap instead.
+      const cut = await page
+        .locator('[data-testid="cluster-card"]')
+        .first()
+        .evaluate((card) => {
+          card.querySelectorAll("details").forEach((d) => ((d as HTMLDetailsElement).open = true));
+          return [...card.querySelectorAll<HTMLElement>("*")]
+            .filter((el) => {
+              const style = getComputedStyle(el);
+              const clips = style.overflowX !== "visible" || style.textOverflow === "ellipsis";
+              // Screen-reader-only labels are 1px wide on purpose.
+              return clips && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1;
+            })
+            .map((el) => el.innerText.trim().slice(0, 40))
+            .filter(Boolean);
+        });
+      expect(cut, "cut text in a Detailed card").toEqual([]);
     });
+  }
+});
+
+test("four cluster cards share a row on a 1920px window, as in 0.26.6", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/dashboard?syntheticFleet=50");
+  for (const mode of ["Compact", "Detailed"]) {
+    await page.getByRole("button", { name: mode, exact: true }).click();
+    const cards = page.locator('[data-testid="cluster-card"]');
+    await expect(cards.first()).toBeVisible({ timeout: 10_000 });
+    const firstRow = await cards.evaluateAll((nodes) => {
+      const top = Math.round(nodes[0].getBoundingClientRect().top);
+      return nodes.filter((node) => Math.round(node.getBoundingClientRect().top) === top).length;
+    });
+    expect(firstRow, `${mode} cards in the first row`).toBe(4);
   }
 });

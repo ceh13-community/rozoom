@@ -18,17 +18,18 @@ describe("cluster card grid", () => {
   it.each([
     [0, 1],
     [400, 1],
-    [1055, 1],
-    [1056, 2],
-    [1591, 2],
-    [1592, 3],
-    [2128, 4],
+    [901, 1],
+    [902, 2],
+    [1360, 2],
+    [1361, 3],
+    [1819, 3],
+    [1820, 4],
   ])("fits %i px into %i columns, as auto-fill does", (width, columns) => {
     expect(clusterCardColumns(width)).toBe(columns);
   });
 
   it("never yields a column narrower than the minimum", () => {
-    for (let width = 520; width <= 4000; width += 7) {
+    for (let width = 443; width <= 4000; width += 7) {
       const columns = clusterCardColumns(width);
       const columnWidth = (width - (columns - 1) * CLUSTER_CARD_GAP_PX) / columns;
       expect(columnWidth).toBeGreaterThanOrEqual(CLUSTER_CARD_MIN_WIDTH_PX);

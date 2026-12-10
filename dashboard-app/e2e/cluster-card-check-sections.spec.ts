@@ -1,8 +1,8 @@
 import { expect, test, type Browser, type Locator } from "@playwright/test";
 
 // The Detailed fleet card states each check section in one header line: the state in
-// words and one action beside it, never a button laid over the text. The card takes the
-// row on a narrow window and half of it on a wide one, never a quarter.
+// words and one action beside it, never a button laid over the text. The card is one column
+// of the fleet grid, as wide as a Compact card, and its sections stack in one column.
 
 const CLUSTER_ID = "dev";
 const NO_ROUTE =
@@ -132,24 +132,20 @@ for (const width of [984, 1024, 1280]) {
   }
 }
 
-test("on a wide window Detailed cards sit two in a row, each as tall as its own content", async ({
+test("Detailed cards share the fleet grid, each as tall as its own content", async ({
   browser,
 }) => {
   const { page } = await openDetailedCard(browser, 1440, 3);
   const cards = page.getByTestId("cluster-card");
   await expect(cards).toHaveCount(3);
-  const [first, second, third] = [cards.nth(0), cards.nth(1), cards.nth(2)];
+  const [first, second] = [cards.nth(0), cards.nth(1)];
   const firstBox = await first.boundingBox();
   const secondBox = await second.boundingBox();
-  const thirdBox = await third.boundingBox();
 
-  // Two in a row, the third below the first; a card is half the row, not all of it.
+  // Side by side in one row, each at least as wide as the fleet grid column.
   expect(secondBox!.y).toBe(firstBox!.y);
   expect(secondBox!.x).toBeGreaterThan(firstBox!.x + firstBox!.width);
-  expect(thirdBox!.x).toBe(firstBox!.x);
-  expect(thirdBox!.y).toBeGreaterThan(firstBox!.y + firstBox!.height);
-  expect(firstBox!.width).toBeLessThan(1440 / 2);
-  expect(firstBox!.width).toBeGreaterThan(1440 * 0.4);
+  expect(firstBox!.width).toBeGreaterThanOrEqual(443);
 
   // Opening a section in one card does not stretch the card beside it.
   const security = first.locator("details", { hasText: "Security & Compliance" });
@@ -161,31 +157,34 @@ test("on a wide window Detailed cards sit two in a row, each as tall as its own 
   expect(secondAfterBox!.height).toBe(secondBox!.height);
 });
 
-// A card that is half the row has room for two columns of check sections; the third one
-// waits for a window where a half-row card is as wide as a whole row used to be.
-for (const [width, columns] of [
-  [1024, 2],
-  [1536, 2],
-  [1920, 3],
-] as const) {
-  test(`check sections sit in ${columns} columns at ${width} px`, async ({ browser }) => {
+// Sections stack in one column at every window width: side by side in a card of the fleet
+// grid they left about 200px each and cut numbers.
+for (const width of [1024, 1440, 1920, 2560]) {
+  test(`check sections sit in one column at ${width} px`, async ({ browser }) => {
     const { card } = await openDetailedCard(browser, width);
-    const lefts = new Set<number>();
-    for (const section of SECTIONS) {
-      const box = await card.getByTestId(section).boundingBox();
-      lefts.add(Math.round(box!.x));
-    }
-    expect(lefts.size).toBe(columns);
+    const sections = [
+      card.locator("details", { hasText: "Workloads" }).first(),
+      card.locator("details", { hasText: "Security & Compliance" }).first(),
+      ...SECTIONS.map((section) => card.getByTestId(section)),
+    ];
+    const boxes = [];
+    for (const section of sections) boxes.push((await section.boundingBox())!);
+    // Each section spans the card, and none sits beside another: each starts below the one
+    // above it.
+    const cardBox = (await card.boundingBox())!;
+    for (const box of boxes) expect(box.width).toBeGreaterThan(cardBox.width * 0.8);
+    boxes.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < boxes.length; i++)
+      expect(boxes[i].y).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height - 1);
   });
 }
 
-test("the Detailed card takes the row on a narrow window and the keyboard reaches header, then action", async ({
+test("the Detailed card is never narrower than the fleet grid column and the keyboard reaches header, then action", async ({
   browser,
 }) => {
   const { page, card } = await openDetailedCard(browser, 1024);
   const cardBox = await card.boundingBox();
-  // The sidebar keeps its column; the card is no longer a quarter of what is left.
-  expect(cardBox!.width).toBeGreaterThan(1024 * 0.6);
+  expect(cardBox!.width).toBeGreaterThanOrEqual(443);
 
   const heading = card.locator("#cluster-section-configuration-heading");
   await heading.focus();
