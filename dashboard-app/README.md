@@ -41,8 +41,8 @@ ROZOOM delivers a lightweight, secure, and fast cross-platform desktop experienc
 
 Before you begin, ensure the following tools are installed:
 
-- **Node.js** ≥ 20.x
-- **pnpm** (recommended package manager)
+- **Node.js** 24 (CI uses the current LTS, `lts/*`; Playwright jobs pin 24)
+- **pnpm** 10
 - **Rust toolchain** (stable)
 - **Tauri system dependencies**
   See the official documentation: [https://tauri.app/v2/](https://tauri.app/v2/)
@@ -109,7 +109,6 @@ The project provides a **fully reproducible, multi-stage Docker build** for prod
 cd dashboard-app
 export DOCKER_BUILDKIT=1
 docker build \
-  --build-arg TERMINAL_DEBUG=true \
   -t k8s-dashboard-app \
   -f Dockerfile_linux .
 ```
@@ -150,7 +149,10 @@ docker build \
   -f Dockerfile_linux .
 ```
 
-This stage runs **Vitest with coverage** and is ideal for CI pipelines.
+This stage runs `pnpm run check`, `vitest run` (no coverage report) and `pnpm run build`, then the
+Playwright `critical-user-journeys` and `visual-regression` specs. The stage does not fail when
+those Playwright specs fail, so read their output. It runs on Node 20, while CI runs the current
+LTS, so a green stage here is not the same as green CI.
 
 ### BuildKit & caching (recommended)
 

@@ -127,10 +127,58 @@ The desktop application follows **Semantic Versioning**.
 - **MINOR**: new features or significant enhancements
 - **PATCH**: fixes and small improvements
 
-The current version is defined in:
+The current version is defined in four places, changed together in one pull request:
 
+- `dashboard-app/package.json`
 - `dashboard-app/src-tauri/tauri.conf.json`
 - `dashboard-app/src-tauri/Cargo.toml`
+- `dashboard-app/src-tauri/Cargo.lock` (the `rozoom-k8s-linter-ide` entry)
+
+---
+
+## Releases and rollback
+
+Releases are built by `.github/workflows/cicd.yml` and published on
+[GitHub Releases](https://github.com/ceh13-community/rozoom/releases) under the tag `app-v<version>`.
+
+1. Merge a pull request that bumps the version (the four files above) and adds a
+   `## [<version>]` section to `CHANGELOG.md`. Its first paragraph becomes the release
+   notes; the build fails if the section is missing
+   (`bash dashboard-app/scripts/extract-release-notes.sh <version>` shows what it reads).
+2. Start the workflow by hand on `main`: Actions > "CI/CD for Tauri App" > Run workflow, or
+   `gh workflow run cicd.yml --ref main`. Push and pull request runs never release.
+3. The run builds the full and the slim installers for Linux, macOS (Apple Silicon) and
+   Windows into a **draft** release, signs the updater files, writes `latest.json` (full
+   builds) and `latest-slim.json` (slim builds), points the draft at the commit it built
+   and smoke-tests the `.deb` on several distributions.
+4. Install the draft's packages and check them. A second run for the same version
+   refreshes the same draft.
+5. Publish the draft (`gh release edit app-v<version> --draft=false`). Installed apps find
+   the update through `https://github.com/ceh13-community/rozoom/releases/latest/download/latest.json`
+   (or `latest-slim.json`); the landing page picks up the new download links within 30 minutes.
+
+Updates are installed in place on Windows and macOS. `.deb` and `.rpm` installs only show
+a notice; install the new package by hand.
+
+**Rollback.** A published version cannot be pulled back from the machines that already
+updated: the updater only moves to a higher version.
+
+- To stop the spread at once, make the previous release the latest again:
+  `gh release edit app-v<previous> --latest`. The updater endpoints and the landing page
+  follow the latest release, so new installs and not-yet-updated apps get the previous
+  version.
+- Then fix forward: ship the fix as the next patch version (`<version>+1`), which also
+  reaches the machines that already took the bad one.
+- Prefer `--latest` to deleting the bad release: deletion also hands "latest" back to the
+  previous release, but it breaks every download link already shared for the bad one.
+
+---
+
+## Maintainers
+
+ROZOOM is maintained by the ROZOOM team. Bugs and requests go to
+[GitHub Issues](https://github.com/ceh13-community/rozoom/issues); security reports go
+through [private vulnerability reporting](https://github.com/ceh13-community/rozoom/security/advisories/new).
 
 ---
 

@@ -223,14 +223,64 @@ See `dashboard-app/docs/configuration.md` -> "Adding a New Configuration Resourc
 
 ## Environment Variables
 
-See `dashboard-app/.env.example` for all available options:
+Names only; never commit values. Local overrides go in `dashboard-app/.env.local`
+(gitignored); `dashboard-app/.env.example` lists the app options with comments.
+Unless a row says otherwise, everything is unset by default.
 
-| Variable                           | Purpose                                  |
-| ---------------------------------- | ---------------------------------------- |
-| `PUBLIC_SENTRY_DSN`                | Sentry error tracking DSN                |
-| `VITE_ENABLE_RUNTIME_FILE_LOGS`    | Enable file-based logs                   |
-| `VITE_ENABLE_VERBOSE_RUNTIME_LOGS` | Verbose tracing (WARNING: can freeze UI) |
-| `VITE_ENABLE_PODS_STREAM_WATCH`    | Enable pod streaming watcher             |
+### App, read at build time (`dashboard-app/`)
+
+| Variable                                                                                                                                                            | Purpose                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_APP_ENV`                                                                                                                                                    | `staging` unlocks the `/dev/*` routes (UI catalog, test pages) in a production build. Dev mode always has them.                       |
+| `PUBLIC_POSTHOG_KEY`, `PUBLIC_POSTHOG_HOST`                                                                                                                         | Opt-in usage telemetry. Unset key = no telemetry at all. Release builds get them from CI secrets.                                     |
+| `PUBLIC_SENTRY_DSN`, `PUBLIC_SENTRY_ENVIRONMENT`                                                                                                                    | Sentry error reports. Unset DSN = Sentry off.                                                                                         |
+| `PUBLIC_SENTRY_ENABLE_IN_DEV`                                                                                                                                       | `true` sends Sentry reports from dev mode too.                                                                                        |
+| `PUBLIC_SENTRY_DISABLE_SCRUB`                                                                                                                                       | `true` turns off the credential scrubber. Only for short local debugging on a throwaway cluster.                                      |
+| `SENTRY_ENABLE_SOURCE_MAP_UPLOAD`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`                                                                              | Upload source maps to Sentry during `vite build`; needs `true` and a token.                                                           |
+| `VITE_ROZOOM_TOOLS`                                                                                                                                                 | Comma-separated list of bundled CLI tools. Unset = all 14. Also read by `download-binaries.js`, so unlisted tools are not downloaded. |
+| `VITE_ENABLE_WORKSPACE_DEBUG_PANEL`                                                                                                                                 | Debug panel in the cluster workspace.                                                                                                 |
+| `VITE_ENABLE_RUNTIME_FILE_LOGS`                                                                                                                                     | Write runtime logs to a file.                                                                                                         |
+| `VITE_ENABLE_VERBOSE_RUNTIME_LOGS`, `VITE_ENABLE_OVERVIEW_TRACE`, `VITE_ENABLE_WATCHERS_TRACE`, `VITE_ENABLE_KUBECTL_TRACE`, `VITE_ENABLE_BACKGROUND_POLLERS_TRACE` | Verbose traces. Each one floods the main thread; turn on one at a time, never all.                                                    |
+| `VITE_ENABLE_CONFIGURATION_ROWS_WORKER`, `VITE_ENABLE_DEPLOYMENTS_ROWS_WORKER`                                                                                      | On by default; `false` builds big Configuration and Deployments lists on the main thread.                                             |
+
+### App, read at run time
+
+| Variable                         | Purpose                                                                                                                                      |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WEBKIT_DISABLE_DMABUF_RENDERER` | Linux only. The app sets it to `1` unless it is already set, which avoids a blank window from a WebKitGTK renderer bug on some Linux setups. |
+| `TAURI_DEV_HOST`                 | `pnpm tauri dev` on another device: host the dev server listens on.                                                                          |
+
+### Build tooling
+
+| Variable                                                                                                                                                                                                                                                                          | Purpose                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `KUBECTL_VERSION`, `HELM_VERSION`, `KUSTOMIZE_VERSION`, `KUBECONFORM_VERSION`, `PLUTO_VERSION`, `STERN_VERSION`, `VELERO_VERSION`, `YQ_VERSION`, `AWS_VERSION`, `GCLOUD_VERSION`, `DOCTL_VERSION`, `HCLOUD_VERSION`, `OC_VERSION`, `AZ_VERSION`, `DOGGO_VERSION`, `TRIVY_VERSION` | Pin a bundled tool version in `pnpm download:binaries`. Unset = latest release. CI pins `DOGGO_VERSION` and `TRIVY_VERSION`. |
+| `GITHUB_TOKEN` or `GH_TOKEN`                                                                                                                                                                                                                                                      | Optional for `pnpm download:binaries`: avoids the GitHub API rate limit.                                                     |
+
+### Release (GitHub Actions secrets of this repository)
+
+| Secret                                                                                                                                                                                                 | Purpose                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `TAURI_SIGNING_PRIVATE_KEY`                                                                                                                                                                            | Signs the updater artifacts and `latest*.json`. The public key is in `tauri.conf.json`.      |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`                                                                                                                                                                   | Password of that key.                                                                        |
+| `PUBLIC_POSTHOG_KEY`, `PUBLIC_POSTHOG_HOST`                                                                                                                                                            | Telemetry project key and host baked into release builds. The key is a public project key.   |
+| `GITHUB_TOKEN`                                                                                                                                                                                         | The workflow's own token: creates the draft release and uploads assets. Not stored anywhere. |
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`, `KEYCHAIN_PASSWORD`, `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD` | Only in the inactive `code-signing.draft.yml`; not set today.                                |
+
+### Test and QA scripts
+
+| Variable             | Purpose                                                                           |
+| -------------------- | --------------------------------------------------------------------------------- |
+| `LIVE_QA_BASE_URL`   | `dashboard-app/qa/live/*.mjs`: app URL to drive. Default `http://127.0.0.1:1420`. |
+| `LIVE_QA_CLUSTER_ID` | Same scripts: id of the cluster to open.                                          |
+| `LOG_KUBECTL`        | `qa/live/first-scan-cost.mjs`: print each kubectl call.                           |
+| `ROZOOM_REPO_URL`    | `packaging/arch/test-clean-arch.sh`: repository to build the Arch package from.   |
+
+Names you may meet that no code reads today: `VITE_KUBECTL_MAX_PARALLEL` (in
+`.env.example`), `VITE_ENABLE_PODS_STREAM_WATCH` and `VITE_ENABLE_DEVTOOLS_CONSOLE`
+(set by the `dev:rozoom` scripts), `VITE_ENABLE_SYNTHETIC_FLEET_HARNESS` (set by
+the Playwright config and the Dockerfile; the synthetic fleet is always available
+through `?syntheticFleet=50` or `100`). Setting them changes nothing.
 
 ## Questions?
 
