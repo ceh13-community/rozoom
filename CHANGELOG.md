@@ -8,6 +8,18 @@ the user-facing change in plain language. The in-app update notification
 deliberately shows fixed copy and never displays these notes.
 The release build fails if the section for the released version is missing.
 
+## [0.26.8] - 2026-12-11
+
+Cluster cards are one width in Compact and Detailed, as in 0.26.6, and the
+Detailed checks stack in one column so nothing is cut. With more than 20
+clusters the grid scrolls to the last card, including unreachable ones.
+
+### Fixed
+
+- Compact and Detailed cluster cards share one grid and one width; four fit on a 1920 px window.
+- Detailed card: check sections sit in one column; the Pod restarts count is never cut.
+- More than 20 clusters: the card grid follows the page scroll and reaches the last card, even when cards differ in height.
+
 ## [0.26.7] - 2026-12-10
 
 A first run without a cluster lists the clusters in your kubeconfig and opens
