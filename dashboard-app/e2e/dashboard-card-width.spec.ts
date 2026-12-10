@@ -43,10 +43,28 @@ test.describe("dashboard cluster card width", () => {
       await page.getByRole("button", { name: "Detailed", exact: true }).click();
       const detailed = await cardWidths(page);
 
-      expect(new Set(compact).size).toBe(1);
-      expect(new Set(detailed).size).toBe(1);
-      expect(detailed[0]).toBe(compact[0]);
-      expect(compact[0]).toBeGreaterThanOrEqual(Math.min(MIN_CARD_WIDTH, available));
+      // Soft checks: a too-narrow card still runs the cut and edge checks below, so one
+      // run reports every way the layout is wrong.
+      expect.soft(new Set(compact).size).toBe(1);
+      expect.soft(new Set(detailed).size).toBe(1);
+      expect.soft(detailed[0]).toBe(compact[0]);
+      expect.soft(compact[0]).toBeGreaterThanOrEqual(Math.min(MIN_CARD_WIDTH, available));
+
+      // Open every check section of the first card. Its synthetic data carries a
+      // four-digit restart count, so the check below sees a long number, not one digit.
+      const firstCard = page.locator('[data-testid="cluster-card"]').first();
+      for (const [section, button] of [
+        ["configuration", "Configuration check"],
+        ["infrastructure", "Infrastructure"],
+        ["health", "Health checks"],
+      ]) {
+        await firstCard
+          .getByTestId(`cluster-section-${section}`)
+          .getByRole("button", { name: button })
+          .click();
+      }
+      await expect(firstCard.getByText("Pod restarts")).toBeVisible();
+      await expect(firstCard.getByText("1459", { exact: true })).toBeAttached();
 
       // Nothing in an open Detailed card is cut: long labels and badges wrap instead.
       const cut = await page
@@ -64,7 +82,7 @@ test.describe("dashboard cluster card width", () => {
             .map((el) => el.innerText.trim().slice(0, 40))
             .filter(Boolean);
         });
-      expect(cut, "cut text in a Detailed card").toEqual([]);
+      expect.soft(cut, "cut text in a Detailed card").toEqual([]);
 
       // And nothing reaches past the card's edge.
       const outside = await page
