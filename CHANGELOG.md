@@ -19,6 +19,10 @@ clusters the grid scrolls to the last card, including unreachable ones.
 - Compact and Detailed cluster cards share one grid and one width; four fit on a 1920 px window.
 - Detailed card: check sections sit in one column; the Pod restarts count is never cut.
 - More than 20 clusters: the card grid follows the page scroll and reaches the last card, even when cards differ in height.
+- Pods, Nodes and Overview: "updated N ago" keeps counting between refreshes instead of freezing.
+- Security audit: a role that appears twice among the riskiest roles no longer replaces the page with the error screen.
+- Reliability and security: Top risks list critical risks before warnings, as the health score does.
+- Edit YAML: a second Apply from the same tab no longer reports a change in the cluster; a label, annotation or finalizer changed by someone else now does.
 
 ## [0.26.7] - 2026-12-10
 
