@@ -6,6 +6,7 @@
     StateEffect,
     Compartment,
     type Extension,
+    type Text,
   } from "@codemirror/state";
   import {
     EditorView,
@@ -62,12 +63,10 @@
   } from "./yaml-path";
   import { parseYamlDocuments, getDocumentAtOffset, type YamlDocumentInfo } from "./yaml-documents";
   import { getFieldDoc, extractFieldAtPosition } from "./yaml-k8s-schema";
-  import { execCli } from "$shared/api/cli";
+  import { runKubeconform } from "./yaml-schema-check";
+  import { createDeferredLint } from "./deferred-lint";
   import { appTheme, type AppTheme } from "$shared/theme";
   import { yamlSyntaxHighlight, isDarkEditorTheme } from "./yaml-editor-theme";
-  import { writeTextFile, mkdir, remove } from "@tauri-apps/plugin-fs";
-  import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from "$shared/lib/private-files";
-  import { appDataDir } from "@tauri-apps/api/path";
 
   interface Props {
     value: string;
@@ -779,84 +778,33 @@
 
   // -- Kubeconform async schema validation ------------------------------------
 
-  let kubeconformGeneration = 0;
-  let kubeconformTimer: ReturnType<typeof setTimeout> | null = null;
-
-  function scheduleKubeconform(editorView: EditorView) {
-    if (kubeconformTimer) clearTimeout(kubeconformTimer);
-    kubeconformTimer = setTimeout(() => void runKubeconformLint(editorView), 2000);
-  }
-
-  async function runKubeconformLint(editorView: EditorView) {
-    const doc = editorView.state.doc.toString();
-    if (!doc.trim()) return;
+  async function schemaDiagnostics(text: Text): Promise<Diagnostic[]> {
+    const doc = text.toString();
 
     // Only run on K8s manifests (must have apiVersion or kind)
-    if (!doc.includes("apiVersion:") && !doc.includes("kind:")) return;
+    if (!doc.includes("apiVersion:") && !doc.includes("kind:")) return [];
 
-    const generation = ++kubeconformGeneration;
-    // The buffer can be a Secret: owner-only while it exists, and it exists only for
-    // the duration of the check.
-    const dataDir = await appDataDir().catch(() => null);
-    if (!dataDir) return;
-    const tmpFile = `${dataDir}yaml-lint/lint-buffer.yaml`;
-    try {
-      await mkdir("yaml-lint", {
-        baseDir: 11 /* AppData */,
-        recursive: true,
-        mode: PRIVATE_DIR_MODE,
-      });
-      await writeTextFile(tmpFile, doc, { mode: PRIVATE_FILE_MODE });
+    // null - kubeconform is not in this build
+    const stdout = await runKubeconform(doc);
+    if (stdout === null) return [];
 
-      const result = await execCli("kubeconform", [
-        "-output",
-        "json",
-        "-schema-location",
-        "default",
-        "-strict",
-        tmpFile,
-      ]);
-
-      // Stale result - newer edit happened
-      if (generation !== kubeconformGeneration || !view) return;
-
-      const output = (result.stdout || "") + (result.stderr || "");
-      const parsed = parseKubeconformOutput(output);
-      const invalid = parsed.filter((r) => r.status === "INVALID" || r.status === "ERROR");
-      if (invalid.length === 0) return;
-
-      const lineStart = (lineNo: number) => editorView.state.doc.line(lineNo).from;
-      const lineLen = (pos: number) => editorView.state.doc.lineAt(pos).length;
-      const docLength = editorView.state.doc.length;
-
-      const schemaDiags = kubeconformToDiagnostics(invalid, doc, lineStart, lineLen, docLength);
-      if (schemaDiags.length > 0) {
-        // Inject schema diagnostics via forceUpdate on the linter
-        editorView.dispatch({ effects: setKubeconformResults.of(schemaDiags) });
-      }
-    } catch {
-      // kubeconform not available - silently skip
-    } finally {
-      await remove(tmpFile).catch(() => {});
-    }
+    const invalid = parseKubeconformOutput(stdout).filter(
+      (r) => r.status === "INVALID" || r.status === "ERROR",
+    );
+    return kubeconformToDiagnostics(
+      invalid,
+      doc,
+      (lineNo) => text.line(lineNo).from,
+      (pos) => text.lineAt(pos).length,
+      text.length,
+    );
   }
 
-  // Store kubeconform results as a StateField so they persist across lint cycles
-  const setKubeconformResults = StateEffect.define<Diagnostic[]>();
+  const schemaLint = createDeferredLint(schemaDiagnostics, 2000);
 
-  const kubeconformField = StateField.define<Diagnostic[]>({
-    create() {
-      return [];
-    },
-    update(current, tr) {
-      for (const effect of tr.effects) {
-        if (effect.is(setKubeconformResults)) return effect.value;
-      }
-      // Clear on document change (new lint cycle will repopulate)
-      if (tr.docChanged) return [];
-      return current;
-    },
-  });
+  function scheduleKubeconform(editorView: EditorView) {
+    schemaLint.schedule(editorView);
+  }
 
   // -- Navigate to line (used by breadcrumb) ----------------------------------
 
@@ -916,8 +864,7 @@
         icons: false,
       }),
       linter(yamlLinter, { delay: 500 }),
-      kubeconformField,
-      linter((editorView) => editorView.state.field(kubeconformField), { delay: 100 }),
+      schemaLint.extension,
       lintGutter(),
       hoverTooltip(k8sHoverTooltip, { hoverTime: 300 }),
       keymap.of(
@@ -996,6 +943,7 @@
   });
 
   onDestroy(() => {
+    schemaLint.cancel();
     view?.destroy();
   });
 </script>

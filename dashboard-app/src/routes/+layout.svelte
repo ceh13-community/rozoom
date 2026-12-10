@@ -17,6 +17,7 @@
   import { hardenPrivateFiles } from "$shared/lib/private-files";
   import { removePastedKubeConfig } from "$features/cluster-manager/api/disk";
   import { sweepTestKubeconfigs } from "$features/cluster-manager/api/test-connection";
+  import { sweepSchemaCheckBuffers } from "$shared/ui/yaml-schema-check";
   import { loadPluginState } from "$shared/plugins";
   import { removePersistedSecrets } from "$features/workloads-management";
   import { initAnalytics, isReloadOfOpenWindow, trackAppOpened } from "$shared/analytics/wau-c";
@@ -97,6 +98,7 @@
     // start: a copy left by an earlier release holds every token of that paste.
     void removePastedKubeConfig();
     void sweepTestKubeconfigs();
+    void sweepSchemaCheckBuffers();
     // Hydrate plugin enable/disable state from persisted preferences. Without
     // this, disabledPlugins starts empty on every launch and Marketplace
     // toggles never survive a restart. Fire-and-forget - the sidebar will
