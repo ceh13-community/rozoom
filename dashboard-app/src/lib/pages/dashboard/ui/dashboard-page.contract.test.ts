@@ -34,6 +34,11 @@ describe("dashboard page loading contract", () => {
     expect(source).not.toMatch(/grid-cols-\d/);
   });
 
+  it("keys virtual grid cards by cluster uuid, not by position", () => {
+    // A card keyed by position is handed another cluster after a search or a sort.
+    expect(source).toContain("getKey={(cluster) => cluster.uuid}");
+  });
+
   it("renders a synthetic-only fleet stress panel when the synthetic harness is active", () => {
     expect(source).toContain(
       'import SyntheticFleetStressPanel from "./synthetic-fleet-stress-panel.svelte"',
