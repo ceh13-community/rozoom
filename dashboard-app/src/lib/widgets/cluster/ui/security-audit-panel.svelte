@@ -322,7 +322,7 @@
           </p>
         {:else}
           <div class="space-y-1.5">
-            {#each [...criticalRoles, ...highRoles, ...mediumRoles].slice(0, 20) as role (roleKey(role))}
+            {#each uniqueKeyed([...criticalRoles, ...highRoles, ...mediumRoles].slice(0, 20), roleKey) as [role, eachKey] (eachKey)}
               {@const k = roleKey(role)}
               {@const isOpen = expandedRole === k}
               <button
