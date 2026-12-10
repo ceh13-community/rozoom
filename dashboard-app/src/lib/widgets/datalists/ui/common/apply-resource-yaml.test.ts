@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const kubectl = vi.hoisted(() => vi.fn());
 const fs = vi.hoisted(() => ({
   mkdir: vi.fn(async () => undefined),
-  writeTextFile: vi.fn(async () => undefined),
+  writeTextFile: vi.fn(async (_path: string, _data: string, _options?: unknown) => undefined),
   remove: vi.fn(async () => undefined),
 }));
 vi.mock("$shared/api/kubectl-proxy", () => ({ kubectlRawArgsFront: kubectl }));
@@ -70,28 +70,58 @@ describe("applyResourceYaml", () => {
   });
 
   describe("two Applies from one tab", () => {
-    // A cluster that bumps resourceVersion on every apply, as the API server does.
-    function fakeCluster(start: number) {
-      let version = start;
+    // The API server as far as these Applies see it: every write moves resourceVersion, a spec
+    // write also moves generation (for kinds that have one), and an apply that carries a
+    // resourceVersion other than the current one is refused, as kubectl reports it.
+    const objectYaml = (version: number, generation: number | null, replicas: number) =>
+      `apiVersion: example.com/v1\nkind: Widget\nmetadata:\n  name: w\n  resourceVersion: "${version}"\n` +
+      (generation === null ? "" : `  generation: ${generation}\n`) +
+      `spec:\n  replicas: ${replicas}\n`;
+
+    function fakeCluster(withGeneration: boolean) {
+      let version = 7;
+      let generation: number | null = withGeneration ? 1 : null;
       let replicas = 1;
       kubectl.mockImplementation(async (args: string[]) => {
-        if (args[0] === "apply" && !args.includes("--dry-run=server")) version += 1;
-        return {
-          output: args[0] === "get" ? yamlAt(String(version), replicas) : "",
-          errors: "",
-          code: 0,
-        };
+        if (args[0] === "get") {
+          return { output: objectYaml(version, generation, replicas), errors: "", code: 0 };
+        }
+        const manifest = String(fs.writeTextFile.mock.calls.at(-1)?.[1] ?? "");
+        const sentVersion = /resourceVersion: "(\d+)"/.exec(manifest)?.[1];
+        if (sentVersion && Number(sentVersion) !== version) {
+          return {
+            output: "",
+            errors: 'Operation cannot be fulfilled on widgets "w": the object has been modified',
+            code: 1,
+          };
+        }
+        if (!args.includes("--dry-run=server")) {
+          version += 1;
+          if (generation !== null) generation += 1;
+          replicas = Number(/replicas: (\d+)/.exec(manifest)?.[1] ?? replicas);
+        }
+        return { output: "", errors: "", code: 0 };
       });
       return {
-        changeFromOutside() {
+        /** A controller writes status: resourceVersion moves, generation does not. */
+        writeStatus() {
           version += 1;
+        },
+        changeSpecFromOutside() {
+          version += 1;
+          if (generation !== null) generation += 1;
           replicas += 10;
         },
       };
     }
 
-    async function applyTwice(between?: () => void) {
-      let tab = { originalYaml: yamlAt("7"), yamlText: yamlAt("7", 3) };
+    async function applyTwice(
+      withGeneration: boolean,
+      between?: (cluster: ReturnType<typeof fakeCluster>) => void,
+    ) {
+      const cluster = fakeCluster(withGeneration);
+      const opened = objectYaml(7, withGeneration ? 1 : null, 1);
+      let tab = { originalYaml: opened, yamlText: opened.replace("replicas: 1", "replicas: 3") };
       const first = await applyResourceYaml({ clusterId: "c1", target: crd, ...tab });
       expect(first.status).toBe("applied");
       if (first.status === "applied") {
@@ -101,19 +131,33 @@ describe("applyResourceYaml", () => {
           clusterYaml: first.clusterYaml,
         });
       }
-      between?.();
+      between?.(cluster);
       tab = { ...tab, yamlText: tab.yamlText.replace(/replicas: \d+/, "replicas: 5") };
       return applyResourceYaml({ clusterId: "c1", target: crd, ...tab });
     }
 
     it("applies the second time without a drift warning when nothing else changed", async () => {
-      fakeCluster(7);
-      expect((await applyTwice()).status).toBe("applied");
+      expect((await applyTwice(false)).status).toBe("applied");
+      expect((await applyTwice(true)).status).toBe("applied");
     });
 
-    it("still warns when the object changed in the cluster between the two", async () => {
-      const cluster = fakeCluster(7);
-      expect((await applyTwice(() => cluster.changeFromOutside())).status).toBe("drift");
+    it("applies the second time after a controller wrote status in between", async () => {
+      const result = await applyTwice(true, (cluster) => cluster.writeStatus());
+      expect(result).toMatchObject({ status: "applied" });
+    });
+
+    it("still warns when the spec changed in the cluster between the two", async () => {
+      for (const withGeneration of [false, true]) {
+        const result = await applyTwice(withGeneration, (cluster) =>
+          cluster.changeSpecFromOutside(),
+        );
+        expect(result.status).toBe("drift");
+      }
+    });
+
+    it("compares resourceVersion for kinds without a generation, so any change warns", async () => {
+      const result = await applyTwice(false, (cluster) => cluster.writeStatus());
+      expect(result.status).toBe("drift");
     });
   });
 

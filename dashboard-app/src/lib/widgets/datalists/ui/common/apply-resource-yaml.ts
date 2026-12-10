@@ -3,7 +3,7 @@ import { BaseDirectory, mkdir, remove, writeTextFile } from "@tauri-apps/plugin-
 import { load as parseYaml, YAMLException } from "js-yaml";
 import { kubectlRawArgsFront } from "$shared/api/kubectl-proxy";
 import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from "$shared/lib/private-files";
-import { buildDriftMessage, checkYamlDrift } from "$features/pod-yaml-editor";
+import { buildDriftMessage, checkYamlDrift, manifestForApply } from "$features/pod-yaml-editor";
 import { formatApplyErrorMessage } from "$features/pods-workbench";
 
 /** Which object a YAML tab edits: any kind, built in or custom. */
@@ -95,7 +95,7 @@ export async function applyResourceYaml(options: {
   const relativePath = `tmp/resource-edit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.yaml`;
   try {
     await mkdir("tmp", { recursive: true, baseDir: BaseDirectory.AppData, mode: PRIVATE_DIR_MODE });
-    await writeTextFile(relativePath, yamlText, {
+    await writeTextFile(relativePath, manifestForApply(yamlText, drift), {
       baseDir: BaseDirectory.AppData,
       mode: PRIVATE_FILE_MODE,
     });

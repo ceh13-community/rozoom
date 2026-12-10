@@ -108,7 +108,12 @@
     trackWorkloadEvent,
     upsertSavedView,
   } from "$features/workloads-management";
-  import { checkYamlDrift, buildDriftMessage, yamlAfterApply } from "$features/pod-yaml-editor";
+  import {
+    checkYamlDrift,
+    buildDriftMessage,
+    manifestForApply,
+    yamlAfterApply,
+  } from "$features/pod-yaml-editor";
   import { formatApplyErrorMessage, orderPinnedTabs } from "$features/pods-workbench";
   import {
     applyConfigurationItemEvent,
@@ -3746,7 +3751,7 @@
         baseDir: BaseDirectory.AppData,
         mode: PRIVATE_DIR_MODE,
       });
-      await writeTextFile(relativePath, fresh.yamlText, {
+      await writeTextFile(relativePath, manifestForApply(fresh.yamlText, drift), {
         baseDir: BaseDirectory.AppData,
         mode: PRIVATE_FILE_MODE,
       });

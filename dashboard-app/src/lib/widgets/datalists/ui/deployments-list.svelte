@@ -62,7 +62,12 @@
     setInitialDeployments,
     setDeploymentsSyncEnabled,
   } from "$features/check-health";
-  import { checkYamlDrift, buildDriftMessage, yamlAfterApply } from "$features/pod-yaml-editor";
+  import {
+    checkYamlDrift,
+    buildDriftMessage,
+    manifestForApply,
+    yamlAfterApply,
+  } from "$features/pod-yaml-editor";
   import {
     formatApplyErrorMessage,
     buildIncidentTimeline,
@@ -1487,7 +1492,9 @@
       }
 
       await mkdir("tmp", { recursive: true, baseDir: BaseDirectory.AppData });
-      await writeTextFile(relativePath, fresh.yamlText, { baseDir: BaseDirectory.AppData });
+      await writeTextFile(relativePath, manifestForApply(fresh.yamlText, drift), {
+        baseDir: BaseDirectory.AppData,
+      });
       const appDataPath = await path.appDataDir();
       const absolutePath = await path.join(appDataPath, relativePath);
       const response = await kubectlRawArgsFront(["apply", "-f", absolutePath], {

@@ -8,5 +8,6 @@ export {
   checkYamlDrift,
   buildDriftMessage,
   yamlAfterApply,
+  manifestForApply,
   type DriftCheckResult,
 } from "./model/drift-guard";
