@@ -9,6 +9,7 @@ import type {
   TopologyHaItem,
   VpaHealthItem,
 } from "./types";
+import { byUrgency } from "./risk-urgency";
 import { describeScoreGain, scoreGain } from "./score-gain";
 
 type ScoreCategory = "reliability" | "security";
@@ -565,7 +566,7 @@ export const buildClusterScore = (checks: ClusterHealthChecks | null): ClusterSc
   else if (score >= 60) status = "at-risk";
   else status = "unsafe";
 
-  const topRisks = [...risks].sort((a, b) => b.penalty - a.penalty).slice(0, 3);
+  const topRisks = [...risks].sort(byUrgency).slice(0, 3);
   const toGainRisk = (risk: ClusterRiskItem) => ({ bucket: risk.category, penalty: risk.penalty });
   const gain = scoreGain(
     [
