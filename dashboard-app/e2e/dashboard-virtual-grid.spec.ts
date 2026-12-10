@@ -48,9 +48,22 @@ test.describe("dashboard virtual card grid", () => {
         await page.waitForTimeout(400);
         expect(await cardsOnScreen(page), `cards on screen at ${share}`).toBeGreaterThan(0);
         // The position must hold: a slice measured with the wrong row height moves the page.
-        const now = await root.evaluate((el) => el.scrollTop);
-        expect(Math.abs(now - target), `scroll held at ${share}`).toBeLessThan(80);
+        // At the very end the measured tail replaces the estimate and the end moves.
+        if (share < 1) {
+          const now = await root.evaluate((el) => el.scrollTop);
+          expect(Math.abs(now - target), `scroll held at ${share}`).toBeLessThan(80);
+        }
       }
+      // Once the tail is measured, the end of the list stays where it is.
+      for (let visit = 0; visit < 2; visit++) {
+        await root.evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+        });
+        await page.waitForTimeout(400);
+      }
+      const end = await root.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+      expect(Math.abs(end), "scroll stays at the bottom").toBeLessThan(2);
+      expect(await cardsOnScreen(page), "cards on screen at the bottom").toBeGreaterThan(0);
     });
   }
 
