@@ -7,6 +7,7 @@ import {
   kubeconformToDiagnostics,
   schemaProblems,
   findPathLine,
+  schemaCheckUnavailableDiagnostic,
 } from "./yaml-lint";
 
 // ---------------------------------------------------------------------------
@@ -517,5 +518,16 @@ describe("kubeconformToDiagnostics", () => {
     expect(diags.map((d) => [lineOf(d.from), d.severity, d.message])).toEqual([
       [24, "error", "[kubeconform] error while parsing: missing 'kind' key"],
     ]);
+  });
+});
+
+describe("schemaCheckUnavailableDiagnostic", () => {
+  it("is one note on the first line, not a warning that looks like a finding", () => {
+    expect(schemaCheckUnavailableDiagnostic(19)).toEqual({
+      from: 0,
+      to: 19,
+      severity: "info",
+      message: "Schema check not available in this build",
+    });
   });
 });

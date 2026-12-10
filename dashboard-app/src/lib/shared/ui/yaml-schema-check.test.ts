@@ -43,7 +43,12 @@ vi.mock("$shared/api/cli", () => ({
   execCli: (tool: string, args: string[]) => execCliMock(tool, args),
 }));
 
-import { runKubeconform, sweepSchemaCheckBuffers } from "./yaml-schema-check";
+const bundled = { kubeconform: true };
+vi.mock("$shared/config/tooling", () => ({
+  isToolBundled: (tool: string) => tool === "kubeconform" && bundled.kubeconform,
+}));
+
+import { runKubeconform, schemaCheckAvailable, sweepSchemaCheckBuffers } from "./yaml-schema-check";
 
 const APP_DATA = 14;
 const APP_CACHE = 16;
@@ -52,6 +57,7 @@ describe("runKubeconform", () => {
   beforeEach(() => {
     files.clear();
     vi.clearAllMocks();
+    bundled.kubeconform = true;
     execCliMock.mockImplementation(async (_tool, args) => {
       // kubeconform reads the buffer it was pointed at
       const text = files.get(args.at(-1) ?? "");
@@ -126,6 +132,15 @@ describe("runKubeconform", () => {
   it("returns null and leaves nothing behind when kubeconform is not in the build", async () => {
     execCliMock.mockRejectedValue(new Error("program not found"));
     expect(await runKubeconform("kind: Secret\n")).toBeNull();
+    expect(files.size).toBe(0);
+  });
+
+  it("does not write the text or start anything in a build without kubeconform", async () => {
+    bundled.kubeconform = false;
+    expect(schemaCheckAvailable()).toBe(false);
+    expect(await runKubeconform("kind: Secret\n")).toBeNull();
+    expect(writePrivateMock).not.toHaveBeenCalled();
+    expect(execCliMock).not.toHaveBeenCalled();
     expect(files.size).toBe(0);
   });
 

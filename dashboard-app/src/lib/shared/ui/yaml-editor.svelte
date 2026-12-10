@@ -54,6 +54,7 @@
     checkIndentation,
     parseKubeconformOutput,
     kubeconformToDiagnostics,
+    schemaCheckUnavailableDiagnostic,
   } from "./yaml-lint";
   import {
     getYamlPathAtOffset,
@@ -63,7 +64,7 @@
   } from "./yaml-path";
   import { parseYamlDocuments, getDocumentAtOffset, type YamlDocumentInfo } from "./yaml-documents";
   import { getFieldDoc, extractFieldAtPosition } from "./yaml-k8s-schema";
-  import { runKubeconform } from "./yaml-schema-check";
+  import { runKubeconform, schemaCheckAvailable } from "./yaml-schema-check";
   import { createDeferredLint } from "./deferred-lint";
   import { appTheme, type AppTheme } from "$shared/theme";
   import { yamlSyntaxHighlight, isDarkEditorTheme } from "./yaml-editor-theme";
@@ -784,7 +785,9 @@
     // Only run on K8s manifests (must have apiVersion or kind)
     if (!doc.includes("apiVersion:") && !doc.includes("kind:")) return [];
 
-    // null - kubeconform is not in this build
+    if (!schemaCheckAvailable()) return [schemaCheckUnavailableDiagnostic(text.line(1).length)];
+
+    // null - the check could not run (the buffer could not be written, the tool failed to start)
     const stdout = await runKubeconform(doc);
     if (stdout === null) return [];
 

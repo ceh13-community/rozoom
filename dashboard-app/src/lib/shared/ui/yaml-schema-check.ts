@@ -9,16 +9,24 @@
 import { appCacheDir, appDataDir, join } from "@tauri-apps/api/path";
 import { BaseDirectory, mkdir, readDir, remove } from "@tauri-apps/plugin-fs";
 import { execCli } from "$shared/api/cli";
+import { isToolBundled } from "$shared/config/tooling";
 import { mkdirPrivate, writePrivateTextFile } from "$shared/lib/private-files";
 
 const BUFFER_DIR = "yaml-lint";
 const SCHEMA_CACHE_DIR = "kubeconform-schemas";
+
+/** The slim build ships kubectl and helm only: no kubeconform, so no schema check. */
+export function schemaCheckAvailable(): boolean {
+  return isToolBundled("kubeconform");
+}
 
 /**
  * Returns kubeconform's stdout, or null when the check could not run at all (kubeconform
  * is not part of this build, or the buffer could not be written).
  */
 export async function runKubeconform(yamlText: string): Promise<string | null> {
+  // Without the tool there is no reason to put the text, maybe a Secret, on disk
+  if (!schemaCheckAvailable()) return null;
   const name = `${crypto.randomUUID()}.yaml`;
   const relPath = `${BUFFER_DIR}/${name}`;
   let written = false;

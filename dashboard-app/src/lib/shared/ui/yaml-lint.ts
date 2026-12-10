@@ -332,6 +332,13 @@ export function kubeconformToDiagnostics(
   return diagnostics;
 }
 
+export const SCHEMA_CHECK_UNAVAILABLE = "Schema check not available in this build";
+
+/** The one note a build without kubeconform shows instead of schema findings, on line 1. */
+export function schemaCheckUnavailableDiagnostic(firstLineLength: number): LintDiagnostic {
+  return { from: 0, to: firstLineLength, severity: "info", message: SCHEMA_CHECK_UNAVAILABLE };
+}
+
 // -- Kubeconform targeting helpers ------------------------------------------
 
 /**
