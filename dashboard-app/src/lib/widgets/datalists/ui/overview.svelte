@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { liveNowMs } from "$shared/lib/live-age.svelte";
   import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onDestroy, onMount } from "svelte";
   import { readable, type Readable } from "svelte/store";
@@ -1738,6 +1739,7 @@
     return "idle";
   });
   const overviewRuntimeLastUpdatedLabel = $derived.by(() => {
+    void liveNowMs();
     if (!diagnosticsEnabled && !usageEnabled) {
       return null;
     }

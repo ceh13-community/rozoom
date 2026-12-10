@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { liveNowMs } from "$shared/lib/live-age.svelte";
   import { provideListFreshness } from "../common/list-freshness-context.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import {
@@ -272,6 +273,7 @@
     return "idle";
   });
   const podsRuntimeLastUpdatedLabel = $derived.by(() => {
+    void liveNowMs();
     const timestamp = podsSyncStatus.lastUpdatedAt ?? cachedPodsAt;
     if (!timestamp) return null;
     return `updated ${formatRelativeCachedAt(timestamp)}`;
@@ -382,9 +384,11 @@
     void loadMetricsSourceChecks();
   });
 
+  // liveNowMs: read inside the runtime label and the cache banner, it makes them recount every
+  // second; with Date.now() they froze at the age they had when the pods last changed.
   function formatRelativeCachedAt(timestamp: number | null) {
     if (!timestamp) return "just now";
-    const ageMs = Math.max(0, Date.now() - timestamp);
+    const ageMs = Math.max(0, liveNowMs() - timestamp);
     if (ageMs < 1_000) return "just now";
     const ageSec = Math.floor(ageMs / 1_000);
     if (ageSec < 60) return `${ageSec}s ago`;
