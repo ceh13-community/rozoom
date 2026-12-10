@@ -10,9 +10,14 @@
  * whose API group is a built-in one, are handed to it: a kind such as `../../x` would
  * otherwise send it to any file on the schema host, and a custom resource would send its
  * name there on every check (there is no upstream schema to cache).
+ *
+ * kubeconform never sees the editor text itself, only the documents as they were read here,
+ * written back as JSON. Its YAML reader splits documents and lines by other rules (a line
+ * that starts with "---x", U+2028 as a line break), so the same text could show it a kind
+ * this filter never saw.
  */
 
-import { load as parseYaml } from "js-yaml";
+import { CORE_SCHEMA, loadAll } from "js-yaml";
 import { appCacheDir, appDataDir, join } from "@tauri-apps/api/path";
 import { BaseDirectory, readDir, remove } from "@tauri-apps/plugin-fs";
 import { spawnCli } from "$shared/api/cli";
@@ -32,8 +37,6 @@ export function schemaCheckAvailable(): boolean {
 
 const KIND = /^[A-Za-z][A-Za-z0-9]*$/;
 const API_VERSION = /^(?:([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)\/)?v[0-9a-z]+$/;
-const DOCUMENT_SEPARATOR = /^---(?:\s.*)?$/;
-
 /** Core (`v1`), groups without a dot (`apps`, `batch`) and `*.k8s.io` ship with Kubernetes. */
 function isBuiltInGroup(group: string | undefined): boolean {
   return !group || !group.includes(".") || group.endsWith(".k8s.io");
@@ -41,16 +44,7 @@ function isBuiltInGroup(group: string | undefined): boolean {
 
 type DocumentScope = "check" | "skip" | "refuse";
 
-function documentScope(text: string): DocumentScope {
-  if (!text.split("\n").some((line) => line.trim() && !line.trim().startsWith("#"))) {
-    return "skip";
-  }
-  let parsed: unknown;
-  try {
-    parsed = parseYaml(text);
-  } catch {
-    return "refuse";
-  }
+function documentScope(parsed: unknown): DocumentScope {
   if (parsed === null || parsed === undefined) return "skip";
   if (typeof parsed !== "object" || Array.isArray(parsed)) return "refuse";
   const { kind, apiVersion } = parsed as { kind?: unknown; apiVersion?: unknown };
@@ -63,23 +57,32 @@ function documentScope(text: string): DocumentScope {
   return isBuiltInGroup(version[1]) ? "check" : "skip";
 }
 
+/** One line of JSON; the line separators JSON allows raw are escaped too. */
+function toJsonLine(value: unknown): string {
+  return JSON.stringify(value).replace(
+    /[\u0085\u2028\u2029]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
 /**
- * The part of the editor text kubeconform may see: the documents of built-in kinds, in their
- * order, or null when there is nothing to check or one document is not a manifest whose
- * kind and apiVersion can go into a URL.
+ * What kubeconform may see: the documents of built-in kinds, in their order, each as one
+ * line of JSON, or null when there is nothing to check, the text does not parse, or one
+ * document is not a manifest whose kind and apiVersion can go into a URL.
  */
 export function schemaCheckInput(doc: string): string | null {
-  const documents: string[][] = [[]];
-  for (const line of doc.replace(/\r\n/g, "\n").split("\n")) {
-    if (DOCUMENT_SEPARATOR.test(line)) documents.push([]);
-    else documents[documents.length - 1].push(line);
+  let documents: unknown[];
+  try {
+    // No timestamps or other types JSON has not got: every value stays as written
+    documents = loadAll(doc, undefined, { schema: CORE_SCHEMA });
+  } catch {
+    return null;
   }
   const checked: string[] = [];
-  for (const lines of documents) {
-    const text = lines.join("\n");
-    const scope = documentScope(text);
+  for (const parsed of documents) {
+    const scope = documentScope(parsed);
     if (scope === "refuse") return null;
-    if (scope === "check") checked.push(text);
+    if (scope === "check") checked.push(toJsonLine(parsed));
   }
   return checked.length > 0 ? `${checked.join("\n---\n")}\n` : null;
 }
@@ -93,7 +96,7 @@ export type SchemaCheckRun =
   /** Not started or not finished: no tool in this build, the buffer could not be written. */
   | { status: "failed" };
 
-/** Runs kubeconform on `yamlText`, which `schemaCheckInput` has already narrowed. */
+/** Runs kubeconform on `yamlText`, the output of `schemaCheckInput`. */
 export async function runKubeconform(
   yamlText: string,
   signal?: AbortSignal,

@@ -772,6 +772,14 @@
     // Indentation checks
     const indentWarnings = checkIndentation(doc, lineStart, lineLen);
 
+    // Without kubeconform the note is part of this pass: as a deferred finding it would
+    // vanish on every edit and come back two seconds later
+    if (!schemaCheckAvailable()) {
+      const note =
+        schemaCheckInput(doc) === null ? [] : [schemaCheckUnavailableDiagnostic(lineLen(0))];
+      return [...dupeWarnings, ...indentWarnings, ...note];
+    }
+
     // Schedule async kubeconform validation (runs separately, merges results)
     scheduleKubeconform(editorView);
 
@@ -787,8 +795,6 @@
     // cannot go into a schema URL are not checked
     const input = schemaCheckInput(doc);
     if (input === null) return [];
-
-    if (!schemaCheckAvailable()) return [schemaCheckUnavailableDiagnostic(text.line(1).length)];
 
     const run = await runKubeconform(input, signal);
     if (run.status === "timeout") return [schemaCheckTimedOutDiagnostic(text.line(1).length)];

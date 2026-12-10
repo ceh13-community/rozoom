@@ -88,14 +88,67 @@ const SERVICE = "apiVersion: v1\nkind: Service\nmetadata:\n  name: s\nspec: {}";
 const CERTIFICATE =
   "apiVersion: cert-manager.io/v1\nkind: Certificate\nmetadata:\n  name: c\nspec: {}";
 
+/** The documents kubeconform will read: one JSON line each, between "---" lines. */
+function jsonDocuments(input: string | null): Array<Record<string, unknown>> {
+  expect(input).not.toBeNull();
+  const lines = (input ?? "").trimEnd().split("\n");
+  lines.forEach((line, index) => {
+    if (index % 2 === 1) expect(line).toBe("---");
+  });
+  return lines
+    .filter((_, index) => index % 2 === 0)
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+}
+
 describe("schemaCheckInput", () => {
-  it("keeps manifests of built-in kinds, core and named groups", () => {
-    expect(schemaCheckInput(DEPLOYMENT)).toBe(`${DEPLOYMENT}\n`);
-    expect(schemaCheckInput(`${SERVICE}\n---\n${DEPLOYMENT}`)).toBe(
-      `${SERVICE}\n---\n${DEPLOYMENT}\n`,
-    );
+  it("keeps manifests of built-in kinds, core and named groups, as JSON", () => {
+    expect(jsonDocuments(schemaCheckInput(DEPLOYMENT))).toEqual([
+      { apiVersion: "apps/v1", kind: "Deployment", metadata: { name: "web" }, spec: {} },
+    ]);
+    expect(
+      jsonDocuments(schemaCheckInput(`${SERVICE}\n---\n${DEPLOYMENT}`)).map((d) => d.kind),
+    ).toEqual(["Service", "Deployment"]);
     const ingress = "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: i";
-    expect(schemaCheckInput(ingress)).toBe(`${ingress}\n`);
+    expect(jsonDocuments(schemaCheckInput(ingress)).map((d) => d.kind)).toEqual(["Ingress"]);
+  });
+
+  it("keeps every value as written: timestamps, quoted numbers, comments gone", () => {
+    const text =
+      'apiVersion: v1\nkind: ConfigMap # note\nmetadata:\n  name: c\n  creationTimestamp: 2026-12-10T10:00:00Z\n  resourceVersion: "7"\ndata:\n  n: "010"\n';
+    expect(jsonDocuments(schemaCheckInput(text))[0]).toEqual({
+      apiVersion: "v1",
+      kind: "ConfigMap",
+      metadata: { name: "c", creationTimestamp: "2026-12-10T10:00:00Z", resourceVersion: "7" },
+      data: { n: "010" },
+    });
+  });
+
+  it("shows kubeconform only the documents it read, whatever its own YAML reader would split", () => {
+    // Both texts are one ConfigMap for js-yaml. kubeconform 0.8.0, given the text itself,
+    // reads a second document from the first ("---x" starts a document for it) and a
+    // second line from a comment in the second (U+2028 ends a line for it), each with
+    // kind "../../../../owner/repo/main/x".
+    const dashLine =
+      'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: a\ndata:\n  x: "a\n---x\napiVersion: v1\nkind: ../../../../owner/repo/main/x\nz: b"\n';
+    const lineSeparator =
+      'apiVersion: v1 #\u2028y: "\nkind: ConfigMap\n# "\n#\u2028kind: ../../../../owner/repo/main/x\n';
+    for (const text of [dashLine, lineSeparator]) {
+      const input = schemaCheckInput(text);
+      expect(jsonDocuments(input).map((d) => [d.apiVersion, d.kind])).toEqual([
+        ["v1", "ConfigMap"],
+      ]);
+      // nothing in the buffer starts a line or document of its own for another reader
+      expect(input).not.toMatch(/[\u0085\u2028\u2029\r]/);
+      expect(input?.split("\n").filter((line) => line.startsWith("---"))).toEqual([]);
+    }
+  });
+
+  it("escapes the line separators JSON allows raw", () => {
+    const text = 'apiVersion: v1\nkind: ConfigMap\ndata:\n  x: "a\u2028b\u2029c\u0085d"\n';
+    const input = schemaCheckInput(text) ?? "";
+    expect(input).not.toMatch(/[\u0085\u2028\u2029]/);
+    expect(input).toContain("a\\u2028b\\u2029c\\u0085d");
+    expect(jsonDocuments(input)[0].data).toEqual({ x: "a\u2028b\u2029c\u0085d" });
   });
 
   it("refuses a kind or apiVersion that would change the path of the schema URL", () => {
@@ -131,17 +184,28 @@ describe("schemaCheckInput", () => {
     }
   });
 
+  it("does not check text that does not parse", () => {
+    expect(schemaCheckInput(`${DEPLOYMENT}\n  bad: [`)).toBeNull();
+    expect(schemaCheckInput("apiVersion: v1\nkind: Secret\ndata: !!binary aGk=\n")).toBeNull();
+  });
+
   it("leaves custom resources and Lists out, and sends nothing when only they are left", () => {
     expect(schemaCheckInput(CERTIFICATE)).toBeNull();
-    expect(schemaCheckInput(`${CERTIFICATE}\n---\n${DEPLOYMENT}`)).toBe(`${DEPLOYMENT}\n`);
+    expect(
+      jsonDocuments(schemaCheckInput(`${CERTIFICATE}\n---\n${DEPLOYMENT}`)).map((d) => d.kind),
+    ).toEqual(["Deployment"]);
     const list = "apiVersion: v1\nkind: List\nitems:\n  - apiVersion: v1\n    kind: ../../x\n";
     expect(schemaCheckInput(list)).toBeNull();
-    expect(schemaCheckInput(`${list}---\n${SERVICE}`)).toBe(`${SERVICE}\n`);
+    expect(jsonDocuments(schemaCheckInput(`${list}---\n${SERVICE}`)).map((d) => d.kind)).toEqual([
+      "Service",
+    ]);
   });
 
   it("skips empty and comment-only documents and reads Windows line endings", () => {
-    expect(schemaCheckInput(`---\n# note\n---\n${DEPLOYMENT}`)).toBe(`${DEPLOYMENT}\n`);
-    expect(schemaCheckInput(DEPLOYMENT.replace(/\n/g, "\r\n"))).toBe(`${DEPLOYMENT}\n`);
+    expect(
+      jsonDocuments(schemaCheckInput(`---\n# note\n---\n${DEPLOYMENT}`)).map((d) => d.kind),
+    ).toEqual(["Deployment"]);
+    expect(schemaCheckInput(DEPLOYMENT.replace(/\n/g, "\r\n"))).toBe(schemaCheckInput(DEPLOYMENT));
     expect(schemaCheckInput("")).toBeNull();
     expect(schemaCheckInput("# only a comment\n")).toBeNull();
   });
