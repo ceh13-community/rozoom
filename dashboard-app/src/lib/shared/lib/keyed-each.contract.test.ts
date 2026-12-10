@@ -119,21 +119,53 @@ export function parseEachTag(inner: string): EachTag | null {
     : { list, item: rest.slice(0, comma).trim(), index: rest.slice(comma + 1).trim(), key };
 }
 
-export function eachTags(source: string): Array<EachTag & { line: number }> {
-  const tags: Array<EachTag & { line: number }> = [];
-  let from = 0;
-  for (;;) {
-    const start = source.indexOf("{#each ", from);
-    if (start < 0) return tags;
-    const end = matchClose(source, start);
-    const tag = parseEachTag(source.slice(start + "{#each ".length, end));
-    if (tag) tags.push({ ...tag, line: source.slice(0, start).split("\n").length });
-    from = end + 1;
+const EACH_OPEN = /\{#each\s/g;
+
+/** What a block renders for each item, without the blocks nested in it. */
+function ownBody(source: string, from: number): string {
+  const marks = /\{#each\s|\{\/each\}/g;
+  marks.lastIndex = from;
+  let depth = 1;
+  let body = "";
+  let last = from;
+  for (let mark = marks.exec(source); mark; mark = marks.exec(source)) {
+    if (depth === 1) {
+      body += source.slice(last, mark.index);
+      // The tag of a nested block is still this block's text: it names this item's fields.
+      if (mark[0] !== "{/each}")
+        body += source.slice(mark.index, matchClose(source, mark.index) + 1);
+    }
+    depth += mark[0] === "{/each}" ? -1 : 1;
+    if (depth === 0) return body;
+    last = marks.lastIndex;
   }
+  return body + source.slice(last);
+}
+
+export function eachTags(source: string): Array<EachTag & { line: number; body: string }> {
+  const tags: Array<EachTag & { line: number; body: string }> = [];
+  // Any whitespace may follow "{#each": the formatter puts a long list on the next line.
+  for (const open of source.matchAll(EACH_OPEN)) {
+    const start = open.index;
+    const end = matchClose(source, start);
+    const tag = parseEachTag(source.slice(start + open[0].length, end));
+    if (tag) {
+      const line = source.slice(0, start).split("\n").length;
+      tags.push({ ...tag, line, body: ownBody(source, end + 1) });
+    }
+  }
+  return tags;
+}
+
+/** An array literal and nothing else: no spread of other data into it, no call on it. */
+function isLiteralArray(list: string): boolean {
+  if (!list.startsWith("[") || matchClose(list, 0) !== list.length - 1) return false;
+  const inner = list.slice(1, -1);
+  return !topLevel(inner).some((i) => inner.startsWith("...", i));
 }
 
 /** Why the key of this block cannot repeat, or null when nothing guarantees it. */
-export function uniqueBecause(tag: EachTag, source: string): string | null {
+export function uniqueBecause(tag: EachTag & { body?: string }, source: string): string | null {
   const { list, item, index, key } = tag;
   if (key === null) return "not keyed";
   if (/^uniqueKeyed\(/.test(list) && /^\[.+, *eachKey\]$/.test(item) && key === "eachKey") {
@@ -142,9 +174,19 @@ export function uniqueBecause(tag: EachTag, source: string): string | null {
   if (index !== null && key === index) return "index";
   const tableList = /(\.getVisibleCells\(\)|\.getHeaderGroups\(\)|\.headers)$/.test(list);
   if (tableList && ["cell.id", "header.id", "headerGroup.id"].includes(key)) return "table";
-  if (key === "row.id" && item === "row" && source.includes("getCoreRowModel")) return "table";
+  // Rows of the table library carry the Kubernetes uid as id. This block's own body must show
+  // that its rows are such rows; another table in the same file proves nothing about it.
+  const tableRows = new RegExp(`\\b${item}\\.(original\\b|getVisibleCells\\(\\))`);
+  if (
+    key === "row.id" &&
+    item === "row" &&
+    source.includes("getCoreRowModel") &&
+    tableRows.test(tag.body ?? "")
+  ) {
+    return "table";
+  }
   if (/^[A-Za-z_$][\w$]*\.(uid|uuid)$/.test(key) && key.split(".")[0] === item) return "uid";
-  if (list.startsWith("[") || /^[A-Z][A-Z0-9_]*$/.test(list)) return "static";
+  if (isLiteralArray(list) || /^[A-Z][A-Z0-9_]*$/.test(list)) return "static";
   const entries = /^Object\.(entries|keys)\(/.exec(list);
   if (entries) {
     const entryKey =
@@ -228,6 +270,20 @@ describe("each tag reader", () => {
       [9, "more", "m.id"],
     ]);
   });
+
+  it("reads a tag whose list starts on the next line or after a tab", () => {
+    const source = [
+      "{#each",
+      "  pods as pod (pod.name)}",
+      "{/each}",
+      "{#each\tnodes as node (node.name)}{/each}",
+    ].join("\n");
+
+    expect(eachTags(source).map((tag) => [tag.line, tag.list, tag.key])).toEqual([
+      [1, "pods", "pod.name"],
+      [4, "nodes", "node.name"],
+    ]);
+  });
 });
 
 describe("what counts as a key that cannot repeat", () => {
@@ -269,9 +325,7 @@ describe("what counts as a key that cannot repeat", () => {
     expect(verdict("lines as line, i (i)")).toBe("index");
     expect(verdict("row.getVisibleCells() as cell (cell.id)")).toBe("table");
     expect(verdict("headerGroup.headers as header (header.id)")).toBe("table");
-    expect(verdict("flatVisibleRows as row (row.id)", "getCoreRowModel: getCoreRowModel()")).toBe(
-      "table",
-    );
+    // Rows of the table library: see "takes row.id from the table library only ..." below.
     expect(verdict("pagedRows as row (row.uid)")).toBe("uid");
     expect(verdict("filteredClusters as cluster (cluster.uuid)")).toBe("uid");
     expect(verdict('["page", "warn", "info"] as sev (sev)')).toBe("static");
@@ -283,6 +337,36 @@ describe("what counts as a key that cannot repeat", () => {
   it("does not take a list for wrapped when the key is not the one uniqueKeyed made", () => {
     expect(
       verdict("uniqueKeyed(items, (item) => item.name) as [item, eachKey] (item.name)"),
+    ).toBeNull();
+  });
+
+  it("does not take a literal that spreads data, or a call on it, for a constant", () => {
+    expect(verdict("[...items] as item (item.name)")).toBeNull();
+    expect(verdict('["a", ...more] as item (item)')).toBeNull();
+    expect(verdict("[...critical, ...high].slice(0, 20) as role (role.name)")).toBeNull();
+    expect(verdict('["b", "a"].sort() as item (item)')).toBeNull();
+    // A literal that is all there is stays a constant, objects and calls inside included.
+    expect(verdict('[{ k: "a", run: () => go("a") }, { k: "b" }] as tab (tab.k)')).toBe("static");
+  });
+
+  it("takes row.id from the table library only for a list whose rows are table rows", () => {
+    const tableFile = "getCoreRowModel: getCoreRowModel()";
+    const block = (body: string) => `{#each rows as row (row.id)}${body}{/each}`;
+    const verdictIn = (source: string) => {
+      const [tag] = eachTags(source);
+      return uniqueBecause(tag, source);
+    };
+    expect(
+      verdictIn(`${tableFile}\n${block("{#each row.getVisibleCells() as cell (cell.id)}{/each}")}`),
+    ).toBe("table");
+    expect(verdictIn(`${tableFile}\n${block("<td>{row.original.name}</td>")}`)).toBe("table");
+    // Same file builds a table, but this list renders plain data rows.
+    expect(verdictIn(`${tableFile}\n${block("<td>{row.name}</td>")}`)).toBeNull();
+    // A nested list's table rows do not vouch for the outer one.
+    expect(
+      verdictIn(
+        `${tableFile}\n${block("{#each other as row2 (row2.id)}{row2.original}{/each}<td>{row.name}</td>")}`,
+      ),
     ).toBeNull();
   });
 });
