@@ -54,14 +54,14 @@ cat >"${SPECFILE}" <<EOF
 Name: ${PACKAGE_NAME}
 Version: ${VERSION}
 Release: ${RELEASE}%{?dist}
-Summary: ${PRODUCT_NAME}
-License: MIT
+Summary: Desktop Kubernetes fleet IDE
+License: Apache-2.0
 BuildArch: ${ARCH}
 AutoReq: yes
 AutoProv: no
 
 %description
-Desktop Kubernetes operator tooling built with Tauri.
+ROZOOM is a desktop Kubernetes fleet IDE: clusters, workloads, YAML editing and health checks in one app, with kubectl and helm bundled.
 
 %prep
 
