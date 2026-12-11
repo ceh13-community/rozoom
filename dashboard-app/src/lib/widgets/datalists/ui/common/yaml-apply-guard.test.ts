@@ -3,6 +3,10 @@ import { writable } from "svelte/store";
 import { describe, expect, it, vi } from "vitest";
 import ResourceYamlSheet from "./resource-yaml-sheet.svelte";
 import { canApplyYaml, yamlApplyError } from "./yaml-apply-guard";
+import {
+  generateFluxGitRepositoryYaml,
+  generateFluxKustomizationYaml,
+} from "$shared/lib/gitops-bootstrap";
 
 vi.mock("$shared/ui/yaml-editor.svelte", async () => ({
   default: (await import("../../../../../test/mocks/yaml-editor-stub.svelte")).default,
@@ -27,9 +31,24 @@ const DUPLICATE_IMAGE = [
 
 const VALID = "apiVersion: apps/v1\nkind: DaemonSet\nmetadata:\n  name: agent\n";
 
+// The GitOps panel opens Flux bootstrap as two documents in one tab; kubectl applies both.
+const FLUX = { provider: "flux", repoUrl: "https://example.com/org/repo.git" } as const;
+const FLUX_BOOTSTRAP = [
+  generateFluxGitRepositoryYaml(FLUX),
+  generateFluxKustomizationYaml(FLUX),
+].join("\n---\n");
+
 describe("yamlApplyError", () => {
   it("passes one valid document", () => {
     expect(yamlApplyError(VALID)).toBeNull();
+  });
+
+  it("passes several documents, as the Flux bootstrap manifest", () => {
+    expect(yamlApplyError(FLUX_BOOTSTRAP)).toBeNull();
+  });
+
+  it("refuses a duplicate key in the second document", () => {
+    expect(yamlApplyError(`${VALID}---\n${DUPLICATE_IMAGE}`)).toMatch(/duplicated mapping key/);
   });
 
   it("refuses empty text", () => {
@@ -123,6 +142,13 @@ describe("Ctrl+S in the YAML sheet follows the Apply button", () => {
     const onSave = renderSheet({ yamlText: `${VALID}# edit\n`, driftDetected: true });
     await pressCtrlS();
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("applies the Flux bootstrap manifest of two documents", async () => {
+    const onSave = renderSheet({ originalYaml: "", yamlText: FLUX_BOOTSTRAP });
+    expect(screen.getByRole("button", { name: "Apply" })).toBeEnabled();
+    await pressCtrlS();
+    expect(onSave).toHaveBeenCalledTimes(1);
   });
 
   it("applies a valid edit, once", async () => {

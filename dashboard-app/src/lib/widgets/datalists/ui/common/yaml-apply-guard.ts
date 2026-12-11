@@ -1,14 +1,16 @@
-import { load as parseYaml, YAMLException } from "js-yaml";
+import { loadAll, YAMLException } from "js-yaml";
 
 /**
- * Reason the YAML text must not be applied, or null when it parses as one document.
+ * Reason the YAML text must not be applied, or null when every document in it parses.
+ * Several documents separated by `---` are fine: kubectl applies them all, and the editor's
+ * own lint reads the text the same way.
  * js-yaml rejects duplicate keys, while kubectl apply silently keeps the last value,
  * so every Apply path checks the text here before it reaches kubectl.
  */
 export function yamlApplyError(yamlText: string): string | null {
   if (!yamlText.trim()) return "YAML is empty.";
   try {
-    parseYaml(yamlText);
+    loadAll(yamlText);
     return null;
   } catch (error) {
     if (error instanceof YAMLException) {

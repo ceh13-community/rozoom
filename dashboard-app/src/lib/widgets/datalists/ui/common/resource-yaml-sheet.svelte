@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { load as parseYaml } from "js-yaml";
   import type { Writable } from "svelte/store";
   import { Button } from "$shared/ui/button";
   import YamlEditor from "$shared/ui/yaml-editor.svelte";
@@ -7,7 +6,7 @@
   import YamlDiffView from "$shared/ui/yaml-diff-view.svelte";
   import ResourceMetricsBadge from "../common/resource-metrics-badge.svelte";
   import WorkbenchSheetShell from "../common/workbench-sheet-shell.svelte";
-  import { canApplyYaml } from "./yaml-apply-guard";
+  import { canApplyYaml, yamlApplyError } from "./yaml-apply-guard";
   import type { PathSegment } from "$shared/ui/yaml-path";
   import { formatYamlPathDot } from "$shared/ui/yaml-path";
   import type { YamlDocumentInfo } from "$shared/ui/yaml-documents";
@@ -72,14 +71,8 @@
   const lines = $derived(yamlText.replace(/\r\n/g, "\n").split("\n"));
   const originalLines = $derived(originalYaml.replace(/\r\n/g, "\n").split("\n"));
 
-  const hasSyntaxError = $derived.by(() => {
-    try {
-      if (yamlText.trim()) parseYaml(yamlText);
-      return false;
-    } catch {
-      return true;
-    }
-  });
+  // The same rule as every Apply path (yamlApplyError): all documents parse.
+  const hasSyntaxError = $derived(yamlText.trim().length > 0 && yamlApplyError(yamlText) !== null);
 
   const applyAllowed = $derived(
     canApplyYaml({ loading, saving, yamlText, hasChanges, hasSyntaxError, embedded, driftDetected }),
