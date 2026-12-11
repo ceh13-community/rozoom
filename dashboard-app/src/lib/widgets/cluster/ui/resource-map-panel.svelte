@@ -122,9 +122,9 @@
     return Array.isArray(v) ? v : [];
   }
 
-  async function kubectlJson(args: string): Promise<Record<string, unknown> | null> {
+  async function kubectlJson(args: string[]): Promise<Record<string, unknown> | null> {
     try {
-      const result = await kubectlRawArgsFront(args.split(" "), { clusterId });
+      const result = await kubectlRawArgsFront(args, { clusterId });
       if (result.errors || result.code !== 0) return null;
       return JSON.parse(result.output) as Record<string, unknown>;
     } catch {
@@ -242,20 +242,20 @@
         pvcData,
         epData,
       ] = await Promise.all([
-        kubectlJson("get services -A -o json"),
-        kubectlJson("get deployments -A -o json"),
-        kubectlJson("get statefulsets -A -o json"),
-        kubectlJson("get daemonsets -A -o json"),
-        kubectlJson("get pods -A -o json"),
-        kubectlJson("get ingresses -A -o json"),
-        kubectlJson("get configmaps -A -o json"),
+        kubectlJson(["get", "services", "-A", "-o", "json"]),
+        kubectlJson(["get", "deployments", "-A", "-o", "json"]),
+        kubectlJson(["get", "statefulsets", "-A", "-o", "json"]),
+        kubectlJson(["get", "daemonsets", "-A", "-o", "json"]),
+        kubectlJson(["get", "pods", "-A", "-o", "json"]),
+        kubectlJson(["get", "ingresses", "-A", "-o", "json"]),
+        kubectlJson(["get", "configmaps", "-A", "-o", "json"]),
         // Names only: the map indexes secrets by namespace/name, -o json would bring their data.
         // Like kubectlJson above, a failure is null, never a rejected Promise.all.
         listSecretNames(["-A"], { clusterId })
           .then((r) => (typeof r === "string" ? null : r))
           .catch(() => null),
-        kubectlJson("get persistentvolumeclaims -A -o json"),
-        kubectlJson("get endpoints -A -o json"),
+        kubectlJson(["get", "persistentvolumeclaims", "-A", "-o", "json"]),
+        kubectlJson(["get", "endpoints", "-A", "-o", "json"]),
       ]);
 
       const services = asArray(asRecord(svcData ?? {}).items);

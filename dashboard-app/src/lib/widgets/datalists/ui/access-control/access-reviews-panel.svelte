@@ -36,13 +36,16 @@
     }
   });
 
+  // Flags first, each value joined to its flag; the typed verb, resource and name after
+  // `--`, so a value that starts with "-" stays a value.
   function buildCanIArgs() {
-    const args = ["auth", "can-i", verb.trim(), resource.trim()];
+    const args = ["auth", "can-i"];
+    if (namespace.trim() && namespace.trim() !== "all") args.push(`--namespace=${namespace.trim()}`);
+    if (subresource.trim()) args.push(`--subresource=${subresource.trim()}`);
+    if (asUser.trim()) args.push(`--as=${asUser.trim()}`);
+    if (asGroup.trim()) args.push(`--as-group=${asGroup.trim()}`);
+    args.push("--", verb.trim(), resource.trim());
     if (resourceName.trim()) args.push(resourceName.trim());
-    if (namespace.trim() && namespace.trim() !== "all") args.push("-n", namespace.trim());
-    if (subresource.trim()) args.push("--subresource", subresource.trim());
-    if (asUser.trim()) args.push("--as", asUser.trim());
-    if (asGroup.trim()) args.push("--as-group", asGroup.trim());
     return args;
   }
 

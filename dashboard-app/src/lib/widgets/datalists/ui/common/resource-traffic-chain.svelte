@@ -88,9 +88,11 @@
     ServiceAccount: "SA",
   };
 
-  async function kubectlJson(args: string): Promise<Record<string, unknown> | null> {
+  // Arguments as an array; names and namespaces read from the cluster go after `--` or as
+  // the value of their own flag, one argument each.
+  async function kubectlJson(args: string[]): Promise<Record<string, unknown> | null> {
     try {
-      const result = await kubectlRawArgsFront(args.split(" "), { clusterId });
+      const result = await kubectlRawArgsFront(args, { clusterId });
       if (result.errors || result.code !== 0) return null;
       return JSON.parse(result.output) as Record<string, unknown>;
     } catch {
@@ -140,7 +142,7 @@
           links.push({ from: thisNode, to: svcNode, label: "routes" });
 
           // Service -> Workloads
-          const svcData = await kubectlJson(`get service ${svcName} -n ${ns} -o json`);
+          const svcData = await kubectlJson(["get", "service", "-n", ns, "-o", "json", "--", svcName]);
           if (svcData) {
             const svcLinks = await resolveServiceBackends(svcData, svcNode, ns);
             links.push(...svcLinks);
@@ -148,7 +150,7 @@
         }
       } else if (resourceKind === "Gateway") {
         // Gateway API: find HTTPRoutes that reference this gateway
-        const routes = await kubectlJson(`get httproutes -n ${ns} -o json`);
+        const routes = await kubectlJson(["get", "httproutes", "-n", ns, "-o", "json"]);
         for (const route of asArray(asRecord(routes ?? {}).items)) {
           const routeMeta = asRecord(asRecord(route).metadata);
           const routeName = String(routeMeta.name ?? "");
@@ -166,7 +168,7 @@
         links.push(...routeLinks);
       } else if (resourceKind === "Service" || resourceKind === "Endpoint") {
         const svcName = resourceKind === "Endpoint" ? resourceName : resourceName;
-        const svcRaw = resourceKind === "Service" ? raw : await kubectlJson(`get service ${svcName} -n ${ns} -o json`);
+        const svcRaw = resourceKind === "Service" ? raw : await kubectlJson(["get", "service", "-n", ns, "-o", "json", "--", svcName]);
         if (svcRaw) {
           const svcLinks = await resolveServiceBackends(svcRaw, thisNode, ns);
           links.push(...svcLinks);
@@ -187,7 +189,7 @@
         }
         // Find services whose selector matches this pod's labels
         if (Object.keys(podLabels).length > 0) {
-          const svcs = await kubectlJson(`get services -n ${ns} -o json`);
+          const svcs = await kubectlJson(["get", "services", "-n", ns, "-o", "json"]);
           for (const svc of asArray(asRecord(svcs ?? {}).items)) {
             const selector = asRecord(asRecord(asRecord(svc).spec).selector);
             if (Object.keys(selector).length === 0) continue;
@@ -212,7 +214,7 @@
         links.push(...podLinks);
       } else if (resourceKind === "CronJob") {
         // CronJob -> jobs it created
-        const jobs = await kubectlJson(`get jobs -n ${ns} -o json`);
+        const jobs = await kubectlJson(["get", "jobs", "-n", ns, "-o", "json"]);
         let jobCount = 0;
         for (const job of asArray(asRecord(jobs ?? {}).items)) {
           const refs = asArray(asRecord(asRecord(job).metadata).ownerReferences);
@@ -224,7 +226,7 @@
         }
       } else if (resourceKind === "Node") {
         // Node -> pods running on this node
-        const pods = await kubectlJson(`get pods -A -o json --field-selector=spec.nodeName=${resourceName}`);
+        const pods = await kubectlJson(["get", "pods", "-A", "-o", "json", `--field-selector=spec.nodeName=${resourceName}`]);
         const podItems = asArray(asRecord(pods ?? {}).items);
         let running = 0;
         for (const pod of podItems) {
@@ -235,7 +237,7 @@
         }
       } else if (resourceKind === "StorageClass") {
         // StorageClass -> PVCs using this class
-        const pvcs = await kubectlJson(`get pvc -A -o json`);
+        const pvcs = await kubectlJson(["get", "pvc", "-A", "-o", "json"]);
         let pvcCount = 0;
         for (const pvc of asArray(asRecord(pvcs ?? {}).items)) {
           if (String(asRecord(asRecord(pvc).spec).storageClassName ?? "") === resourceName) pvcCount++;
@@ -253,7 +255,7 @@
         }
       } else if (resourceKind === "ServiceAccount") {
         // SA -> pods using this SA
-        const pods = await kubectlJson(`get pods -n ${ns} -o json`);
+        const pods = await kubectlJson(["get", "pods", "-n", ns, "-o", "json"]);
         let podCount = 0;
         for (const pod of asArray(asRecord(pods ?? {}).items)) {
           if (String(asRecord(asRecord(pod).spec).serviceAccountName ?? "") === resourceName) podCount++;
@@ -264,10 +266,10 @@
       } else if (resourceKind === "Namespace") {
         // Namespace -> workload counts
         const [deps, stss, svcs, pods] = await Promise.all([
-          kubectlJson(`get deployments -n ${resourceName} -o json`),
-          kubectlJson(`get statefulsets -n ${resourceName} -o json`),
-          kubectlJson(`get services -n ${resourceName} -o json`),
-          kubectlJson(`get pods -n ${resourceName} -o json`),
+          kubectlJson(["get", "deployments", "-n", resourceName, "-o", "json"]),
+          kubectlJson(["get", "statefulsets", "-n", resourceName, "-o", "json"]),
+          kubectlJson(["get", "services", "-n", resourceName, "-o", "json"]),
+          kubectlJson(["get", "pods", "-n", resourceName, "-o", "json"]),
         ]);
         const depCount = asArray(asRecord(deps ?? {}).items).length;
         const stsCount = asArray(asRecord(stss ?? {}).items).length;
@@ -279,7 +281,7 @@
         if (podCount > 0) links.push({ from: thisNode, to: { kind: "Pod", name: `${podCount}`, namespace: resourceName, count: podCount }, label: "contains" });
       } else if (resourceKind === "PersistentVolumeClaim" || resourceKind === "ConfigMap" || resourceKind === "Secret") {
         // Find pods that reference this resource via volumes or envFrom
-        const pods = await kubectlJson(`get pods -n ${ns} -o json`);
+        const pods = await kubectlJson(["get", "pods", "-n", ns, "-o", "json"]);
         for (const pod of asArray(asRecord(pods ?? {}).items)) {
           const spec = asRecord(asRecord(pod).spec);
           let references = false;
@@ -343,9 +345,9 @@
 
     // Fetch all workloads in namespace and match by pod template labels
     const [deps, stss, dss] = await Promise.all([
-      kubectlJson(`get deployments -n ${ns} -o json`),
-      kubectlJson(`get statefulsets -n ${ns} -o json`),
-      kubectlJson(`get daemonsets -n ${ns} -o json`),
+      kubectlJson(["get", "deployments", "-n", ns, "-o", "json"]),
+      kubectlJson(["get", "statefulsets", "-n", ns, "-o", "json"]),
+      kubectlJson(["get", "daemonsets", "-n", ns, "-o", "json"]),
     ]);
 
     for (const dep of asArray(asRecord(deps ?? {}).items)) {
@@ -387,7 +389,7 @@
     owner?: Record<string, unknown>,
   ): Promise<ChainLink[]> {
     const links: ChainLink[] = [];
-    const pods = await kubectlJson(`get pods -n ${ns} -o json`);
+    const pods = await kubectlJson(["get", "pods", "-n", ns, "-o", "json"]);
     if (!pods) return links;
 
     const { podCount, readyCount, status } = summarizeWorkloadPods(
@@ -431,7 +433,7 @@
     for (const svcName of serviceNames) {
       const svcNode: ChainNode = { kind: "Service", name: svcName, namespace: ns };
       links.push({ from: routeNode, to: svcNode, label: "routes" });
-      const svcData = await kubectlJson(`get service ${svcName} -n ${ns} -o json`);
+      const svcData = await kubectlJson(["get", "service", "-n", ns, "-o", "json", "--", svcName]);
       if (svcData) {
         const svcLinks = await resolveServiceBackends(svcData, svcNode, ns);
         links.push(...svcLinks);

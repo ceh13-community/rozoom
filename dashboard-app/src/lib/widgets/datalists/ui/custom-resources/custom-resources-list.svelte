@@ -625,8 +625,9 @@
         [
           "delete",
           target.resource,
-          target.name,
           ...(target.namespaceScoped && target.namespace ? ["-n", target.namespace] : []),
+          "--",
+          target.name,
         ],
         { clusterId: data.slug },
       );
