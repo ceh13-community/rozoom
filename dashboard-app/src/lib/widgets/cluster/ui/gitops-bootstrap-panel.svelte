@@ -13,7 +13,7 @@
     type GitOpsProvider,
     type GitOpsBootstrapConfig,
   } from "$shared/lib/gitops-bootstrap";
-  import { kubectlRawFront, kubectlJson } from "$shared/api/kubectl-proxy";
+  import { kubectlRawArgsFront, kubectlJson, kubectlJsonArgs } from "$shared/api/kubectl-proxy";
   import { execCliForCluster } from "$shared/api/cli";
   import { confirmAction } from "$shared/lib/confirm-action";
   import { startPortForward, stopPortForward, activePortForwards } from "$shared/api/port-forward";
@@ -301,8 +301,8 @@
       provider === "argocd"
         ? "applications.argoproj.io"
         : "kustomizations.kustomize.toolkit.fluxcd.io";
-    const result = await kubectlRawFront(
-      `get ${kind} ${res.name} -n ${res.namespace} -o yaml --request-timeout=10s`,
+    const result = await kubectlRawArgsFront(
+      ["get", kind, "-n", res.namespace, "-o", "yaml", "--request-timeout=10s", "--", res.name],
       { clusterId },
     );
     if (result.code === 0 && result.output.trim()) {
@@ -357,8 +357,8 @@
         ? "applications.argoproj.io"
         : "kustomizations.kustomize.toolkit.fluxcd.io";
     const [ns, name] = tab.resourceKey.split("/");
-    const result = await kubectlRawFront(
-      `get ${kind} ${name} -n ${ns} -o yaml --request-timeout=10s`,
+    const result = await kubectlRawArgsFront(
+      ["get", kind, "-n", ns, "-o", "yaml", "--request-timeout=10s", "--", name],
       { clusterId },
     );
     if (result.code === 0 && result.output.trim()) {
@@ -405,9 +405,11 @@
     diffPreview = { tabId, diff: "", loading: true, errorMessage: null };
     const temp = await writeTabToTempFile(tab.yamlText);
     try {
-      const result = await kubectlRawFront(`diff -f ${temp.path} --request-timeout=15s`, {
-        clusterId,
-      });
+      // Array form: the temp path has a space on macOS ("Application Support").
+      const result = await kubectlRawArgsFront(
+        ["diff", "-f", temp.path, "--request-timeout=15s"],
+        { clusterId },
+      );
       // kubectl diff: code=0 no changes, code=1 changes present, >1 error
       const code = result.code ?? 0;
       if (code > 1) {
@@ -447,9 +449,10 @@
     updateTab(tabId, { saving: true, error: null });
     const temp = await writeTabToTempFile(tab.yamlText);
     try {
-      const result = await kubectlRawFront(`apply -f ${temp.path} --request-timeout=30s`, {
-        clusterId,
-      });
+      const result = await kubectlRawArgsFront(
+        ["apply", "-f", temp.path, "--request-timeout=30s"],
+        { clusterId },
+      );
       if (result.code !== 0 || result.errors.length > 0) {
         updateTab(tabId, { error: result.errors || "Apply failed", saving: false });
         toast.error("Apply failed", { description: result.errors.slice(0, 200) });
@@ -490,9 +493,9 @@
         appendStepOutput(stepId, "  cancelled\n");
         return false;
       }
-      const result = await kubectlJson<{
+      const result = await kubectlJsonArgs<{
         status?: { readyReplicas?: number; replicas?: number };
-      }>(`get deployment ${deployment} -n ${namespace}`, { clusterId }).catch(() => null);
+      }>(["get", "deployment", "-n", namespace, "--", deployment], { clusterId }).catch(() => null);
       if (signal?.aborted) {
         appendStepOutput(stepId, "  cancelled\n");
         return false;
@@ -782,8 +785,8 @@
       provider === "argocd"
         ? "applications.argoproj.io"
         : "kustomizations.kustomize.toolkit.fluxcd.io";
-    const result = await kubectlRawFront(
-      `delete ${kind} ${res.name} -n ${res.namespace} --request-timeout=10s`,
+    const result = await kubectlRawArgsFront(
+      ["delete", kind, "-n", res.namespace, "--request-timeout=10s", "--", res.name],
       { clusterId },
     );
     if (result.code === 0) {
@@ -992,9 +995,20 @@
           sync: { revision: "HEAD", prune: false, syncOptions: ["CreateNamespace=true"] },
         },
       });
-      const result = await kubectlRawFront(
-        `patch application.argoproj.io ${res.name} -n ${res.namespace} --type merge ` +
-          `-p ${JSON.stringify(patch)} --request-timeout=10s`,
+      const result = await kubectlRawArgsFront(
+        [
+          "patch",
+          "application.argoproj.io",
+          "-n",
+          res.namespace,
+          "--type",
+          "merge",
+          "-p",
+          patch,
+          "--request-timeout=10s",
+          "--",
+          res.name,
+        ],
         { clusterId },
       );
       if (result.code === 0) {

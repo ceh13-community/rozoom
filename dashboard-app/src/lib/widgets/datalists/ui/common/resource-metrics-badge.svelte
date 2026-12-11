@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { kubectlRawFront } from "$shared/api/kubectl-proxy";
+  import { kubectlRawArgsFront } from "$shared/api/kubectl-proxy";
   import Cpu from "@lucide/svelte/icons/cpu";
   import HardDrive from "@lucide/svelte/icons/hard-drive";
   import MemoryStick from "@lucide/svelte/icons/memory-stick";
@@ -73,15 +73,15 @@
     };
   }
 
-  function buildCommand(): string {
+  function buildCommand(): string[] {
     if (resourceType === "node") {
-      return `top node ${resourceRef}`;
+      return ["top", "node", "--", resourceRef];
     }
     const parts = resourceRef.split("/");
     if (parts.length === 2) {
-      return `top pod ${parts[1]} -n ${parts[0]}`;
+      return ["top", "pod", "-n", parts[0], "--", parts[1]];
     }
-    return `top pod ${resourceRef}`;
+    return ["top", "pod", "--", resourceRef];
   }
 
   let podResources: PodResources | null = null;
@@ -92,7 +92,9 @@
       const parts = resourceRef.split("/");
       const ns = parts.length === 2 ? parts[0] : "default";
       const name = parts.length === 2 ? parts[1] : resourceRef;
-      const response = await kubectlRawFront(`get pod ${name} -n ${ns} -o json`, { clusterId });
+      const response = await kubectlRawArgsFront(["get", "pod", "-n", ns, "-o", "json", "--", name], {
+        clusterId,
+      });
       if (response.errors || response.code !== 0) return;
       const pod = JSON.parse(response.output) as {
         spec?: { containers?: Array<{ resources?: { limits?: Record<string, string>; requests?: Record<string, string> } }> };
@@ -114,8 +116,8 @@
   async function fetchNodeDisk() {
     if (!metrics || resourceType !== "node") return;
     try {
-      const response = await kubectlRawFront(
-        `get --raw /api/v1/nodes/${resourceRef}/proxy/stats/summary`,
+      const response = await kubectlRawArgsFront(
+        ["get", "--raw", `/api/v1/nodes/${encodeURIComponent(resourceRef)}/proxy/stats/summary`],
         { clusterId },
       );
       if (response.errors || response.code !== 0) return;
@@ -137,7 +139,7 @@
   async function fetchMetrics() {
     try {
       const cmd = buildCommand();
-      const response = await kubectlRawFront(cmd, { clusterId });
+      const response = await kubectlRawArgsFront(cmd, { clusterId });
       if (response.errors || response.code !== 0) {
         metrics = null;
         errorMsg = "Metrics unavailable";
