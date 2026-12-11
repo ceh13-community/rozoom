@@ -7,6 +7,7 @@
   import YamlDiffView from "$shared/ui/yaml-diff-view.svelte";
   import ResourceMetricsBadge from "../common/resource-metrics-badge.svelte";
   import WorkbenchSheetShell from "../common/workbench-sheet-shell.svelte";
+  import { canApplyYaml } from "./yaml-apply-guard";
   import type { PathSegment } from "$shared/ui/yaml-path";
   import { formatYamlPathDot } from "$shared/ui/yaml-path";
   import type { YamlDocumentInfo } from "$shared/ui/yaml-documents";
@@ -79,6 +80,15 @@
       return true;
     }
   });
+
+  const applyAllowed = $derived(
+    canApplyYaml({ loading, saving, yamlText, hasChanges, hasSyntaxError, embedded, driftDetected }),
+  );
+
+  // Ctrl/Cmd+S in the editor must not apply what the disabled Apply button refuses.
+  function saveFromEditor() {
+    if (applyAllowed) onSave();
+  }
 
   const dirtySummary = $derived.by(() => {
     const changed: number[] = [];
@@ -214,11 +224,7 @@
       onclick={() => onSave()}
       loading={saving}
       loadingLabel="Applying"
-      disabled={loading ||
-        !yamlText.trim() ||
-        !hasChanges ||
-        hasSyntaxError ||
-        (embedded && driftDetected)}
+      disabled={!applyAllowed}
     >
       Apply
     </Button>
@@ -318,7 +324,7 @@
           value={yamlText}
           readonly={saving}
           onChange={onYamlChange}
-          onSave={() => onSave()}
+          onSave={saveFromEditor}
           onPathChange={handlePathChange}
           onDocumentsChange={handleDocumentsChange}
           diffLines={externalDiffLines}
