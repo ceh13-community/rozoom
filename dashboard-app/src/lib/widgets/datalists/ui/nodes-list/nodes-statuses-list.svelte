@@ -4,6 +4,7 @@
   import { createWorkbenchReveal } from "../common/workbench-reveal.svelte";
   import { provideListFreshness, watchStreamLive } from "../common/list-freshness-context.svelte";
   import { expandWorkbenchOnRealtimeSwitch } from "../common/realtime-expand.svelte";
+  import { yamlApplyError } from "../common/yaml-apply-guard";
   import ActionNotificationBar from "$shared/ui/action-notification-bar.svelte";
   import { onDestroy, onMount } from "svelte";
   import { writable, readable, type Readable } from "svelte/store";
@@ -1056,8 +1057,9 @@
     const tab = getYamlTab(tabId);
     if (!tab || !data?.slug) return;
 
-    if (!tab.yamlText.trim()) {
-      updateYamlTab(tabId, (current) => ({ ...current, yamlError: "YAML is empty." }));
+    const invalid = yamlApplyError(tab.yamlText);
+    if (invalid) {
+      updateYamlTab(tabId, (current) => ({ ...current, yamlError: invalid }));
       return;
     }
 
