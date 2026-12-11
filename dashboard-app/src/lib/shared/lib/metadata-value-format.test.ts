@@ -24,4 +24,11 @@ describe("formatMetadataValue", () => {
     expect(formatMetadataValue("")).toEqual({ text: "", json: false });
     expect(formatMetadataValue(3)).toEqual({ text: "3", json: false });
   });
+
+  it("leaves JSON with a 16-digit number as it is, so the number is not rounded", () => {
+    const big = '{"id":12345678901234567890}';
+    expect(formatMetadataValue(big)).toEqual({ text: big, json: false });
+    const edge = '{"n":9007199254740993}';
+    expect(formatMetadataValue(edge)).toEqual({ text: edge, json: false });
+  });
 });
