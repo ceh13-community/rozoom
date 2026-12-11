@@ -8,6 +8,23 @@ the user-facing change in plain language. The in-app update notification
 deliberately shows fixed copy and never displays these notes.
 The release build fails if the section for the released version is missing.
 
+## [0.26.9] - 2026-12-13
+
+Security update: kubectl calls for a cluster ROZOOM manages are stricter about
+the arguments they accept. Update recommended. Edit YAML also reports schema
+problems and duplicate keys correctly, and shows a concurrent change in the
+cluster as a banner instead of an error.
+
+### Security
+
+- kubectl calls for a managed cluster pass object names as single arguments and refuse kubectl flags that would change the connection or credentials.
+
+### Fixed
+
+- Edit YAML: the schema check (full builds) runs and shows its findings; builds without it say so.
+- Edit YAML: no false "Duplicate key" on lists of mappings; a real duplicate names the key.
+- Edit YAML: a conflict on Apply (the object changed in the cluster) shows the drift banner with Reload and Rebase instead of kubectl's raw error; the banner is readable on the light theme.
+
 ## [0.26.8] - 2026-12-11
 
 Cluster cards are one width in Compact and Detailed, as in 0.26.6, and the
