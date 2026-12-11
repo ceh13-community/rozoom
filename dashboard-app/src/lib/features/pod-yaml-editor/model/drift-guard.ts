@@ -140,6 +140,29 @@ export function buildDriftMessage(result: DriftCheckResult) {
 }
 
 /**
+ * kubectl's text for 409 Conflict on apply: the object moved past the resourceVersion in the
+ * manifest between the read before Apply and the apply itself (a controller wrote status, or
+ * someone else changed it).
+ */
+const APPLY_CONFLICT = /the object has been modified/i;
+
+export function isApplyConflict(errorText: string): boolean {
+  return APPLY_CONFLICT.test(errorText);
+}
+
+/**
+ * Banner text after Apply was refused with a conflict. The object is read again: what changed is
+ * listed as for drift found before Apply; when only the version moved (status), the banner says
+ * so. Either way Reload or Rebase gives the editor the new version, and the next Apply sends it.
+ */
+export function conflictDriftMessage(originalYaml: string, clusterYaml: string): string {
+  return (
+    buildDriftMessage(checkYamlDrift(originalYaml, clusterYaml)) ??
+    "Resource changed in cluster while Apply was running. Reload from cluster or rebase your edits, then Apply again."
+  );
+}
+
+/**
  * The manifest to hand to kubectl apply. With a resourceVersion in it the API server refuses the
  * apply ("the object has been modified") when the object changed after that version. When the
  * drift check found nothing but a moved version (a controller wrote status), the

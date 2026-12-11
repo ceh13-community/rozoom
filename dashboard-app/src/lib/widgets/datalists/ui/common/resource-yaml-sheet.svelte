@@ -269,7 +269,8 @@
   {/if}
   {#if driftDetected}
     <div
-      class="mx-4 mt-3 rounded border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-200"
+      class="mx-4 mt-3 rounded border border-sky-300/80 bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200"
+      data-testid="yaml-drift-banner"
     >
       <div>{driftMessage || "Resource changed in cluster since this tab was opened."}</div>
       <div class="mt-2 flex items-center gap-2">

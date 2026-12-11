@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { load as parseYaml } from "js-yaml";
-import { buildDriftMessage, checkYamlDrift, manifestForApply, yamlAfterApply } from "./drift-guard";
+import {
+  buildDriftMessage,
+  checkYamlDrift,
+  conflictDriftMessage,
+  isApplyConflict,
+  manifestForApply,
+  yamlAfterApply,
+} from "./drift-guard";
 
 const BASE_YAML = `
 apiVersion: v1
@@ -165,7 +172,7 @@ describe("what counts as drift", () => {
       deployment({ rv: "140", labels: "    app: web\n    tier: gold\n" }),
     );
     expect(result).toMatchObject({ hasDrift: true, changed: ["metadata.labels"] });
-    expect(buildDriftMessage(result)).toContain("(metadata.labels)");
+    expect(buildDriftMessage(result)).toContain("metadata.labels");
   });
 
   it("reports an annotation changed by someone else next to the ignored ones", () => {
@@ -293,5 +300,32 @@ describe("manifestForApply", () => {
     for (const text of ["a: [", "just text", "---\na: 1\n---\nb: 2\n", "metadata:\n  name: x\n"]) {
       expect(manifestForApply(text, drift)).toBe(text);
     }
+  });
+});
+
+describe("an Apply refused with 409 Conflict", () => {
+  it("is recognised from kubectl's text", () => {
+    expect(
+      isApplyConflict(
+        'Error from server (Conflict): error when applying patch:\n{...}\nOperation cannot be fulfilled on deployments.apps "web": the object has been modified; please apply your changes to the latest version and try again',
+      ),
+    ).toBe(true);
+    expect(isApplyConflict('deployments.apps "web" not found')).toBe(false);
+    expect(isApplyConflict("")).toBe(false);
+  });
+
+  const at = (version: string, extra = "") =>
+    `kind: Deployment\nmetadata:\n  name: web\n  resourceVersion: "${version}"\n${extra}spec:\n  replicas: 2\n`;
+
+  it("lists what changed in the cluster, as drift found before Apply", () => {
+    expect(conflictDriftMessage(at("7"), at("9", "  labels:\n    owner: b\n"))).toContain(
+      "metadata.labels",
+    );
+  });
+
+  it("says Apply raced a write when only the version moved", () => {
+    expect(conflictDriftMessage(at("7"), at("8"))).toBe(
+      "Resource changed in cluster while Apply was running. Reload from cluster or rebase your edits, then Apply again.",
+    );
   });
 });
