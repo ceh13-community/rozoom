@@ -3,7 +3,13 @@ import { BaseDirectory, mkdir, remove, writeTextFile } from "@tauri-apps/plugin-
 import { load as parseYaml, YAMLException } from "js-yaml";
 import { kubectlRawArgsFront } from "$shared/api/kubectl-proxy";
 import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from "$shared/lib/private-files";
-import { buildDriftMessage, checkYamlDrift, manifestForApply } from "$features/pod-yaml-editor";
+import {
+  buildDriftMessage,
+  checkYamlDrift,
+  conflictDriftMessage,
+  isApplyConflict,
+  manifestForApply,
+} from "$features/pod-yaml-editor";
 import { formatApplyErrorMessage } from "$features/pods-workbench";
 
 /** Which object a YAML tab edits: any kind, built in or custom. */
@@ -92,6 +98,20 @@ export async function applyResourceYaml(options: {
     };
   }
 
+  // 409 from the server: the object moved on after the read above. Read it again and show the
+  // drift banner instead of kubectl's text; Reload or Rebase then gives the editor that version.
+  const conflictAsDrift = async (errorText: string): Promise<ApplyResourceYamlResult | null> => {
+    if (!isApplyConflict(errorText)) return null;
+    const current = await kubectlRawArgsFront(buildResourceGetArgs(target, "yaml"), { clusterId });
+    if (current.errors || current.code !== 0) return null;
+    const clusterYaml = current.output || "";
+    return {
+      status: "drift",
+      message: conflictDriftMessage(originalYaml, clusterYaml),
+      clusterYaml,
+    };
+  };
+
   const relativePath = `tmp/resource-edit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.yaml`;
   try {
     await mkdir("tmp", { recursive: true, baseDir: BaseDirectory.AppData, mode: PRIVATE_DIR_MODE });
@@ -104,6 +124,8 @@ export async function applyResourceYaml(options: {
       clusterId,
     });
     if (dryRun.errors || dryRun.code !== 0) {
+      const conflict = await conflictAsDrift(dryRun.errors);
+      if (conflict) return conflict;
       return {
         status: "failed",
         error: formatApplyErrorMessage(dryRun.errors || "Server dry-run failed.", ref),
@@ -111,6 +133,8 @@ export async function applyResourceYaml(options: {
     }
     const response = await kubectlRawArgsFront(["apply", "-f", absolutePath], { clusterId });
     if (response.errors || response.code !== 0) {
+      const conflict = await conflictAsDrift(response.errors);
+      if (conflict) return conflict;
       return {
         status: "failed",
         error: formatApplyErrorMessage(response.errors || "Failed to apply YAML.", ref),

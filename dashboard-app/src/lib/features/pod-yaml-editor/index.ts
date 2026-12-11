@@ -7,6 +7,8 @@ export {
 export {
   checkYamlDrift,
   buildDriftMessage,
+  conflictDriftMessage,
+  isApplyConflict,
   yamlAfterApply,
   manifestForApply,
   type DriftCheckResult,

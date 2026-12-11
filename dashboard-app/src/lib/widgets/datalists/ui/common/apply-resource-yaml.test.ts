@@ -216,6 +216,81 @@ describe("applyResourceYaml", () => {
     expect(kubectl).not.toHaveBeenCalled();
   });
 
+  describe("409 from the server: the object moved on between the read and the apply", () => {
+    const CONFLICT =
+      'Error from server (Conflict): error when applying patch:\nOperation cannot be fulfilled on widgets.example.com "w": the object has been modified; please apply your changes to the latest version and try again';
+    const ok = (output = "") => ({ output, errors: "", code: 0 });
+    const conflict = { output: "", errors: CONFLICT, code: 1 };
+    const apply = () =>
+      applyResourceYaml({
+        clusterId: "c1",
+        target: crd,
+        originalYaml: yamlAt("7"),
+        yamlText: yamlAt("7", 3),
+      });
+
+    it("shows the drift banner with what changed, not kubectl's text", async () => {
+      kubectl
+        .mockResolvedValueOnce(ok(yamlAt("7")))
+        .mockResolvedValueOnce(ok())
+        .mockResolvedValueOnce(conflict)
+        .mockResolvedValueOnce(ok(yamlAt("9", 4)));
+      const result = await apply();
+      expect(result).toEqual({
+        status: "drift",
+        message: expect.stringContaining("(spec)") as string,
+        clusterYaml: yamlAt("9", 4),
+      });
+      expect(fs.remove).toHaveBeenCalledOnce();
+    });
+
+    it("says Apply raced a status write when only the version moved", async () => {
+      kubectl
+        .mockResolvedValueOnce(ok(yamlAt("7")))
+        .mockResolvedValueOnce(ok())
+        .mockResolvedValueOnce(conflict)
+        .mockResolvedValueOnce(ok(yamlAt("8")));
+      const result = await apply();
+      expect(result).toMatchObject({ status: "drift", clusterYaml: yamlAt("8") });
+      if (result.status === "drift") {
+        expect(result.message).toContain("while Apply was running");
+      }
+    });
+
+    it("handles a conflict on the server dry-run the same way, without applying", async () => {
+      kubectl
+        .mockResolvedValueOnce(ok(yamlAt("7")))
+        .mockResolvedValueOnce(conflict)
+        .mockResolvedValueOnce(ok(yamlAt("8")));
+      const result = await apply();
+      expect(result.status).toBe("drift");
+      const calls = kubectl.mock.calls.map((call) => (call[0] as string[]).slice(0, 2).join(" "));
+      expect(calls).not.toContain("apply -f");
+    });
+
+    it("keeps kubectl's error when the object cannot be read again", async () => {
+      kubectl
+        .mockResolvedValueOnce(ok(yamlAt("7")))
+        .mockResolvedValueOnce(ok())
+        .mockResolvedValueOnce(conflict)
+        .mockResolvedValueOnce({ output: "", errors: "connection refused", code: 1 });
+      const result = await apply();
+      expect(result).toMatchObject({ status: "failed" });
+      if (result.status === "failed")
+        expect(result.error).toContain("the object has been modified");
+    });
+
+    it("is not triggered by other apply errors", async () => {
+      kubectl
+        .mockResolvedValueOnce(ok(yamlAt("7")))
+        .mockResolvedValueOnce(ok())
+        .mockResolvedValueOnce({ output: "", errors: "admission webhook denied", code: 1 });
+      const result = await apply();
+      expect(result.status).toBe("failed");
+      expect(kubectl).toHaveBeenCalledTimes(3);
+    });
+  });
+
   it("returns the dry-run error and does not apply", async () => {
     kubectl
       .mockResolvedValueOnce({ output: yamlAt("7"), errors: "", code: 0 })

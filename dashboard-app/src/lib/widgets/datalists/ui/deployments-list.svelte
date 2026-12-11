@@ -66,6 +66,8 @@
   import {
     checkYamlDrift,
     buildDriftMessage,
+    conflictDriftMessage,
+    isApplyConflict,
     manifestForApply,
     yamlAfterApply,
   } from "$features/pod-yaml-editor";
@@ -1429,6 +1431,31 @@
     setActiveWorkbenchTab(logsTabId);
   }
 
+  // 409 from the server: the object moved on after the read before Apply. Read it again and
+  // show the drift banner instead of kubectl's text; Reload or Rebase gives the editor that
+  // version. False when it is not a conflict or the object cannot be read: the caller shows
+  // the error as before.
+  async function showApplyConflictAsDrift(
+    tabId: string,
+    errorText: string,
+    getArgs: string[],
+    originalYaml: string,
+  ): Promise<boolean> {
+    if (!isApplyConflict(errorText)) return false;
+    const current = await kubectlRawArgsFront(getArgs, { clusterId: data.slug });
+    if (current.errors || current.code !== 0) return false;
+    const clusterYaml = current.output || "";
+    updateYamlTab(tabId, (value) => ({
+      ...value,
+      yamlSaving: false,
+      yamlDriftDetected: true,
+      yamlDriftMessage: conflictDriftMessage(originalYaml, clusterYaml),
+      yamlDriftClusterYaml: clusterYaml,
+      yamlError: null,
+    }));
+    return true;
+  }
+
   async function saveDeploymentYaml(tabId: string) {
     const tab = getYamlTab(tabId);
     if (!data?.slug || !tab) return;
@@ -1507,6 +1534,15 @@
         clusterId: data.slug,
       });
       if (response.errors || response.code !== 0) {
+        if (
+          await showApplyConflictAsDrift(
+            tabId,
+            response.errors,
+            latestArgs,
+            fresh.yamlOriginalText,
+          )
+        )
+          return;
         updateYamlTab(tabId, (value) => ({
           ...value,
           yamlError: formatApplyErrorMessage(
