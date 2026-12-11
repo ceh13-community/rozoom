@@ -46,7 +46,7 @@ function sidecar(stdout: string) {
 }
 
 const argvSent = () => sidecarMock.mock.calls.map((call) => call[1] as string[]);
-const NAME = "web --server=https://example.invalid --insecure-skip-tls-verify";
+const NAME = "web --kubeconfig=x";
 
 describe("kubectl arguments for a managed cluster", () => {
   beforeEach(() => {
@@ -59,21 +59,21 @@ describe("kubectl arguments for a managed cluster", () => {
     delete (window as unknown as Record<string, unknown>).__TAURI__;
   });
 
-  it("does not start kubectl when a value in the string form carries a connection flag", async () => {
+  it("does not start kubectl when a value in the string form carries a refused flag", async () => {
     const raw = await kubectlRawFront(`get service ${NAME} -n team-a -o json`, { clusterId: "c1" });
     const json = await kubectlJson(`get service ${NAME} -n team-a`, { clusterId: "c1" });
 
     expect(raw.code).toBe(1);
-    expect(raw.errors).toContain("--server");
+    expect(raw.errors).toContain("--kubeconfig");
     expect(typeof json).toBe("string");
     expect(sidecarMock).not.toHaveBeenCalled();
   });
 
-  it("does not start kubectl for an argument array with a connection flag before --", async () => {
+  it("does not start kubectl for an argument array with a refused flag before --", async () => {
     const result = await kubectlRawArgsFront(["get", "service", "--token=x"], { clusterId: "c1" });
     await expect(
-      kubectlStreamArgsFront(["get", "pods", "-w", "--server=x"], { clusterId: "c1" }),
-    ).rejects.toThrow("--server");
+      kubectlStreamArgsFront(["get", "pods", "-w", "--cache-dir=x"], { clusterId: "c1" }),
+    ).rejects.toThrow("--cache-dir");
 
     expect(result.code).toBe(1);
     expect(sidecarMock).not.toHaveBeenCalled();

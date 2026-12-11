@@ -8,7 +8,12 @@
  * `--field-selector`, `--raw`, ...) stay as they are: they act inside the connection the
  * kubeconfig defines.
  *
- * Only tokens before `--` are checked: kubectl reads everything after `--` as names.
+ * Only tokens before `--` are checked: kubectl reads everything after `--` as names. That
+ * holds only when `--` is not the value of the flag right before it (`-n --` gives the
+ * namespace the value `--` and goes on reading flags), so a `--` that follows a flag
+ * written without `=` is refused.
+ *
+ * kubectl also accepts `_` in place of `-` in flag names (`--proxy_url`).
  *
  * Global flags as listed by `kubectl options` (v1.37).
  */
@@ -75,8 +80,14 @@ const ALLOWED_GLOBAL_IN_ARRAY: ReadonlySet<string> = new Set([
 
 export type KubectlArgvForm = "string" | "array";
 
+const END_OF_FLAGS = "--";
+
+function isFlagWithoutValue(token: string): boolean {
+  return /^-{1,2}[A-Za-z]/.test(token) && !token.includes("=");
+}
+
 function flagName(token: string): string | null {
-  if (token.startsWith("--")) return token.split("=", 1)[0];
+  if (token.startsWith("--")) return token.split("=", 1)[0].replaceAll("_", "-");
   if (!token.startsWith("-") || token.length < 2) return null;
   const letters = token.slice(1).split("=", 1)[0];
   if (letters.length === 1) return SHORTHANDS[letters] ?? null;
@@ -90,8 +101,12 @@ function flagName(token: string): string | null {
  * arguments: a string split on whitespace, or an array of separate arguments.
  */
 export function refusedKubectlFlag(args: readonly string[], form: KubectlArgvForm): string | null {
+  let previous: string | null = null;
   for (const token of args) {
-    if (token === "--") return null;
+    if (token === END_OF_FLAGS) {
+      return previous !== null && isFlagWithoutValue(previous) ? END_OF_FLAGS : null;
+    }
+    previous = token;
     const name = flagName(token);
     if (!name || !GLOBAL_FLAGS.has(name) || ALLOWED_GLOBAL.has(name)) continue;
     if (form === "array" && ALLOWED_GLOBAL_IN_ARRAY.has(name)) continue;
@@ -101,5 +116,8 @@ export function refusedKubectlFlag(args: readonly string[], form: KubectlArgvFor
 }
 
 export function refusedKubectlFlagMessage(flag: string): string {
+  if (flag === END_OF_FLAGS) {
+    return "ROZOOM did not run this kubectl command: -- follows a flag that takes a value.";
+  }
   return `ROZOOM did not run this kubectl command: the flag ${flag} is not accepted for a managed cluster.`;
 }

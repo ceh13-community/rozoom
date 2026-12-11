@@ -49,17 +49,55 @@ describe("refusedKubectlFlag", () => {
     }
   });
 
-  it("checks a value split into several arguments, as the string form does", () => {
-    const name = "web --server=https://example.invalid --insecure-skip-tls-verify";
+  it("checks every token of a string split on whitespace", () => {
+    const name = "web --kubeconfig=x";
     expect(refusedKubectlFlag(split(`get service ${name} -n team-a -o json`), "string")).toBe(
-      "--server",
+      "--kubeconfig",
     );
   });
 
   it("reads everything after -- as names", () => {
     expect(
-      refusedKubectlFlag(["get", "role", "-n", "a", "--", "--server=x", "--token=y"], "array"),
+      refusedKubectlFlag(["get", "role", "-n", "a", "--", "--kubeconfig=x", "--token=y"], "array"),
     ).toBeNull();
+    expect(
+      refusedKubectlFlag(split("exec -n kube-system etcd-0 -- etcdctl --cluster"), "string"),
+    ).toBeNull();
+  });
+
+  it("refuses -- that is the value of the flag before it", () => {
+    for (const form of ["string", "array"] as const) {
+      for (const flag of ["-n", "--namespace", "-o", "--request-timeout"]) {
+        const args = ["get", "pods", flag, "--", "--kubeconfig=x"];
+        expect(refusedKubectlFlag(args, form), `${form} ${flag}`).toBe("--");
+      }
+      expect(refusedKubectlFlag(["get", "pods", "-n=a", "--", "x"], form)).toBeNull();
+      expect(refusedKubectlFlag(["--", "x"], form)).toBeNull();
+    }
+  });
+
+  it("refuses flags written with underscores, as kubectl reads them", () => {
+    const multiWord = [
+      "--as-group",
+      "--as-uid",
+      "--as-user-extra",
+      "--cache-dir",
+      "--certificate-authority",
+      "--client-certificate",
+      "--client-key",
+      "--insecure-skip-tls-verify",
+      "--log-flush-frequency",
+      "--profile-output",
+      "--proxy-url",
+      "--tls-server-name",
+    ];
+    for (const flag of multiWord) {
+      const underscored = `--${flag.slice(2).replaceAll("-", "_")}`;
+      for (const token of [underscored, `${underscored}=x`]) {
+        expect(refusedKubectlFlag(["get", "pods", token], "string"), token).toBe(flag);
+      }
+    }
+    expect(refusedKubectlFlag(["get", "pods", "--request_timeout=5s"], "string")).toBeNull();
   });
 
   it("allows impersonation, log verbosity and debug profiles only in an argument array", () => {
