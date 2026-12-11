@@ -316,21 +316,27 @@ describe("runKubeconform", () => {
     expect(spawned[0].kill).toHaveBeenCalledOnce();
     expect(files.size).toBe(0);
 
-    expect(await runKubeconform("kind: Pod\n", controller.signal)).toEqual({ status: "failed" });
+    expect(await runKubeconform("kind: Pod\n", controller.signal)).toEqual({ status: "aborted" });
     expect(spawned).toHaveLength(1);
     expect(writePrivateMock).toHaveBeenCalledOnce();
   });
 
   it("fails and leaves nothing behind when the tool cannot be started", async () => {
     spawnCliMock.mockRejectedValueOnce(new Error("program not found"));
-    expect(await runKubeconform("kind: Secret\n")).toEqual({ status: "failed" });
+    expect(await runKubeconform("kind: Secret\n")).toEqual({
+      status: "failed",
+      reason: "program not found",
+    });
     expect(files.size).toBe(0);
   });
 
   it("does not write the text or start anything in a build without kubeconform", async () => {
     bundled.kubeconform = false;
     expect(schemaCheckAvailable()).toBe(false);
-    expect(await runKubeconform("kind: Secret\n")).toEqual({ status: "failed" });
+    expect(await runKubeconform("kind: Secret\n")).toEqual({
+      status: "failed",
+      reason: "no kubeconform in this build",
+    });
     expect(writePrivateMock).not.toHaveBeenCalled();
     expect(spawnCliMock).not.toHaveBeenCalled();
     expect(files.size).toBe(0);
@@ -340,7 +346,7 @@ describe("runKubeconform", () => {
     writePrivateMock.mockImplementationOnce(() => {
       throw new Error("disk full");
     });
-    expect(await runKubeconform("kind: Pod\n")).toEqual({ status: "failed" });
+    expect(await runKubeconform("kind: Pod\n")).toEqual({ status: "failed", reason: "disk full" });
     expect(spawnCliMock).not.toHaveBeenCalled();
     expect(removeMock).toHaveBeenCalledOnce();
   });
