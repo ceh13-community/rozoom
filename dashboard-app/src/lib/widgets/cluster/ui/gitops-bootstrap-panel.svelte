@@ -27,6 +27,7 @@
   import MultiPaneWorkbench from "$shared/ui/multi-pane-workbench.svelte";
   import { CommandConsole, createConsoleSession } from "$shared/ui/command-console";
   import ResourceYamlSheet from "$widgets/datalists/ui/common/resource-yaml-sheet.svelte";
+  import { yamlApplyError } from "$widgets/datalists/ui/common/yaml-apply-guard";
   import {
     confirmWorkbenchTabClose,
     hasUnsavedYaml,
@@ -398,6 +399,11 @@
   async function previewApply(tabId: string) {
     const tab = yamlTabs.find((t) => t.id === tabId);
     if (!tab || !tab.yamlText.trim()) return;
+    const invalid = yamlApplyError(tab.yamlText);
+    if (invalid) {
+      updateTab(tabId, { error: invalid });
+      return;
+    }
     if (tab.resourceKey === "new") {
       void saveTab(tabId);
       return;
@@ -444,6 +450,11 @@
   async function saveTab(tabId: string) {
     const tab = yamlTabs.find((t) => t.id === tabId);
     if (!tab || !tab.yamlText.trim()) return;
+    const invalid = yamlApplyError(tab.yamlText);
+    if (invalid) {
+      updateTab(tabId, { error: invalid });
+      return;
+    }
     updateTab(tabId, { saving: true, error: null });
     const temp = await writeTabToTempFile(tab.yamlText);
     try {

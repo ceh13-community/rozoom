@@ -2,6 +2,7 @@
   import { parseKubeEvents } from "$shared/lib/kube-events";
   import { registerUnsavedWork } from "$shared/lib/unsaved-work";
   import { isLiveItemGone, pickLiveItem } from "./common/workload-details-model";
+  import { yamlApplyError } from "./common/yaml-apply-guard";
   import { createWorkbenchReveal } from "./common/workbench-reveal.svelte";
   import { provideListFreshness, watchStreamLive } from "./common/list-freshness-context.svelte";
   import { expandWorkbenchOnRealtimeSwitch } from "./common/realtime-expand.svelte";
@@ -1778,6 +1779,11 @@
   async function saveDaemonSetYaml(tabId: string) {
     const tab = getYamlTab(tabId);
     if (!data?.slug || !tab) return;
+    const invalid = yamlApplyError(tab.yamlText);
+    if (invalid) {
+      updateYamlTab(tabId, (current) => ({ ...current, yamlError: invalid }));
+      return;
+    }
 
     updateYamlTab(tabId, (current) => ({ ...current, yamlSaving: true, yamlError: null }));
     const relativePath = `tmp/daemonset-edit-${tab.target.namespace}-${tab.target.name}-${Date.now()}.yaml`;
