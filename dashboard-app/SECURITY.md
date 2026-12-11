@@ -32,9 +32,19 @@ ROZOOM is built with [Tauri v2](https://v2.tauri.app/), which provides process i
 | Helm repository hosts                                | When you add a repository or install a chart                                          | Chart downloads via the helm sidecar                               |
 | External web pages                                   | When you click an external link in the app                                            | The page opens in an app window                                    |
 | Trivy database hosts                                 | When you run a local Trivy scan, full-offline build                                   | The Trivy sidecar downloads its vulnerability database             |
+| `raw.githubusercontent.com`                          | Editing a Kubernetes manifest in the YAML editor, full-offline build                  | kubeconform gets the kind schema; see below                        |
 | `fonts.googleapis.com`, `fonts.gstatic.com`          | Every start, releases up to and including 0.26.0                                      | Removed in 0.26.1. No font was loaded                              |
 
 An exec plugin named in a kubeconfig is started by kubectl and makes its own connections.
+
+The YAML editor of the full-offline build checks manifests against the Kubernetes JSON schemas. Only
+documents whose API group is core, has no dot or ends in `.k8s.io` are checked; other custom
+resources, Helm values and YAML that is not a manifest cause no request. The request names the kind
+in lower case, the first label of its API group and the version; the manifest, its name and its
+namespace are not sent. A schema that exists is downloaded once per kind and app version and read
+from a disk cache afterwards. A kind without a published schema, such as a custom resource in a
+`.k8s.io` group (Gateway API, VolumeSnapshot) or a misspelt kind, is asked for again on every check,
+because the not-found answer is not cached.
 
 ### CLI tools (bundled sidecars)
 

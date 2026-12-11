@@ -5,6 +5,10 @@ import {
   checkIndentation,
   parseKubeconformOutput,
   kubeconformToDiagnostics,
+  schemaProblems,
+  findPathLine,
+  schemaCheckUnavailableDiagnostic,
+  schemaCheckTimedOutDiagnostic,
 } from "./yaml-lint";
 
 // ---------------------------------------------------------------------------
@@ -160,48 +164,260 @@ describe("checkIndentation", () => {
 });
 
 // ---------------------------------------------------------------------------
-// parseKubeconformOutput
+// kubeconform: real output of v0.8.0 for MANIFEST, captured from the bundled binary
 // ---------------------------------------------------------------------------
 
+const MANIFEST = `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  annotations:
+    example.com/note: 5
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      containers:
+      - image: nginx
+        name: web
+        ports:
+        - containerPort: 80
+        - containerPort: "x"
+      - name: sidecar
+        image: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  ports:
+  - port: http
+---
+apiVersion: example.com/v1
+kind: Widget
+metadata:
+  name: w1
+`;
+
+const KUBECONFORM_STDOUT = String.raw`{
+  "resources": [
+    {
+      "filename": "buffer.yaml",
+      "kind": "Service",
+      "name": "web",
+      "version": "v1",
+      "status": "statusInvalid",
+      "msg": "problem validating schema. Check JSON formatting: jsonschema validation failed with 'https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/master-standalone-strict/service-v1.json#' - at '/spec/ports/0/port': got string, want integer",
+      "validationErrors": [
+        {
+          "path": "/spec/ports/0/port",
+          "msg": "got string, want integer"
+        }
+      ]
+    },
+    {
+      "filename": "buffer.yaml",
+      "kind": "Deployment",
+      "name": "web",
+      "version": "apps/v1",
+      "status": "statusInvalid",
+      "msg": "problem validating schema. Check JSON formatting: jsonschema validation failed with 'https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/master-standalone-strict/deployment-apps-v1.json#' - at '/metadata/annotations/example.com~1note': got number, want null or string - at '/spec/template/spec/containers': validation failed   - at '/spec/template/spec/containers/0/ports/1/containerPort': got string, want integer   - at '/spec/template/spec/containers/1/image': got number, want null or string",
+      "validationErrors": [
+        {
+          "path": "/metadata/annotations/example.com/note",
+          "msg": "got number, want null or string"
+        },
+        {
+          "path": "/spec/template/spec/containers",
+          "msg": "validation failed"
+        }
+      ]
+    }
+  ]
+}`;
+
+const SCHEMA_URL =
+  "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/master-standalone-strict/deployment-apps-v1.json";
+
 describe("parseKubeconformOutput", () => {
-  it("parses VALID result", () => {
-    const output =
-      '{"filename":"test.yaml","kind":"Deployment","name":"web","version":"apps/v1","status":"VALID","msg":""}';
-    const result = parseKubeconformOutput(output);
-    expect(result).toHaveLength(1);
-    expect(result[0].status).toBe("VALID");
-    expect(result[0].kind).toBe("Deployment");
+  it("reads the single JSON object kubeconform prints and normalizes the statuses", () => {
+    const result = parseKubeconformOutput(KUBECONFORM_STDOUT);
+    expect(result.map((r) => [r.kind, r.name, r.status])).toEqual([
+      ["Service", "web", "INVALID"],
+      ["Deployment", "web", "INVALID"],
+    ]);
+    expect(result[1].msg).toContain("/spec/template/spec/containers/1/image");
   });
 
-  it("parses INVALID result", () => {
-    const output =
-      '{"filename":"test.yaml","kind":"Deployment","name":"web","version":"apps/v1","status":"INVALID","msg":"spec.replicas: Invalid type. Expected: integer, given: string"}';
-    const result = parseKubeconformOutput(output);
-    expect(result).toHaveLength(1);
-    expect(result[0].status).toBe("INVALID");
-    expect(result[0].msg).toContain("spec.replicas");
+  it("reads errors, and valid and skipped resources of a verbose run", () => {
+    const stdout = JSON.stringify({
+      resources: [
+        {
+          filename: "b.yaml",
+          kind: "Pod",
+          name: "p",
+          version: "v1",
+          status: "statusValid",
+          msg: "",
+        },
+        {
+          filename: "b.yaml",
+          kind: "Widget",
+          name: "w",
+          version: "x/v1",
+          status: "statusSkipped",
+          msg: "",
+        },
+        {
+          filename: "b.yaml",
+          kind: "",
+          name: "x",
+          version: "v1",
+          status: "statusError",
+          msg: "error while parsing: missing 'kind' key",
+        },
+      ],
+    });
+    expect(parseKubeconformOutput(stdout).map((r) => r.status)).toEqual([
+      "VALID",
+      "SKIPPED",
+      "ERROR",
+    ]);
   });
 
-  it("parses multiple lines", () => {
-    const output = [
-      '{"filename":"a.yaml","kind":"Pod","name":"p","version":"v1","status":"VALID","msg":""}',
-      '{"filename":"b.yaml","kind":"Foo","name":"f","version":"v1","status":"ERROR","msg":"could not find schema"}',
-    ].join("\n");
-    const result = parseKubeconformOutput(output);
-    expect(result).toHaveLength(2);
-  });
-
-  it("skips non-JSON lines", () => {
-    const output =
-      "some warning\n" +
-      '{"filename":"a.yaml","kind":"Pod","name":"p","version":"v1","status":"VALID","msg":""}';
-    const result = parseKubeconformOutput(output);
-    expect(result).toHaveLength(1);
-  });
-
-  it("returns empty for blank output", () => {
+  it("returns nothing for an all-valid run, blank output and text that is not the JSON object", () => {
+    expect(parseKubeconformOutput('{\n  "resources": []\n}\n')).toEqual([]);
     expect(parseKubeconformOutput("")).toEqual([]);
     expect(parseKubeconformOutput("  \n  ")).toEqual([]);
+    expect(parseKubeconformOutput("kubeconform: command not found")).toEqual([]);
+    expect(parseKubeconformOutput('{"resources": "none"}')).toEqual([]);
+    expect(
+      parseKubeconformOutput('{"resources": [null, {"status": 5}, {"status": "statusNew"}]}'),
+    ).toEqual([]);
+  });
+});
+
+describe("schemaProblems", () => {
+  it("lists every failed field and drops the parent that only says validation failed", () => {
+    const deployment = parseKubeconformOutput(KUBECONFORM_STDOUT)[1];
+    expect(schemaProblems(deployment.msg)).toEqual([
+      {
+        path: ["metadata", "annotations", "example.com/note"],
+        message: "got number, want null or string",
+      },
+      {
+        path: ["spec", "template", "spec", "containers", "0", "ports", "1", "containerPort"],
+        message: "got string, want integer",
+      },
+      {
+        path: ["spec", "template", "spec", "containers", "1", "image"],
+        message: "got number, want null or string",
+      },
+    ]);
+  });
+
+  it("keeps a lone validation failed and a message with quotes", () => {
+    expect(
+      schemaProblems(
+        `problem validating schema: failed with '${SCHEMA_URL}#' - at '/spec': validation failed`,
+      ),
+    ).toEqual([{ path: ["spec"], message: "validation failed" }]);
+    expect(
+      schemaProblems(
+        `failed with '${SCHEMA_URL}#' - at '/spec': additional properties 'replicaz' not allowed`,
+      ),
+    ).toEqual([{ path: ["spec"], message: "additional properties 'replicaz' not allowed" }]);
+    expect(schemaProblems(`failed with '${SCHEMA_URL}#' - at '': missing property 'kind'`)).toEqual(
+      [{ path: [], message: "missing property 'kind'" }],
+    );
+    expect(schemaProblems("error while parsing: missing 'kind' key")).toEqual([]);
+  });
+});
+
+describe("findPathLine", () => {
+  const lines = MANIFEST.split("\n");
+  const deployment = { start: 1, end: 23 };
+  const line = (path: string[], range = deployment) => findPathLine(lines, path, range);
+
+  it("walks keys", () => {
+    expect(line(["spec", "replicas"])).toBe(8);
+    expect(line(["metadata", "name"])).toBe(4);
+  });
+
+  it("walks a text with Windows line endings", () => {
+    const crlf = MANIFEST.split("\n").map((text) => `${text}\r`);
+    expect(findPathLine(crlf, ["spec", "replicas"], deployment)).toBe(8);
+    expect(
+      findPathLine(crlf, ["spec", "template", "spec", "containers", "0", "name"], deployment),
+    ).toBe(17);
+  });
+
+  it("walks list items that start at the indent of their key", () => {
+    expect(line(["spec", "template", "spec", "containers", "0", "image"])).toBe(16);
+    expect(line(["spec", "template", "spec", "containers", "0", "name"])).toBe(17);
+    expect(line(["spec", "template", "spec", "containers", "1", "name"])).toBe(21);
+    expect(line(["spec", "template", "spec", "containers", "1", "image"])).toBe(22);
+    expect(
+      line(["spec", "template", "spec", "containers", "0", "ports", "1", "containerPort"]),
+    ).toBe(20);
+    expect(line(["spec", "template", "spec", "containers", "1"])).toBe(21);
+  });
+
+  it("finds a key that contains a slash", () => {
+    expect(line(["metadata", "annotations", "example.com", "note"])).toBe(6);
+    expect(line(["metadata", "annotations", "example.com/note"])).toBe(6);
+  });
+
+  it("stays inside the given document", () => {
+    expect(line(["spec", "ports", "0", "port"], { start: 24, end: 30 })).toBe(30);
+    expect(line(["metadata", "name"], { start: 24, end: 30 })).toBe(27);
+  });
+
+  it("returns the deepest line it can reach", () => {
+    expect(line(["spec", "selector", "matchLabels", "app"])).toBe(10); // flow mapping
+    expect(line(["spec", "template", "spec", "containers", "7", "image"])).toBe(15);
+    expect(line(["spec", "nope"])).toBe(7);
+    expect(line(["nope"])).toBe(1);
+    expect(line([])).toBe(1);
+  });
+
+  it("walks list items indented under their key, quoted keys and comments", () => {
+    const text = [
+      "spec:",
+      "  # the volumes",
+      "  volumes:",
+      "    - name: a",
+      "      emptyDir: {}",
+      "",
+      "    - name: b",
+      '      "configMap":',
+      "        name: cm",
+      "  hostNetwork: yes",
+    ];
+    const whole = { start: 1, end: text.length };
+    expect(findPathLine(text, ["spec", "volumes", "1", "configMap", "name"], whole)).toBe(9);
+    expect(findPathLine(text, ["spec", "volumes", "0", "emptyDir"], whole)).toBe(5);
+    expect(findPathLine(text, ["spec", "hostNetwork"], whole)).toBe(10);
+  });
+
+  it("does not take a line of a text block or a URL item for a key", () => {
+    const text = [
+      "data:",
+      "  script: |",
+      "    port: 1",
+      "  port: 2",
+      "args:",
+      "- http://port: 3",
+      "- port: 4",
+    ];
+    const whole = { start: 1, end: text.length };
+    expect(findPathLine(text, ["data", "port"], whole)).toBe(4);
+    expect(findPathLine(text, ["args", "1", "port"], whole)).toBe(7);
   });
 });
 
@@ -210,71 +426,142 @@ describe("parseKubeconformOutput", () => {
 // ---------------------------------------------------------------------------
 
 describe("kubeconformToDiagnostics", () => {
-  it("skips VALID and SKIPPED results", () => {
-    const results = [
-      { filename: "", kind: "Pod", name: "p", version: "v1", status: "VALID" as const, msg: "" },
-      { filename: "", kind: "Foo", name: "f", version: "", status: "SKIPPED" as const, msg: "" },
-    ];
-    const doc = "apiVersion: v1\nkind: Pod\n";
-    const h = makeDocHelpers(doc);
-    expect(kubeconformToDiagnostics(results, doc, h.lineStart, h.lineLength, h.docLength)).toEqual(
-      [],
+  const h = makeDocHelpers(MANIFEST);
+  const diagnose = (results: ReturnType<typeof parseKubeconformOutput>) =>
+    kubeconformToDiagnostics(results, MANIFEST, h.lineStart, h.lineLength, h.docLength);
+  const lineOf = (from: number) => MANIFEST.slice(0, from).split("\n").length;
+
+  it("puts one warning on the line of every failed field, per document", () => {
+    const diags = diagnose(parseKubeconformOutput(KUBECONFORM_STDOUT));
+    expect(diags.map((d) => [lineOf(d.from), d.severity, d.message])).toEqual([
+      [30, "warning", "[kubeconform] spec.ports.0.port: got string, want integer"],
+      [
+        6,
+        "warning",
+        "[kubeconform] metadata.annotations.example.com/note: got number, want null or string",
+      ],
+      [
+        20,
+        "warning",
+        "[kubeconform] spec.template.spec.containers.0.ports.1.containerPort: got string, want integer",
+      ],
+      [
+        22,
+        "warning",
+        "[kubeconform] spec.template.spec.containers.1.image: got number, want null or string",
+      ],
+    ]);
+  });
+
+  it("points an unknown field at its own line and a missing one at the parent", () => {
+    const base = {
+      filename: "",
+      kind: "Deployment",
+      name: "web",
+      version: "apps/v1",
+      status: "INVALID" as const,
+    };
+    const diags = diagnose([
+      {
+        ...base,
+        msg: `failed with '${SCHEMA_URL}#' - at '/spec': additional properties 'replicas', 'selector' not allowed`,
+      },
+      {
+        ...base,
+        msg: `failed with '${SCHEMA_URL}#' - at '/spec/template/spec': missing property 'containers'`,
+      },
+    ]);
+    expect(diags.map((d) => [lineOf(d.from), d.message])).toEqual([
+      [8, "[kubeconform] spec: additional properties 'replicas', 'selector' not allowed"],
+      [9, "[kubeconform] spec: additional properties 'replicas', 'selector' not allowed"],
+      [14, "[kubeconform] spec.template.spec: missing property 'containers'"],
+    ]);
+  });
+
+  it("skips VALID and SKIPPED results and a kind without a schema", () => {
+    const base = { filename: "", name: "w1", version: "example.com/v1", msg: "" };
+    expect(
+      diagnose([
+        { ...base, kind: "Pod", status: "VALID" },
+        { ...base, kind: "Widget", status: "SKIPPED" },
+        { ...base, kind: "Widget", status: "ERROR", msg: "could not find schema for Widget" },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("says once that the check did not run when the schema cannot be downloaded", () => {
+    const msg = `failed downloading schema at ${SCHEMA_URL}: Get "${SCHEMA_URL}": dial tcp: lookup raw.githubusercontent.com: no such host`;
+    const base = { filename: "", name: "web", version: "v1", status: "ERROR" as const, msg };
+    const diags = diagnose([
+      { ...base, kind: "Deployment" },
+      { ...base, kind: "Service" },
+      { ...base, kind: "Deployment" },
+    ]);
+    expect(diags).toHaveLength(1);
+    expect(diags[0].severity).toBe("info");
+    expect(diags[0].from).toBe(0);
+    expect(diags[0].message).toBe(
+      "[kubeconform] Schema check did not run for Deployment, Service: the schema could not be downloaded",
     );
   });
 
-  it("creates diagnostic for INVALID result", () => {
-    const results = [
-      {
-        filename: "",
-        kind: "Deployment",
-        name: "web",
-        version: "apps/v1",
-        status: "INVALID" as const,
-        msg: "spec.replicas: Invalid type",
-      },
-    ];
-    const doc = "apiVersion: apps/v1\nkind: Deployment\nspec:\n  replicas: bad\n";
-    const h = makeDocHelpers(doc);
-    const diags = kubeconformToDiagnostics(results, doc, h.lineStart, h.lineLength, h.docLength);
-    expect(diags).toHaveLength(1);
-    expect(diags[0].severity).toBe("warning");
-    expect(diags[0].message).toContain("[kubeconform]");
-    expect(diags[0].message).toContain("spec.replicas");
+  it("turns every other way the schema could not be had into the same note, without the URL", () => {
+    for (const msg of [
+      `error while downloading schema at ${SCHEMA_URL} - received HTTP status 429`,
+      `error while downloading schema at ${SCHEMA_URL} - received HTTP status 403`,
+      `failed parsing schema from ${SCHEMA_URL}: unexpected EOF`,
+      "failed to write cache to disk: open /cache/x: permission denied",
+    ]) {
+      const diags = diagnose([
+        { filename: "", kind: "Service", name: "web", version: "v1", status: "ERROR", msg },
+      ]);
+      expect(
+        diags.map((d) => [d.severity, d.message]),
+        msg,
+      ).toEqual([
+        [
+          "info",
+          "[kubeconform] Schema check did not run for Service: the schema could not be downloaded",
+        ],
+      ]);
+    }
   });
 
-  it("locates field in document when possible", () => {
-    const results = [
+  it("reports any other error on the first line of its document", () => {
+    const diags = diagnose([
       {
         filename: "",
-        kind: "Deployment",
+        kind: "Service",
         name: "web",
-        version: "apps/v1",
-        status: "INVALID" as const,
-        msg: "spec.replicas: Invalid type",
-      },
-    ];
-    const doc = "apiVersion: apps/v1\nkind: Deployment\nspec:\n  replicas: bad\n";
-    const h = makeDocHelpers(doc);
-    const diags = kubeconformToDiagnostics(results, doc, h.lineStart, h.lineLength, h.docLength);
-    // Should point to line 4 (replicas)
-    expect(diags[0].from).toBe(h.lineStart(4));
-  });
-
-  it("falls back to line 1 for unknown fields", () => {
-    const results = [
-      {
-        filename: "",
-        kind: "Pod",
-        name: "p",
         version: "v1",
-        status: "ERROR" as const,
-        msg: "could not find schema for Pod",
+        status: "ERROR",
+        msg: "error while parsing: missing 'kind' key",
       },
-    ];
-    const doc = "apiVersion: v1\nkind: Pod\n";
-    const h = makeDocHelpers(doc);
-    const diags = kubeconformToDiagnostics(results, doc, h.lineStart, h.lineLength, h.docLength);
-    expect(diags).toHaveLength(1);
-    expect(diags[0].from).toBe(0);
+    ]);
+    expect(diags.map((d) => [lineOf(d.from), d.severity, d.message])).toEqual([
+      [24, "error", "[kubeconform] error while parsing: missing 'kind' key"],
+    ]);
+  });
+});
+
+describe("schemaCheckUnavailableDiagnostic", () => {
+  it("is one note on the first line, not a warning that looks like a finding", () => {
+    expect(schemaCheckUnavailableDiagnostic(19)).toEqual({
+      from: 0,
+      to: 19,
+      severity: "info",
+      message: "Schema check not available in this build",
+    });
+  });
+});
+
+describe("schemaCheckTimedOutDiagnostic", () => {
+  it("is one note on the first line that says the check was stopped", () => {
+    expect(schemaCheckTimedOutDiagnostic(5)).toEqual({
+      from: 0,
+      to: 5,
+      severity: "info",
+      message: "Schema check stopped: kubeconform did not answer in 20 s",
+    });
   });
 });

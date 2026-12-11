@@ -177,26 +177,100 @@ export type KubeconformDiagnostic = {
   msg: string;
 };
 
-export function parseKubeconformOutput(output: string): KubeconformDiagnostic[] {
-  if (!output.trim()) return [];
+const KUBECONFORM_STATUS: Record<string, KubeconformDiagnostic["status"] | undefined> = {
+  statusValid: "VALID",
+  statusInvalid: "INVALID",
+  statusError: "ERROR",
+  statusSkipped: "SKIPPED",
+};
+
+/**
+ * `kubeconform -output json` prints one object, `{"resources": [...]}`, with statuses
+ * spelled `statusInvalid`, `statusError`, ... Valid and skipped resources are listed only
+ * with `-verbose`.
+ */
+export function parseKubeconformOutput(stdout: string): KubeconformDiagnostic[] {
+  const start = stdout.indexOf("{");
+  if (start === -1) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout.slice(start));
+  } catch {
+    return [];
+  }
+  const resources = (parsed as { resources?: unknown } | null)?.resources;
+  if (!Array.isArray(resources)) return [];
+
   const results: KubeconformDiagnostic[] = [];
-  for (const line of output.split("\n")) {
-    if (!line.trim()) continue;
-    try {
-      const parsed = JSON.parse(line) as KubeconformDiagnostic;
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-      if (parsed.status) results.push(parsed);
-    } catch {
-      // non-JSON line, skip
-    }
+  for (const resource of resources as Array<Record<string, unknown> | null>) {
+    if (!resource || typeof resource.status !== "string") continue;
+    const status = KUBECONFORM_STATUS[resource.status];
+    if (!status) continue;
+    const text = (value: unknown) => (typeof value === "string" ? value : "");
+    results.push({
+      filename: text(resource.filename),
+      kind: text(resource.kind),
+      name: text(resource.name),
+      version: text(resource.version),
+      status,
+      msg: text(resource.msg),
+    });
   }
   return results;
 }
 
+export type SchemaProblem = {
+  /** Keys and list indexes from the document root; empty for the document itself. */
+  path: string[];
+  message: string;
+};
+
 /**
- * Convert kubeconform output into editor diagnostics.
- * Since kubeconform validates the whole document, errors point to line 1 by default.
- * We try to locate the relevant line by searching for the problematic field.
+ * An invalid resource carries every failed field in `msg`, as ` - at '<JSON pointer>': <text>`
+ * repeated. A parent that only says "validation failed" is dropped when a deeper entry
+ * names the field.
+ */
+export function schemaProblems(msg: string): SchemaProblem[] {
+  const problems: SchemaProblem[] = [];
+  for (const part of msg.split(/\s+- at '/).slice(1)) {
+    const end = part.indexOf("': ");
+    if (end === -1) continue;
+    const pointer = part.slice(0, end);
+    problems.push({
+      path: pointer
+        .split("/")
+        .slice(1)
+        .map((segment) => segment.replaceAll("~1", "/").replaceAll("~0", "~")),
+      message: part.slice(end + 3).trim(),
+    });
+  }
+  return problems.filter(
+    (problem) =>
+      problem.message !== "validation failed" ||
+      !problems.some(
+        (other) =>
+          other.path.length > problem.path.length &&
+          problem.path.every((segment, index) => other.path[index] === segment),
+      ),
+  );
+}
+
+/**
+ * kubeconform v0.8.0 (pkg/loader/http.go): every way the schema itself could not be had. The
+ * resource was not checked; that is a note, not a finding, and the URL stays out of it.
+ */
+const SCHEMA_NOT_LOADED = [
+  "failed downloading schema",
+  "error while downloading schema",
+  "failed parsing schema from",
+  "failed to write cache to disk",
+];
+const SCHEMA_NOT_FOUND = "could not find schema";
+
+/**
+ * Convert kubeconform results into editor diagnostics, one per failed field, on the line
+ * of that field. A schema that could not be fetched says nothing about the manifest: it
+ * becomes one note that the check did not run, not an error.
  */
 export function kubeconformToDiagnostics(
   results: KubeconformDiagnostic[],
@@ -207,65 +281,78 @@ export function kubeconformToDiagnostics(
 ): LintDiagnostic[] {
   const diagnostics: LintDiagnostic[] = [];
   const lines = doc.split("\n");
+  const notChecked: string[] = [];
 
-  for (const result of results) {
-    if (result.status === "VALID" || result.status === "SKIPPED") continue;
-
-    const msg = result.msg || "Schema validation failed";
-
-    // Try to extract field path from the error message
-    // Common patterns: "spec.replicas: Invalid type", "metadata.name is required"
-    const fieldMatch =
-      msg.match(
-        /(?:^|[\s:])([a-zA-Z][a-zA-Z0-9./_-]*?)(?:\s*:|:?\s+(?:Invalid|is required|must be|should be|not found|additional property))/i,
-      ) ??
-      msg.match(/additionalProperties '([^']+)'/i) ??
-      msg.match(/property "([^"]+)"/i);
-
-    // Find the document range for this result (multi-doc awareness)
-    const docRange = findDocumentRange(lines, result.kind, result.name);
-
-    let targetLine = docRange.start;
-    if (fieldMatch) {
-      const fieldPath = (fieldMatch[1] || fieldMatch[1]).split(".");
-
-      // Try nested path matching first
-      const nestedLine = findNestedFieldLine(lines, fieldPath, docRange);
-      if (nestedLine > 0) {
-        targetLine = nestedLine;
-      } else {
-        // Fallback: search for the last segment within document range
-        const searchKey = fieldPath[fieldPath.length - 1];
-        const escaped = searchKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        for (let i = docRange.start - 1; i < docRange.end && i < lines.length; i++) {
-          if (new RegExp(`^\\s*-?\\s*${escaped}\\s*:`).test(lines[i])) {
-            targetLine = i + 1;
-            break;
-          }
-        }
-      }
-    }
-
-    // For "is required" errors, point to the parent block
-    if (msg.includes("is required") && fieldMatch) {
-      const fieldPath = (fieldMatch[1] || fieldMatch[1]).split(".");
-      if (fieldPath.length > 1) {
-        const parentPath = fieldPath.slice(0, -1);
-        const parentLine = findNestedFieldLine(lines, parentPath, docRange);
-        if (parentLine > 0) targetLine = parentLine;
-      }
-    }
-
-    const pos = lineStart(targetLine);
+  const add = (line: number, severity: LintDiagnostic["severity"], message: string) => {
+    const pos = lineStart(line);
     diagnostics.push({
       from: pos,
       to: Math.min(pos + lineLength(pos), docLength),
-      severity: result.status === "INVALID" ? "warning" : "error",
-      message: `[kubeconform] ${msg}`,
+      severity,
+      message: `[kubeconform] ${message}`,
     });
+  };
+
+  for (const result of results) {
+    if (result.status === "VALID" || result.status === "SKIPPED") continue;
+    if (result.msg.startsWith(SCHEMA_NOT_FOUND)) continue;
+    if (SCHEMA_NOT_LOADED.some((prefix) => result.msg.startsWith(prefix))) {
+      notChecked.push(result.kind || "resource");
+      continue;
+    }
+
+    const docRange = findDocumentRange(lines, result.kind, result.name);
+    const problems = result.status === "INVALID" ? schemaProblems(result.msg) : [];
+    if (problems.length === 0) {
+      add(
+        docRange.start,
+        result.status === "INVALID" ? "warning" : "error",
+        result.msg || "Schema validation failed",
+      );
+      continue;
+    }
+
+    for (const problem of problems) {
+      // "additional properties 'a', 'b' not allowed" is reported at the parent: point at the keys.
+      const extra = /^additional properties? (.+) not allowed$/.exec(problem.message);
+      const targets = extra
+        ? [...extra[1].matchAll(/'([^']+)'/g)].map((match) => [...problem.path, match[1]])
+        : [problem.path];
+      for (const target of targets) {
+        add(
+          findPathLine(lines, target, docRange),
+          "warning",
+          problem.path.length > 0
+            ? `${problem.path.join(".")}: ${problem.message}`
+            : problem.message,
+        );
+      }
+    }
+  }
+
+  if (notChecked.length > 0) {
+    add(
+      1,
+      "info",
+      `Schema check did not run for ${[...new Set(notChecked)].join(", ")}: the schema could not be downloaded`,
+    );
   }
 
   return diagnostics;
+}
+
+export const SCHEMA_CHECK_UNAVAILABLE = "Schema check not available in this build";
+
+/** The one note a build without kubeconform shows instead of schema findings, on line 1. */
+export function schemaCheckUnavailableDiagnostic(firstLineLength: number): LintDiagnostic {
+  return { from: 0, to: firstLineLength, severity: "info", message: SCHEMA_CHECK_UNAVAILABLE };
+}
+
+export const SCHEMA_CHECK_TIMED_OUT = "Schema check stopped: kubeconform did not answer in 20 s";
+
+/** The note for a check that was stopped on its time limit, on line 1. */
+export function schemaCheckTimedOutDiagnostic(firstLineLength: number): LintDiagnostic {
+  return { from: 0, to: firstLineLength, severity: "info", message: SCHEMA_CHECK_TIMED_OUT };
 }
 
 // -- Kubeconform targeting helpers ------------------------------------------
@@ -313,56 +400,96 @@ function getDocRange(lines: string[], start: number): { start: number; end: numb
   return { start: start + 1, end }; // 1-based start
 }
 
+type YamlLine = {
+  index: number;
+  /** Column of the dash for a list item line, of the key otherwise. */
+  column: number;
+  isItem: boolean;
+  /** Column where the key starts: after "- " on a list item line. */
+  keyColumn: number;
+  key: string | null;
+};
+
+const YAML_LINE = /^( *)(- +)?(?:("[^"]*"|'[^']*'|[^\s#'"-][^:#]*?|-[^\s:][^:#]*?) *:(?:\s|$))?/;
+
+function readYamlLine(text: string, index: number): YamlLine | null {
+  if (/^\s*(#|$)/.test(text)) return null;
+  const match = YAML_LINE.exec(text);
+  if (!match) return null;
+  const column = match[1].length;
+  const dash = (match[2] as string | undefined) ?? "";
+  const rawKey = match[3] as string | undefined;
+  return {
+    index,
+    column,
+    isItem: dash.length > 0,
+    keyColumn: column + dash.length,
+    key: rawKey === undefined ? null : rawKey.replace(/^(["'])(.*)\1$/, "$2"),
+  };
+}
+
 /**
- * Walk the field path through YAML indentation to find the exact line.
- * Example: ["spec", "template", "spec", "containers"] walks indent levels.
+ * The line (1-based) of the field at `path` in a block-style document: keys and list
+ * indexes walked by indentation, the way kubectl prints YAML (a list may start at the
+ * indent of its key). When the walk cannot go deeper (flow style, a missing key) the
+ * deepest line found is returned, the start of the document at worst.
  */
-function findNestedFieldLine(
+export function findPathLine(
   lines: string[],
-  fieldPath: string[],
+  path: string[],
   docRange: { start: number; end: number },
 ): number {
-  if (fieldPath.length === 0) return 0;
-
-  let currentIndent = -1;
-  let pathIdx = 0;
-  const targetKey = fieldPath[pathIdx];
-  let escaped = escapeRegex(targetKey);
-
+  const all: YamlLine[] = [];
   for (let i = docRange.start - 1; i < docRange.end && i < lines.length; i++) {
-    const line = lines[i];
-    if (/^\s*(#|$)/.test(line) || /^---\s*$/.test(line)) continue;
-
-    const indent = line.match(/^(\s*)/)?.[1].length ?? 0;
-
-    // Skip lines at wrong indent level
-    if (currentIndent >= 0 && indent <= currentIndent && pathIdx > 0) {
-      // We went back to a parent level - might need to keep looking
-      // for another occurrence of the path root
-      if (indent < currentIndent) {
-        // Reset if we're at a sibling or parent of our current position
-        continue;
-      }
-    }
-
-    const keyMatch = line.match(/^\s*-?\s*([\w./$@~-]+)\s*:/);
-    if (!keyMatch) continue;
-
-    const key = keyMatch[1];
-    const expectedIndent = currentIndent < 0 ? indent : currentIndent + 2;
-
-    // Allow some flexibility in indentation (2 or more deeper)
-    if (key === fieldPath[pathIdx] && (currentIndent < 0 || indent >= expectedIndent)) {
-      if (pathIdx === fieldPath.length - 1) {
-        return i + 1; // Found the target - return 1-based line
-      }
-      currentIndent = indent;
-      pathIdx++;
-      escaped = escapeRegex(fieldPath[pathIdx]); // eslint-disable-line @typescript-eslint/no-unused-vars
-    }
+    if (/^(---|\.\.\.)\s*$/.test(lines[i])) continue;
+    const line = readYamlLine(lines[i], i);
+    if (line) all.push(line);
   }
 
-  return 0;
+  let found = docRange.start;
+  let block = all;
+  let rest = path;
+
+  while (rest.length > 0 && block.length > 0) {
+    const first = block[0];
+
+    if (first.isItem && /^\d+$/.test(rest[0])) {
+      const starts = block.filter((line) => line.isItem && line.column === first.column);
+      const start = starts.at(Number(rest[0]));
+      if (!start) break;
+      const next = starts[starts.indexOf(start) + 1] as YamlLine | undefined;
+      const item = block.filter(
+        (line) => line.index >= start.index && (!next || line.index < next.index),
+      );
+      found = start.index + 1;
+      rest = rest.slice(1);
+      // The item's own mapping starts on the dash line: continue in it as a mapping.
+      block = [{ ...start, isItem: false, column: start.keyColumn }, ...item.slice(1)];
+      continue;
+    }
+
+    // A key may itself contain "/" (annotations): try the longest join first.
+    const keyColumn = first.keyColumn;
+    let matched: YamlLine | undefined;
+    let used = 0;
+    for (let take = rest.length; take >= 1 && !matched; take--) {
+      const key = rest.slice(0, take).join("/");
+      matched = block.find((line) => line.keyColumn === keyColumn && line.key === key);
+      used = take;
+    }
+    if (!matched) break;
+    const keyLine = matched;
+    found = keyLine.index + 1;
+    rest = rest.slice(used);
+
+    const after = block.filter((line) => line.index > keyLine.index);
+    const end = after.findIndex(
+      (line) => line.column < keyColumn || (line.column === keyColumn && !line.isItem),
+    );
+    block = end === -1 ? after : after.slice(0, end);
+  }
+
+  return found;
 }
 
 function escapeRegex(s: string): string {
