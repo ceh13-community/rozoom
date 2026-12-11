@@ -462,78 +462,8 @@ export async function getAllPods(clusterId: string) {
   return Array.isArray((raw as Pods).items) ? (raw as Pods).items : [];
 }
 
-export async function getPods(slug: string, clusterId: string, namespace?: string) {
-  if (namespace && namespace !== "all")
-    return (await kubectlJson(`get pods -n ${namespace} --context=${slug}`, {
-      clusterId,
-    })) as Pods;
-
-  return (await kubectlJson(`get pods --all-namespaces --context=${slug}`, {
-    clusterId,
-  })) as Pods;
-}
-
 export async function getDeployments(clusterId: string) {
   return (await kubectlJson(`get deployments`, {
     clusterId,
   })) as Deployments;
-}
-
-export async function getStatefulSets(slug: string, clusterId: string, namespace?: string) {
-  if (namespace && namespace !== "all")
-    return (await kubectlJson(`get statefulsets -n ${namespace} --context=${slug}`, {
-      clusterId,
-    })) as ClusterItemsData;
-
-  return (await kubectlJson(`get statefulsets --all-namespaces --context=${slug}`, {
-    clusterId,
-  })) as ClusterItemsData;
-}
-
-export async function getReplicaSets(slug: string, clusterId: string, namespace?: string) {
-  if (namespace && namespace !== "all")
-    return (await kubectlJson(`get replicasets -n ${namespace} --context=${slug}`, {
-      clusterId,
-    })) as ClusterItemsData;
-
-  return (await kubectlJson(`get replicasets --all-namespaces --context=${slug}`, {
-    clusterId,
-  })) as ClusterItemsData;
-}
-
-export async function getReplicationControllers(
-  slug: string,
-  clusterId: string,
-  namespace?: string,
-) {
-  if (namespace && namespace !== "all")
-    return (await kubectlJson(`get replicationcontrollers -n ${namespace} --context=${slug}`, {
-      clusterId,
-    })) as ClusterItemsData;
-
-  return (await kubectlJson(`get replicationcontrollers --all-namespaces --context=${slug}`, {
-    clusterId,
-  })) as ClusterItemsData;
-}
-
-export async function getJobs(slug: string, clusterId: string, namespace?: string) {
-  if (namespace && namespace !== "all")
-    return (await kubectlJson(`get jobs -n ${namespace} --context=${slug}`, {
-      clusterId,
-    })) as ClusterItemsData;
-
-  return (await kubectlJson(`get jobs --all-namespaces --context=${slug}`, {
-    clusterId,
-  })) as ClusterItemsData;
-}
-
-export async function getCronJobs(slug: string, clusterId: string, namespace?: string) {
-  if (namespace && namespace !== "all")
-    return (await kubectlJson(`get cronjobs -n ${namespace} --context=${slug}`, {
-      clusterId,
-    })) as ClusterItemsData;
-
-  return (await kubectlJson(`get cronjobs --all-namespaces --context=${slug}`, {
-    clusterId,
-  })) as ClusterItemsData;
 }

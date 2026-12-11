@@ -19,7 +19,8 @@ import {
   startKubectlMutation,
 } from "$shared/lib/action-log";
 import { buildReadOnlyBlockedResult, checkKubectlReadOnly } from "$shared/lib/readonly-guard";
-import { withJsonOutput } from "./kubectl-json-output";
+import { withJsonOutput, withJsonOutputArgs } from "./kubectl-json-output";
+import { refusedKubectlFlag, refusedKubectlFlagMessage } from "./kubectl-argv-guard";
 import { trackCoreAction } from "$shared/analytics/wau-c";
 import { reportKubectlOutcome } from "$shared/model/cluster-connectivity";
 
@@ -309,8 +310,18 @@ export function resetKubectlExecutionBudget() {
 function withReadRequestTimeout(args: string[]) {
   if (args[0] !== "get") return args;
   if (isWatchCommand(args)) return args;
-  if (args.some((arg) => arg.startsWith("--request-timeout="))) return args;
-  return [...args, DEFAULT_READ_REQUEST_TIMEOUT];
+  const end = args.indexOf("--");
+  const flags = end < 0 ? args : args.slice(0, end);
+  if (flags.some((arg) => arg.startsWith("--request-timeout"))) return args;
+  // Before `--`: after it kubectl would read the flag as one more name.
+  if (end < 0) return [...args, DEFAULT_READ_REQUEST_TIMEOUT];
+  return [...args.slice(0, end), DEFAULT_READ_REQUEST_TIMEOUT, ...args.slice(end)];
+}
+
+function refusedResult(flag: string, clusterId?: string) {
+  const message = refusedKubectlFlagMessage(flag);
+  void logKubectlErrorThrottled(`${message} (cluster ${clusterId ?? "none"})`);
+  return { output: "", errors: message, code: 1 };
 }
 
 async function logKubectlErrorThrottled(message: string) {
@@ -413,6 +424,8 @@ export async function kubectlRawFront(
   options?: KubectlOptions,
 ): Promise<{ output: string; errors: string; code?: number }> {
   const userArgs = args.trim().split(/\s+/);
+  const refused = refusedKubectlFlag(userArgs, "string");
+  if (refused) return refusedResult(refused, options?.clusterId);
   const readOnlyCheck = checkKubectlReadOnly(options?.clusterId, userArgs);
   if (readOnlyCheck.blocked) {
     if (isMutatingKubectlCommand(userArgs)) {
@@ -515,6 +528,10 @@ export async function kubectlRawArgsFront(
   args: string[],
   options?: KubectlOptions,
 ): Promise<KubectlRawResult> {
+  // With a clusterId kubectl runs on the cluster's own kubeconfig; without one (the cluster
+  // manager reading the user's kubeconfig) the caller chooses the context itself.
+  const refused = options?.clusterId ? refusedKubectlFlag(args, "array") : null;
+  if (refused) return refusedResult(refused, options?.clusterId);
   const readOnlyCheck = checkKubectlReadOnly(options?.clusterId, args);
   if (readOnlyCheck.blocked) {
     if (isMutatingKubectlCommand(args)) {
@@ -677,6 +694,31 @@ export async function kubectlJson<T = unknown>(
   }
 }
 
+/**
+ * kubectlJson for an argument array. Values from the cluster or from the user go after
+ * `--`, each as one argument, so kubectl reads them as names only.
+ */
+export async function kubectlJsonArgs<T = unknown>(
+  args: string[],
+  options?: KubectlOptions,
+): Promise<T | string> {
+  const result = await kubectlRawArgsFront(withJsonOutputArgs(args), options);
+  const label = args.join(" ");
+  if (result.errors.length > 0) {
+    if (!isExpectedClusterProbeError(result.errors)) {
+      await logError(`Failed to execute kubectl command "${label}": ${result.errors}`);
+    }
+    return result.errors;
+  }
+  try {
+    return JSON.parse(result.output) as T;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Unknown JSON parse error";
+    await logError(`Failed to parse kubectl JSON output for "${label}": ${msg}`);
+    return `Failed to parse kubectl JSON output for "${label}": ${msg}`;
+  }
+}
+
 type KubectlStreamHandlers = {
   onStdoutData?: (chunk: string) => void;
   onStderrData?: (chunk: string) => void;
@@ -694,6 +736,8 @@ export async function kubectlStreamArgsFront(
   options?: KubectlOptions,
   handlers: KubectlStreamHandlers = {},
 ): Promise<KubectlStreamProcess> {
+  const refused = options?.clusterId ? refusedKubectlFlag(args, "array") : null;
+  if (refused) throw new Error(refusedKubectlFlagMessage(refused));
   const readOnlyCheck = checkKubectlReadOnly(options?.clusterId, args);
   if (readOnlyCheck.blocked) {
     throw new Error(
