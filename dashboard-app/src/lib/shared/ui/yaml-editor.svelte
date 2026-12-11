@@ -54,6 +54,7 @@
     kubeconformToDiagnostics,
     schemaCheckUnavailableDiagnostic,
     schemaCheckTimedOutDiagnostic,
+    schemaCheckFailedDiagnostic,
   } from "./yaml-lint";
   import {
     getYamlPathAtOffset,
@@ -793,7 +794,10 @@
 
     const run = await runKubeconform(input, signal);
     if (run.status === "timeout") return [schemaCheckTimedOutDiagnostic(text.line(1).length)];
-    // aborted - a newer check replaces it; failed - the check could not run
+    if (run.status === "failed") {
+      return [schemaCheckFailedDiagnostic(text.line(1).length, run.reason)];
+    }
+    // aborted - a newer check replaces it
     if (run.status !== "done") return [];
 
     const invalid = parseKubeconformOutput(run.stdout).filter(
