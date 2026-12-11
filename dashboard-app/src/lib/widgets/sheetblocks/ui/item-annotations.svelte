@@ -2,6 +2,7 @@
   import { writable } from "svelte/store";
   import { ChevronDown, ChevronUp } from "$shared/ui/icons";
   import * as Table from "$shared/ui/table";
+  import { formatMetadataValue } from "$shared/lib/metadata-value-format";
 
   export let selectedItem;
 
@@ -36,7 +37,19 @@
     </Table.Cell>
     <Table.Cell>
       {#if $expandedFields.has("annotations")}
-        <pre>{JSON.stringify(selectedItem.metadata.annotations, null, 2)}</pre>
+        <div class="space-y-1 font-mono text-xs">
+          {#each Object.entries(selectedItem.metadata.annotations) as [key, value] (key)}
+            {@const formatted = formatMetadataValue(value)}
+            <div class="break-all">
+              <span class="font-medium">{key}:</span>
+              {#if formatted.json}
+                <pre class="mt-1 whitespace-pre-wrap break-all">{formatted.text}</pre>
+              {:else}
+                {formatted.text}
+              {/if}
+            </div>
+          {/each}
+        </div>
       {:else}
         {Object.keys(selectedItem.metadata.annotations).length}
       {/if}
