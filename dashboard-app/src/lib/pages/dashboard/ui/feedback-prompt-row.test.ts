@@ -9,6 +9,7 @@ const { openExternalUrl } = vi.hoisted(() => ({
 vi.mock("$shared/api/in-app-browser", () => ({ openExternalUrl }));
 
 import FeedbackPromptRow from "./feedback-prompt-row.svelte";
+import { PRIVACY_POLICY_LABEL, PRIVACY_POLICY_URL } from "$shared/analytics/telemetry-copy";
 import { noteFirstCleanDiagnostic, resetFeedbackPromptForTests } from "$shared/lib/feedback-prompt";
 
 describe("feedback prompt row", () => {
@@ -69,6 +70,25 @@ describe("feedback prompt row", () => {
     await waitFor(() => expect(screen.queryByRole("region", { name: "Feedback" })).toBeNull());
   });
 
+  it("links the privacy notice in both states, outside the live region, before Close", async () => {
+    render(FeedbackPromptRow);
+    noteFirstCleanDiagnostic();
+    const row = await screen.findByRole("region", { name: "Feedback" });
+    const check = () => {
+      // The same link as the consent window: label and address come from one place.
+      const link = screen.getByRole("link", { name: PRIVACY_POLICY_LABEL });
+      expect(link).toHaveAttribute("href", PRIVACY_POLICY_URL);
+      expect(row.querySelector("[aria-live=polite]")?.contains(link)).toBe(false);
+      const close = screen.getByRole("button", { name: "Close" });
+      expect(link.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(link.parentElement).toHaveClass("whitespace-nowrap");
+      expect(link.parentElement).toHaveTextContent(/^\.\s*Privacy/);
+    };
+    check();
+    await fireEvent.click(screen.getByRole("button", { name: "Write to us" }));
+    check();
+  });
+
   it("Close hides the row and sends nothing", async () => {
     render(FeedbackPromptRow);
     noteFirstCleanDiagnostic();
@@ -113,7 +133,9 @@ describe("feedback prompt wiring", () => {
         ...read(file).matchAll(/\bfrom\s+["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']/g),
       ].map((m) => m[1] ?? m[2]);
       expect(modules.length).toBeGreaterThan(0);
-      expect(modules.join("\n")).not.toMatch(/analytics|posthog|consent/i);
+      // The privacy notice link is the one allowed module from that folder: a plain link.
+      const others = modules.filter((m) => m !== "$shared/analytics/privacy-policy-link.svelte");
+      expect(others.join("\n")).not.toMatch(/analytics|posthog|consent/i);
     }
   });
 });
