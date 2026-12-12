@@ -51,6 +51,7 @@
   import ConnectivityBadge from "./connectivity/connectivity-badge.svelte";
   import { resetUnreachableEntries } from "$features/check-health/model/feature-capability-cache";
   import { trackFirstDiagnosticRendered } from "$shared/analytics/wau-c";
+  import { noteFirstCleanDiagnostic } from "$shared/lib/feedback-prompt";
   import { maybePromptTelemetryConsent } from "$shared/analytics/telemetry-consent";
   import MetricsStatus from "./metrics-status.svelte";
   import DeploymentsCount from "./deployments-count.svelte";
@@ -364,6 +365,12 @@
     $clusterConnectivity[cluster.uuid] ?? getClusterConnectivity(cluster.uuid),
   );
   const disconnected = $derived(isClusterDisconnected(connectivity));
+  // "What was unclear?" on the Fleet page: the first check without errors on a cluster that
+  // answers. Linter off leaves lastCheck empty, so no row either. Not tied to analytics.
+  $effect(() => {
+    if (!lastCheck || "errors" in lastCheck || disconnected) return;
+    noteFirstCleanDiagnostic();
+  });
   const connectivityTitle = $derived(
     connectivity.state === "auth-expired" ? "Auth expired" : "Cluster unreachable",
   );
