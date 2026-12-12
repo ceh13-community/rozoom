@@ -55,8 +55,16 @@
       "deb",
       "rpm"
     ],
+    "category": "DeveloperTool",
+    "shortDescription": "Desktop Kubernetes fleet IDE",
+    "longDescription": "ROZOOM is a desktop Kubernetes fleet IDE: clusters, workloads, YAML editing and health checks in one app, with kubectl and helm bundled.",
+    "license": "Apache-2.0 AND MIT AND BSD-2-Clause AND ICU AND curl AND GPL-3.0-only",
+    "homepage": "https://rozoom.app",
     "linux": {
       "deb": {
+        "desktopTemplate": "desktop-template.desktop"
+      },
+      "rpm": {
         "desktopTemplate": "desktop-template.desktop"
       }
     },

@@ -43,6 +43,14 @@ if [[ -z "${PAYLOAD_DIR}" ]]; then
   exit 1
 fi
 
+# License field: ROZOOM plus the licenses of the bundled tools (tauri.conf.json bundle.license).
+# The slim build bundles only kubectl and helm, both Apache-2.0 like ROZOOM itself.
+if [[ -e "${PAYLOAD_DIR}/usr/bin/rozoom-doggo" ]]; then
+  PACKAGE_LICENSE="$(node -p "require('${ROOT_DIR}/src-tauri/tauri.conf.json').bundle.license")"
+else
+  PACKAGE_LICENSE="Apache-2.0"
+fi
+
 rm -rf "${TOPDIR}"
 mkdir -p "${TOPDIR}/BUILD" "${TOPDIR}/BUILDROOT" "${TOPDIR}/RPMS" "${TOPDIR}/SOURCES" "${TOPDIR}/SPECS" "${TOPDIR}/SRPMS"
 mkdir -p "${RPM_BUNDLE_DIR}"
@@ -54,14 +62,14 @@ cat >"${SPECFILE}" <<EOF
 Name: ${PACKAGE_NAME}
 Version: ${VERSION}
 Release: ${RELEASE}%{?dist}
-Summary: ${PRODUCT_NAME}
-License: MIT
+Summary: Desktop Kubernetes fleet IDE
+License: ${PACKAGE_LICENSE}
 BuildArch: ${ARCH}
 AutoReq: yes
 AutoProv: no
 
 %description
-Desktop Kubernetes operator tooling built with Tauri.
+ROZOOM is a desktop Kubernetes fleet IDE: clusters, workloads, YAML editing and health checks in one app, with kubectl and helm bundled.
 
 %prep
 

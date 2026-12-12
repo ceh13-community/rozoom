@@ -6,6 +6,7 @@
     }
   },
   "bundle": {
+    "license": "Apache-2.0",
     "externalBin": ["binaries/rozoom-kubectl", "binaries/rozoom-helm"],
     "resources": {
       "binaries/aws-dist": null,
