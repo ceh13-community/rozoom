@@ -107,9 +107,13 @@ describe("feedback prompt wiring", () => {
 
   it("the row does not depend on analytics", () => {
     for (const file of ["../../../shared/lib/feedback-prompt.ts", "./feedback-prompt-row.svelte"]) {
-      const imports = read(file).match(/^\s*import .*$/gm) ?? [];
-      expect(imports.length).toBeGreaterThan(0);
-      expect(imports.join("\n")).not.toMatch(/analytics|posthog|consent/i);
+      // Whole file, not the first line of each import: a multi-line import keeps its
+      // module path on the last line.
+      const modules = [
+        ...read(file).matchAll(/\bfrom\s+["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']/g),
+      ].map((m) => m[1] ?? m[2]);
+      expect(modules.length).toBeGreaterThan(0);
+      expect(modules.join("\n")).not.toMatch(/analytics|posthog|consent/i);
     }
   });
 });
