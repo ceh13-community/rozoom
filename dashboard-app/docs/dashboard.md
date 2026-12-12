@@ -11,6 +11,7 @@ capacity metrics, security posture, and configuration drift.
 
 | Control                    | Description                                                                                                          |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| **Connect cluster** (Plus) | Next to the page title. Opens Cluster Manager with the Connect Cluster wizard expanded and focused                   |
 | **Search**                 | Filter clusters by name                                                                                              |
 | **Compact / Detailed**     | Toggle card density. Compact for fleet overview, detailed for full diagnostics                                       |
 | **List / Grid**            | Layout switch. Grid uses virtual scrolling for 20+ clusters                                                          |

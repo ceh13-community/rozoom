@@ -68,4 +68,15 @@ describe("dashboard page loading contract", () => {
     );
     expect(source).toContain('await setCache("health_checks", healthChecks);');
   });
+
+  it("offers Connect cluster in the header row when clusters are listed", () => {
+    const header = source.slice(
+      source.indexOf("{#if clusters.length}"),
+      source.indexOf("{#if showDashboardInfo}"),
+    );
+    expect(header).toContain("Available Kubernetes Clusters");
+    expect(header).toContain("onclick={() => goto(CONNECT_CLUSTER_HREF)}");
+    expect(header).toMatch(/<Plus [^>]*\/>\s*Connect cluster\s*<\/Button>/);
+    expect(header).not.toMatch(/<Button[^>]*variant=/);
+  });
 });
