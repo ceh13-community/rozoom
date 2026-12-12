@@ -23,6 +23,7 @@ pub const LOG_FILE_NAME: &str = "logs.log";
 pub const MENU_OPEN_LOGS_FOLDER: &str = "help-open-logs-folder";
 pub const MENU_DOCUMENTATION: &str = "help-documentation";
 pub const MENU_KEYBOARD_SHORTCUTS: &str = "help-keyboard-shortcuts";
+pub const MENU_EMAIL_FEEDBACK: &str = "help-email-feedback";
 pub const MENU_REPORT_ISSUE: &str = "help-report-issue";
 pub const MENU_CHECK_FOR_UPDATES: &str = "help-check-for-updates";
 pub const MENU_ABOUT_TEAM: &str = "help-about-team";
@@ -31,6 +32,7 @@ pub const MENU_ABOUT_TEAM: &str = "help-about-team";
 pub const HELP_MENU_EVENT: &str = "help-menu";
 const DOCUMENTATION_URL: &str = "https://rozoom.app/docs";
 const REPORT_ISSUE_URL: &str = "https://github.com/ceh13-community/rozoom/discussions";
+const FEEDBACK_EMAIL: &str = "feedback@rozoom.app";
 
 /// Upper bound on how much of the log we read back for the clipboard. The
 /// active file can be up to 5 MB (see `max_file_size` in main.rs); the last
@@ -113,7 +115,11 @@ pub fn install_help_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let documentation = MenuItemBuilder::with_id(MENU_DOCUMENTATION, "Documentation").build(app)?;
     let shortcuts =
         MenuItemBuilder::with_id(MENU_KEYBOARD_SHORTCUTS, "Keyboard Shortcuts").build(app)?;
-    let report = MenuItemBuilder::with_id(MENU_REPORT_ISSUE, "Report an Issue").build(app)?;
+    // Private next to public, so nobody posts something private to Discussions by mistake.
+    let email_feedback =
+        MenuItemBuilder::with_id(MENU_EMAIL_FEEDBACK, "Email Feedback (Private)...").build(app)?;
+    let report =
+        MenuItemBuilder::with_id(MENU_REPORT_ISSUE, "Report an Issue (Public)").build(app)?;
     let about_team = MenuItemBuilder::with_id(MENU_ABOUT_TEAM, "About the team").build(app)?;
     let updates =
         MenuItemBuilder::with_id(MENU_CHECK_FOR_UPDATES, "Check for Updates").build(app)?;
@@ -122,6 +128,7 @@ pub fn install_help_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let builder = SubmenuBuilder::new(app, "Help")
         .item(&documentation)
         .item(&shortcuts)
+        .item(&email_feedback)
         .item(&report)
         .separator()
         .item(&updates)
@@ -193,6 +200,7 @@ fn about_metadata<R: Runtime>(app: &AppHandle<R>) -> tauri::menu::AboutMetadata<
 #[derive(Debug, PartialEq, Eq)]
 pub enum HelpAction {
     OpenUrl(&'static str),
+    EmailFeedback,
     Webview(&'static str),
     OpenLogsFolder,
 }
@@ -200,12 +208,38 @@ pub enum HelpAction {
 pub fn help_action(id: &str) -> Option<HelpAction> {
     match id {
         MENU_DOCUMENTATION => Some(HelpAction::OpenUrl(DOCUMENTATION_URL)),
+        MENU_EMAIL_FEEDBACK => Some(HelpAction::EmailFeedback),
         MENU_REPORT_ISSUE => Some(HelpAction::OpenUrl(REPORT_ISSUE_URL)),
         MENU_KEYBOARD_SHORTCUTS => Some(HelpAction::Webview("keyboard-shortcuts")),
         MENU_CHECK_FOR_UPDATES => Some(HelpAction::Webview("check-for-updates")),
         MENU_ABOUT_TEAM => Some(HelpAction::Webview("about-team")),
         MENU_OPEN_LOGS_FOLDER => Some(HelpAction::OpenLogsFolder),
         _ => None,
+    }
+}
+
+/// Same address and subject as the "What was unclear?" row on the Fleet page
+/// (shared/lib/feedback-prompt.ts): version and OS only, no body.
+pub fn feedback_mailto(version: &str, os: &str) -> String {
+    let subject = format!("ROZOOM feedback - {version} - {os}");
+    let encoded: String = subject
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect();
+    format!("mailto:{FEEDBACK_EMAIL}?subject={encoded}")
+}
+
+pub fn os_label(os: &str) -> &'static str {
+    match os {
+        "linux" => "Linux",
+        "macos" => "macOS",
+        "windows" => "Windows",
+        _ => "unknown OS",
     }
 }
 
@@ -218,6 +252,16 @@ pub fn handle_menu_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
             .opener()
             .open_url(url, None::<&str>)
             .map_err(|e| e.to_string()),
+        HelpAction::EmailFeedback => app
+            .opener()
+            .open_url(
+                feedback_mailto(
+                    &app.package_info().version.to_string(),
+                    os_label(std::env::consts::OS),
+                ),
+                None::<&str>,
+            )
+            .map_err(|e| e.to_string()),
         HelpAction::Webview(what) => app.emit(HELP_MENU_EVENT, what).map_err(|e| e.to_string()),
         HelpAction::OpenLogsFolder => open_logs_folder_inner(app),
     };
@@ -228,7 +272,7 @@ pub fn handle_menu_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
 
 #[cfg(test)]
 mod tests {
-    use super::{help_action, keeps_app_menu, tail_lines, HelpAction};
+    use super::{feedback_mailto, help_action, keeps_app_menu, os_label, tail_lines, HelpAction};
 
     #[test]
     fn every_help_item_has_an_action() {
@@ -258,7 +302,22 @@ mod tests {
             help_action("help-open-logs-folder"),
             Some(HelpAction::OpenLogsFolder)
         );
+        assert_eq!(
+            help_action("help-email-feedback"),
+            Some(HelpAction::EmailFeedback)
+        );
         assert_eq!(help_action("something-else"), None);
+    }
+
+    #[test]
+    fn feedback_mail_carries_only_version_and_os() {
+        assert_eq!(
+            feedback_mailto("0.27.0", os_label("linux")),
+            "mailto:feedback@rozoom.app?subject=ROZOOM%20feedback%20-%200.27.0%20-%20Linux"
+        );
+        assert_eq!(os_label("macos"), "macOS");
+        assert_eq!(os_label("windows"), "Windows");
+        assert_eq!(os_label("freebsd"), "unknown OS");
     }
 
     #[test]
