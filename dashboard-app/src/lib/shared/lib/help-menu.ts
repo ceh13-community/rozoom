@@ -1,3 +1,4 @@
+import { UNREADABLE_SWITCH_TEXT } from "./update-check-policy";
 import { listen } from "@tauri-apps/api/event";
 import { isTauriAvailable } from "./tauri-runtime";
 import type { UpdateCheckOutcome } from "./app-updater";
@@ -40,10 +41,18 @@ export function updateCheckMessage(
 ): { kind: "success" | "error"; text: string } | null {
   if (outcome === "up-to-date")
     return { kind: "success", text: `Rozoom ${version} is up to date.` };
-  if (outcome === "disabled") {
+  if (outcome === "disabled-by-admin") {
     return {
       kind: "error",
       text: "Update checks are turned off on this computer by its administrator (ROZOOM_DISABLE_UPDATE_CHECK).",
+    };
+  }
+  if (outcome === "switch-unreadable") return { kind: "error", text: UNREADABLE_SWITCH_TEXT };
+  if (outcome === "off-in-settings") {
+    // Only when Help was clicked while the launch check was still settling: say so.
+    return {
+      kind: "error",
+      text: "The start check was skipped because automatic checks are off in Settings. Click Check for Updates again to check now.",
     };
   }
   if (outcome === "failed") {

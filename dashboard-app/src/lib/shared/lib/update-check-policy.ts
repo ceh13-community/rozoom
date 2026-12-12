@@ -31,20 +31,26 @@ export function setAutoUpdateCheck(on: boolean): void {
 }
 
 /**
- * Whether the administrator turned update checks off. If the app cannot tell (the command
- * failed), the answer is "off": the switch exists to keep a machine silent, and a check
- * that should not have run cannot be taken back.
+ * The administrator switch: "off" (variable set), "on" (not set) or "unreadable" (the app
+ * could not ask). Unreadable is treated like off, because the switch exists to keep a
+ * machine silent and a check that should not have run cannot be taken back; but it is
+ * reported as its own state, so the person sees a defect to report, not an admin decision.
  */
-export async function isUpdateCheckDisabledByAdmin(): Promise<boolean> {
-  if (!isTauriAvailable()) return false;
+export type AdminUpdateSwitch = "off" | "on" | "unreadable";
+
+export const UNREADABLE_SWITCH_TEXT =
+  "ROZOOM could not read the update switch, so it did not check for updates. Please report this.";
+
+export async function readAdminUpdateSwitch(): Promise<AdminUpdateSwitch> {
+  if (!isTauriAvailable()) return "on";
   try {
     const { invoke } = await import("@tauri-apps/api/core");
-    return await invoke<boolean>("update_check_disabled_by_admin");
+    return (await invoke<boolean>("update_check_disabled_by_admin")) ? "off" : "on";
   } catch (error) {
     await safeAppLog(
       "warn",
       `[updater] could not read ${ADMIN_UPDATE_SWITCH}, update check skipped: ${error instanceof Error ? error.message : String(error)}`,
     );
-    return true;
+    return "unreadable";
   }
 }

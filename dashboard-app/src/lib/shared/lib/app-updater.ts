@@ -4,7 +4,7 @@ import { openExternalUrl } from "../api/in-app-browser";
 import {
   ADMIN_UPDATE_SWITCH,
   isAutoUpdateCheckOn,
-  isUpdateCheckDisabledByAdmin,
+  readAdminUpdateSwitch,
 } from "./update-check-policy";
 
 /**
@@ -68,7 +68,13 @@ async function loadTauriUpdater(): Promise<UpdaterPort> {
 }
 
 /** How a check ended, for Help > Check for Updates. */
-export type UpdateCheckOutcome = "up-to-date" | "update-available" | "failed" | "disabled";
+export type UpdateCheckOutcome =
+  | "up-to-date"
+  | "update-available"
+  | "failed"
+  | "disabled-by-admin"
+  | "switch-unreadable"
+  | "off-in-settings";
 
 let inFlight: Promise<UpdateCheckOutcome> | null = null;
 
@@ -112,13 +118,18 @@ async function runUpdateCycle(
   manual: boolean,
 ): Promise<UpdateCheckOutcome> {
   // Both switches are read before anything that could reach the network.
-  if (await isUpdateCheckDisabledByAdmin()) {
+  const adminSwitch = await readAdminUpdateSwitch();
+  if (adminSwitch === "off") {
     await safeAppLog("info", `[updater] check not run: ${ADMIN_UPDATE_SWITCH} is set`);
-    return "disabled";
+    return "disabled-by-admin";
+  }
+  if (adminSwitch === "unreadable") {
+    // Logged with the cause by readAdminUpdateSwitch.
+    return "switch-unreadable";
   }
   if (!manual && !isAutoUpdateCheckOn()) {
     await safeAppLog("info", "[updater] launch check not run: turned off in Settings");
-    return "disabled";
+    return "off-in-settings";
   }
   let updater: UpdaterPort;
   try {

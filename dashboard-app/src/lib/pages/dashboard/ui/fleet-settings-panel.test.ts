@@ -9,11 +9,13 @@ import {
 } from "$shared/lib/dashboard-data-profile.svelte";
 import { isAutoUpdateCheckOn } from "$shared/lib/update-check-policy";
 
-const adminOffMock = vi.hoisted(() => vi.fn<() => Promise<boolean>>(async () => false));
+const adminSwitchMock = vi.hoisted(() =>
+  vi.fn<() => Promise<"off" | "on" | "unreadable">>(async () => "on"),
+);
 
 vi.mock("$shared/lib/update-check-policy", async (importOriginal) => ({
   ...(await importOriginal<typeof import("$shared/lib/update-check-policy")>()),
-  isUpdateCheckDisabledByAdmin: adminOffMock,
+  readAdminUpdateSwitch: adminSwitchMock,
 }));
 
 describe("fleet-settings-panel", () => {
@@ -21,7 +23,7 @@ describe("fleet-settings-panel", () => {
     window.localStorage.clear();
     clearDashboardRuntimeControlPlane();
     setDashboardDataProfile("balanced");
-    adminOffMock.mockReset().mockResolvedValue(false);
+    adminSwitchMock.mockReset().mockResolvedValue("on");
   });
 
   it("turns the automatic update check off and keeps the choice", async () => {
@@ -39,8 +41,18 @@ describe("fleet-settings-panel", () => {
     ).toBe(false);
   });
 
+  it("says the switch could not be read, without blaming the administrator", async () => {
+    adminSwitchMock.mockResolvedValue("unreadable");
+    const { getByLabelText, findByText, queryByText } = render(FleetSettingsPanel);
+    await findByText(/could not read the update switch/);
+    expect(queryByText(/by its administrator/)).toBeNull();
+    const toggle = getByLabelText("Check for updates automatically") as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    expect(toggle.disabled).toBe(true);
+  });
+
   it("shows the check as off and locked when the administrator turned it off", async () => {
-    adminOffMock.mockResolvedValue(true);
+    adminSwitchMock.mockResolvedValue("off");
     const { getByLabelText, findByText } = render(FleetSettingsPanel);
     await findByText(/Turned off on this computer by its administrator/);
     const toggle = getByLabelText("Check for updates automatically") as HTMLInputElement;

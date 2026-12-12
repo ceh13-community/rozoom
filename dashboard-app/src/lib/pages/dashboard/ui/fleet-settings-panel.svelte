@@ -37,7 +37,9 @@
   import {
     ADMIN_UPDATE_SWITCH,
     isAutoUpdateCheckOn,
-    isUpdateCheckDisabledByAdmin,
+    readAdminUpdateSwitch,
+    UNREADABLE_SWITCH_TEXT,
+    type AdminUpdateSwitch,
     setAutoUpdateCheck,
   } from "$shared/lib/update-check-policy";
 
@@ -133,10 +135,12 @@
   }
 
   let autoUpdateCheck = $state(true);
-  let updateCheckAdminOff = $state(false);
+  let adminSwitch = $state<AdminUpdateSwitch>("on");
+  // Unreadable is handled like off (no check runs), with its own text.
+  const updateCheckLocked = $derived(adminSwitch !== "on");
   $effect(() => {
     autoUpdateCheck = isAutoUpdateCheckOn();
-    void isUpdateCheckDisabledByAdmin().then((off) => (updateCheckAdminOff = off));
+    void readAdminUpdateSwitch().then((state) => (adminSwitch = state));
   });
 
   function handleAutoUpdateToggle(checked: boolean) {
@@ -469,9 +473,11 @@
       <div class="space-y-0.5">
         <div class="text-xs font-semibold">Check for updates automatically</div>
         <div class="text-xs text-muted-foreground" data-testid="update-check-description">
-          {#if updateCheckAdminOff}
+          {#if adminSwitch === "off"}
             Turned off on this computer by its administrator ({ADMIN_UPDATE_SWITCH}). Help &gt;
             Check for Updates is off too.
+          {:else if adminSwitch === "unreadable"}
+            {UNREADABLE_SWITCH_TEXT}
           {:else}
             At start, ROZOOM asks GitHub whether a newer release exists. Off: nothing is sent at
             start; Help &gt; Check for Updates still checks when you click it.
@@ -482,12 +488,12 @@
         <input
           aria-label="Check for updates automatically"
           type="checkbox"
-          checked={autoUpdateCheck && !updateCheckAdminOff}
-          disabled={updateCheckAdminOff}
+          checked={autoUpdateCheck && !updateCheckLocked}
+          disabled={updateCheckLocked}
           onchange={(event) =>
             handleAutoUpdateToggle((event.currentTarget as HTMLInputElement).checked)}
         />
-        <span class="text-xs">{autoUpdateCheck && !updateCheckAdminOff ? "On" : "Off"}</span>
+        <span class="text-xs">{autoUpdateCheck && !updateCheckLocked ? "On" : "Off"}</span>
       </label>
     </div>
   </div>

@@ -12,7 +12,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
 import {
   isAutoUpdateCheckOn,
-  isUpdateCheckDisabledByAdmin,
+  readAdminUpdateSwitch,
   setAutoUpdateCheck,
 } from "./update-check-policy";
 
@@ -37,21 +37,21 @@ describe("update check policy", () => {
 
   it("asks the app whether the administrator turned checks off", async () => {
     invokeMock.mockResolvedValue(true);
-    expect(await isUpdateCheckDisabledByAdmin()).toBe(true);
+    expect(await readAdminUpdateSwitch()).toBe("off");
     expect(invokeMock).toHaveBeenCalledWith("update_check_disabled_by_admin");
 
     invokeMock.mockResolvedValue(false);
-    expect(await isUpdateCheckDisabledByAdmin()).toBe(false);
+    expect(await readAdminUpdateSwitch()).toBe("on");
   });
 
-  it("treats an unreadable administrator setting as off, so nothing is sent", async () => {
+  it("reports an unreadable administrator switch as its own state", async () => {
     invokeMock.mockRejectedValue(new Error("not allowed by ACL"));
-    expect(await isUpdateCheckDisabledByAdmin()).toBe(true);
+    expect(await readAdminUpdateSwitch()).toBe("unreadable");
   });
 
   it("has no administrator setting outside the desktop app", async () => {
     tauriAvailableMock.mockReturnValue(false);
-    expect(await isUpdateCheckDisabledByAdmin()).toBe(false);
+    expect(await readAdminUpdateSwitch()).toBe("on");
     expect(invokeMock).not.toHaveBeenCalled();
   });
 });

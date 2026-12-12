@@ -29,12 +29,14 @@ vi.mock("../api/in-app-browser", () => ({
   openExternalUrl: openExternalMock,
 }));
 
-const adminOffMock = vi.hoisted(() => vi.fn<() => Promise<boolean>>(async () => false));
+const adminSwitchMock = vi.hoisted(() =>
+  vi.fn<() => Promise<"off" | "on" | "unreadable">>(async () => "on"),
+);
 const autoCheckOnMock = vi.hoisted(() => vi.fn<() => boolean>(() => true));
 
 vi.mock("./update-check-policy", () => ({
   ADMIN_UPDATE_SWITCH: "ROZOOM_DISABLE_UPDATE_CHECK",
-  isUpdateCheckDisabledByAdmin: adminOffMock,
+  readAdminUpdateSwitch: adminSwitchMock,
   isAutoUpdateCheckOn: autoCheckOnMock,
 }));
 
@@ -65,7 +67,7 @@ describe("app-updater", () => {
     clearDismissedNotifications();
     askMock.mockReset();
     appLogMock.mockClear();
-    adminOffMock.mockReset().mockResolvedValue(false);
+    adminSwitchMock.mockReset().mockResolvedValue("on");
     autoCheckOnMock.mockReset().mockReturnValue(true);
     vi.spyOn(console, "debug").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -93,16 +95,25 @@ describe("app-updater", () => {
   });
 
   it("sends no request at launch or from Help when the administrator turned checks off", async () => {
-    adminOffMock.mockResolvedValue(true);
+    adminSwitchMock.mockResolvedValue("off");
     const { port, check, linuxPackageKind } = makePort({ update: null });
     await checkForUpdateSilently(port);
-    expect(await checkForUpdateManually(port)).toBe("disabled");
+    expect(await checkForUpdateManually(port)).toBe("disabled-by-admin");
     expect(check).not.toHaveBeenCalled();
     expect(linuxPackageKind).not.toHaveBeenCalled();
     expect(appLogMock).toHaveBeenCalledWith(
       "info",
       expect.stringContaining("ROZOOM_DISABLE_UPDATE_CHECK"),
     );
+  });
+
+  it("sends nothing and says so honestly when the administrator switch cannot be read", async () => {
+    adminSwitchMock.mockResolvedValue("unreadable");
+    const { port, check, linuxPackageKind } = makePort({ update: null });
+    await checkForUpdateSilently(port);
+    expect(await checkForUpdateManually(port)).toBe("switch-unreadable");
+    expect(check).not.toHaveBeenCalled();
+    expect(linuxPackageKind).not.toHaveBeenCalled();
   });
 
   it("stays silent when there is no update, but records the check in the app log", async () => {
