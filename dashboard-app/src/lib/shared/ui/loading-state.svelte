@@ -16,9 +16,17 @@
     variant?: "text" | "skeleton";
     rows?: number;
     class?: string;
+    /** false when the label already shows progress, so a second, time-based counter is not added. */
+    showElapsed?: boolean;
   }
 
-  let { label, variant = "text", rows = 3, class: className = "" }: Props = $props();
+  let {
+    label,
+    variant = "text",
+    rows = 3,
+    class: className = "",
+    showElapsed = true,
+  }: Props = $props();
 
   const startedAt = Date.now();
   let now = $state(startedAt);
@@ -34,7 +42,7 @@
     if (timer) clearInterval(timer);
   });
 
-  const elapsed = $derived(loadingElapsedLabel(now - startedAt));
+  const elapsed = $derived(showElapsed ? loadingElapsedLabel(now - startedAt) : "");
 </script>
 
 <div class={`text-sm text-muted-foreground ${className}`.trim()} role="status" aria-live="polite">
