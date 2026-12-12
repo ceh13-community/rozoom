@@ -57,6 +57,39 @@ describe("version audit store", () => {
     expect(latest?.status).toBe("outdated");
   });
 
+  it("does not run a chart search for a chart name that is not a plain name", async () => {
+    vi.mocked(kubectlRawArgsFront).mockResolvedValueOnce({
+      output: JSON.stringify({ serverVersion: { gitVersion: "v1.31.2" } }),
+      errors: "",
+      code: 0,
+    });
+    vi.mocked(listHelmReleases).mockResolvedValueOnce({
+      releases: [
+        { name: "odd", namespace: "default", chart: "--name-starting-with-a-dash-1.0.0" },
+        { name: "spaced", namespace: "default", chart: "two words-1.0.0" },
+        { name: "plain", namespace: "default", chart: "kube-state-metrics-5.30.1" },
+      ],
+    });
+    vi.mocked(execCli).mockResolvedValue({
+      code: 0,
+      stdout: JSON.stringify([
+        { name: "prometheus-community/kube-state-metrics", version: "5.31.0" },
+      ]),
+      stderr: "",
+    });
+
+    await runVersionAudit("cluster-a", { force: true, source: "manual" });
+    const charts = get(versionAuditState)["cluster-a"]?.history[0]?.charts ?? [];
+
+    // Only the plain name reaches helm.
+    expect(execCli).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(execCli).mock.calls[0]?.[1]).toContain("kube-state-metrics");
+    const odd = charts.find((chart) => chart.name === "odd");
+    expect(odd?.latest).toBeNull();
+    expect(odd?.error).toMatch(/chart name/i);
+    expect(charts.find((chart) => chart.name === "plain")?.latest).toBe("5.31.0");
+  });
+
   it("keeps unknown status when chart is not found in helm repos", async () => {
     vi.mocked(kubectlRawArgsFront).mockResolvedValueOnce({
       output: JSON.stringify({ serverVersion: { gitVersion: "v1.31.2" } }),
