@@ -16,6 +16,7 @@
 
 <script lang="ts">
   import { uniqueKeyed } from "$shared/lib/unique-keyed";
+  import { unlistedClustersNote } from "$features/cluster-manager/model/kubeconfig-context";
   import type { Snippet } from "svelte";
   import { Button } from "$shared/ui/button";
   import { Checkbox } from "$shared/ui/checkbox";
@@ -39,6 +40,7 @@
     onPasteYaml,
     onFindCloud,
     onCheckAgain,
+    unlistedCount = 0,
     moreOpen = $bindable(false),
     children,
   }: {
@@ -54,11 +56,14 @@
     onPasteYaml: () => void;
     onFindCloud: () => void;
     onCheckAgain: () => void;
+    /** Cluster entries left out of `rows` because no context uses them. */
+    unlistedCount?: number;
     moreOpen?: boolean;
     children?: Snippet;
   } = $props();
 
   const KIND_COMMAND = "kind create cluster";
+  const unlistedNote = $derived(unlistedClustersNote(unlistedCount));
 
   const selectedCount = $derived(rows.filter((row) => selected[row.name]).length);
   const primaryLabel = $derived(
@@ -133,6 +138,14 @@
     <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
       From your kubeconfig. Nothing is contacted until you open or check a cluster.
     </p>
+    {#if unlistedNote}
+      <p
+        class="mt-1 text-sm text-amber-700 dark:text-amber-300"
+        data-testid="first-screen-unlisted"
+      >
+        {unlistedNote}
+      </p>
+    {/if}
 
     <ul class="mt-4 space-y-2" data-testid="first-screen-list">
       {#each uniqueKeyed(rows, (row) => row.name) as [row, eachKey] (eachKey)}
@@ -210,6 +223,14 @@
       Opening runs each ticked context's credential plugin, if it has one.
     </p>
   {:else}
+    {#if hasKubeconfig && unlistedNote}
+      <p
+        class="mb-3 text-sm text-amber-700 dark:text-amber-300"
+        data-testid="first-screen-unlisted"
+      >
+        {unlistedNote}
+      </p>
+    {/if}
     <h2 class="text-xl font-semibold text-slate-900 dark:text-slate-100">Connect a cluster</h2>
     <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
       <div class="rounded-lg border border-slate-200 dark:border-slate-600 p-4">

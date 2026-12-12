@@ -75,7 +75,11 @@
     shortProbeReason,
     type ConnectionProbeResult,
   } from "$features/cluster-manager/api/probe-connection";
-  import { selectContextForCluster } from "$features/cluster-manager/model/kubeconfig-context";
+  import {
+    clustersWithContext,
+    selectContextForCluster,
+    unlistedClustersNote,
+  } from "$features/cluster-manager/model/kubeconfig-context";
   import {
     listCloudClusters,
     importCloudCluster,
@@ -197,6 +201,14 @@
     return `${days}d ago`;
   });
   let hasAvailableConfigs = $derived($kubeConfigFile && $kubeConfigFile.clusters?.length > 0);
+  // Entries no context uses are not listed (see kubeconfig-context.ts); say how many, or an
+  // empty list would look like "no kubeconfig".
+  const unlistedClusterCount = $derived(
+    $kubeConfigFile
+      ? $kubeConfigFile.clusters.length - clustersWithContext($kubeConfigFile).length
+      : 0,
+  );
+  const unlistedNote = $derived(unlistedClustersNote(unlistedClusterCount));
   let errors: string = $state("");
   let selectedDetectedClusters = $state<Record<string, boolean>>({});
   let selectedManagedClusters = $state<Record<string, boolean>>({});
@@ -786,69 +798,70 @@
     const source = $kubeConfigFile?.path || DEFAULT_KUBECONFIG_SOURCE;
     const managedNames = new Set($clustersList.map((cluster) => cluster.name));
 
-    return (
-      $kubeConfigFile?.clusters?.map((cluster) => {
-        // One rule for the row, Check and Add: see kubeconfig-context.ts.
-        const context = $kubeConfigFile
-          ? selectContextForCluster($kubeConfigFile, cluster.name)
-          : null;
-        const contextName = context?.name ?? null;
-        const user = context
-          ? $kubeConfigFile?.users?.find((u) => u.name === context.context.user)
-          : null;
+    // A cluster no context uses cannot be opened, so it is not listed: see kubeconfig-context.ts.
+    const listed = $kubeConfigFile ? clustersWithContext($kubeConfigFile) : [];
 
-        const detection = detectClusterProvider({
-          clusterName: cluster.name,
-          contextName,
-          serverUrl: cluster.server ?? null,
-          execCommand: user?.execCommand ?? null,
-          execArgs: user?.execArgs ?? null,
-          authProvider: user?.authProvider ?? null,
-        });
+    return listed.map((cluster) => {
+      // One rule for the row, Check and Add: see kubeconfig-context.ts.
+      const context = $kubeConfigFile
+        ? selectContextForCluster($kubeConfigFile, cluster.name)
+        : null;
+      const contextName = context?.name ?? null;
+      const user = context
+        ? $kubeConfigFile?.users?.find((u) => u.name === context.context.user)
+        : null;
 
-        const provider = detection.provider;
-        const region = detection.region;
-        const authMethod = detection.authMethod;
-        const providerCategory = detection.category;
-        const status = detectedStatus(cluster.name);
-        const env = envOverrides[cluster.name] || inferEnv(cluster.name);
-        const displayName = displayNameOverrides[cluster.name] || cluster.name;
-        const warnings = inferWarnings(cluster.name, cluster.insecureSkipTlsVerify, user);
-        const importWarnings = inferImportWarnings(cluster.name, contextName, provider);
-        const tags = buildTags(provider, env, status, warnings);
+      const detection = detectClusterProvider({
+        clusterName: cluster.name,
+        contextName,
+        serverUrl: cluster.server ?? null,
+        execCommand: user?.execCommand ?? null,
+        execArgs: user?.execArgs ?? null,
+        authProvider: user?.authProvider ?? null,
+      });
 
-        const authInfo = detectAuthMethod({
-          execCommand: user?.execCommand ?? null,
-          authProvider: user?.authProvider ?? null,
-          hasToken: user?.hasToken ?? false,
-          hasCertAuth: user?.hasCertAuth ?? false,
-        });
+      const provider = detection.provider;
+      const region = detection.region;
+      const authMethod = detection.authMethod;
+      const providerCategory = detection.category;
+      const status = detectedStatus(cluster.name);
+      const env = envOverrides[cluster.name] || inferEnv(cluster.name);
+      const displayName = displayNameOverrides[cluster.name] || cluster.name;
+      const warnings = inferWarnings(cluster.name, cluster.insecureSkipTlsVerify, user);
+      const importWarnings = inferImportWarnings(cluster.name, contextName, provider);
+      const tags = buildTags(provider, env, status, warnings);
 
-        return {
-          name: cluster.name,
-          source,
-          contextName,
-          displayName,
-          provider,
-          providerCategory,
-          region,
-          authMethod,
-          authInfo,
-          status,
-          statusLabel: getStatusLabel(cluster.name, status),
-          statusDetail: probeResults[cluster.name]?.detail || null,
-          statusReason:
-            status === "unreachable" || status === "auth-issue"
-              ? shortProbeReason(probeResults[cluster.name]?.detail)
-              : null,
-          env,
-          tags,
-          warnings,
-          importWarnings,
-          alreadyAdded: managedNames.has(cluster.name),
-        };
-      }) ?? []
-    );
+      const authInfo = detectAuthMethod({
+        execCommand: user?.execCommand ?? null,
+        authProvider: user?.authProvider ?? null,
+        hasToken: user?.hasToken ?? false,
+        hasCertAuth: user?.hasCertAuth ?? false,
+      });
+
+      return {
+        name: cluster.name,
+        source,
+        contextName,
+        displayName,
+        provider,
+        providerCategory,
+        region,
+        authMethod,
+        authInfo,
+        status,
+        statusLabel: getStatusLabel(cluster.name, status),
+        statusDetail: probeResults[cluster.name]?.detail || null,
+        statusReason:
+          status === "unreachable" || status === "auth-issue"
+            ? shortProbeReason(probeResults[cluster.name]?.detail)
+            : null,
+        env,
+        tags,
+        warnings,
+        importWarnings,
+        alreadyAdded: managedNames.has(cluster.name),
+      };
+    });
   });
 
   const detectedSourceGroups = $derived.by(() => {
@@ -1762,6 +1775,7 @@
           loading={$isKubeConfigLoading}
           busy={$isClustersConfigLoading}
           rows={firstScreenRows}
+          unlistedCount={unlistedClusterCount}
           selected={selectedDetectedClusters}
           onToggle={(name, checked) => {
             autoTicked.delete(name);
@@ -1850,6 +1864,14 @@
               </div>
             {:else}
               <div class="space-y-4">
+                {#if unlistedNote}
+                  <p
+                    class="text-sm text-amber-700 dark:text-amber-300"
+                    data-testid="import-unlisted"
+                  >
+                    {unlistedNote}
+                  </p>
+                {/if}
                 <div
                   class="rounded-lg border border-gray-200 dark:border-slate-600 bg-gray-50 dark:bg-slate-600/80 p-4"
                 >

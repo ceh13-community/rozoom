@@ -8,7 +8,12 @@ import {
 } from "../api/disk";
 import { formatResultMessages } from "../ui/formatters";
 import { parseKubeconfigText, formatYamlError } from "$entities/config";
-import { kubeconfigArgs, selectContextForCluster } from "./kubeconfig-context";
+import {
+  clustersWithContext,
+  KubeconfigContextError,
+  kubeconfigArgs,
+  selectContextForCluster,
+} from "./kubeconfig-context";
 import {
   loadConfig,
   saveConfig,
@@ -211,7 +216,14 @@ async function addClusters(
 
   const clustersToAdd = options?.selectedNames
     ? config.clusters.filter((cluster) => options.selectedNames?.has(cluster.name))
-    : config.clusters;
+    : clustersWithContext(config);
+
+  if (!options?.selectedNames && clustersToAdd.length === 0 && config.clusters.length > 0) {
+    clustersConfigError.set(
+      "No context in this kubeconfig uses any of its clusters, so no cluster was added.",
+    );
+    return;
+  }
 
   await Promise.all(
     clustersToAdd.map(async (cluster) => {
@@ -230,7 +242,10 @@ async function addClusters(
         // Same context the row showed and Check probed; see kubeconfig-context.ts.
         const context = selectContextForCluster(config, cluster.name);
         if (!context?.name) {
-          throw new Error(`No kubeconfig context found for cluster "${cluster.name}"`);
+          throw new KubeconfigContextError(
+            `No kubeconfig context found for cluster "${cluster.name}"`,
+            "no_context",
+          );
         }
 
         // Array form: a context name or a path with spaces stays one argument. No
@@ -251,8 +266,9 @@ async function addClusters(
         }
         const flattenedClusterName = extractFlattenedClusterName(yaml.output);
         if (flattenedClusterName !== cluster.name) {
-          throw new Error(
+          throw new KubeconfigContextError(
             `Context "${context.name}" resolved to cluster "${flattenedClusterName ?? "unknown"}" instead of "${cluster.name}". Check the selected kubeconfig context before importing.`,
+            "context_mismatch",
           );
         }
 

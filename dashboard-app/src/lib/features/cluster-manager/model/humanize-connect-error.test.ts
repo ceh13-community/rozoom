@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { humanizeConnectError, classifyConnectErrorClass } from "./humanize-connect-error";
+import { KubeconfigContextError } from "./kubeconfig-context";
 
 describe("humanizeConnectError", () => {
   it("maps expired/invalid token errors to actionable copy", () => {
@@ -90,6 +91,25 @@ describe("classifyConnectErrorClass", () => {
     expect(classifyConnectErrorClass(new Error("kubeconfig has no clusters"))).toBe("unknown");
     expect(classifyConnectErrorClass(undefined)).toBe("unknown");
     expect(classifyConnectErrorClass("" as unknown)).toBe("unknown");
+  });
+
+  it("names a kubeconfig context failure by its reason, whatever the names in the message", () => {
+    expect(
+      classifyConnectErrorClass(
+        new KubeconfigContextError(
+          'No kubeconfig context found for cluster "tls-prod"',
+          "no_context",
+        ),
+      ),
+    ).toBe("no_context");
+    expect(
+      classifyConnectErrorClass(
+        new KubeconfigContextError(
+          'Context "unauthorized" resolved to cluster "x509" instead of "a"',
+          "context_mismatch",
+        ),
+      ),
+    ).toBe("context_mismatch");
   });
 
   it("never leaks a server URL into the class", () => {
