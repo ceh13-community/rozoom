@@ -158,4 +158,45 @@ describe("global-triage-panel", () => {
     expect(queryByText("No problems found.")).toBeNull();
     expect(queryByText("Findings:")?.textContent).toBe("Findings: -");
   });
+
+  it("stops the scan when the panel is closed: queued reads never start, running ones are aborted", async () => {
+    mockKubectlRawArgsFront.mockResolvedValue({
+      output:
+        "pods\nnamespaces\ndeployments\ndaemonsets\nstatefulsets\nreplicasets\njobs\ncronjobs\nservices\nnodes\n",
+      errors: "",
+      code: 0,
+    });
+    const signals: AbortSignal[] = [];
+    mockKubectlJson.mockImplementation(
+      (_command: string, options?: { signal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          const signal = options?.signal;
+          if (signal) signals.push(signal);
+          signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          );
+        }),
+    );
+
+    const { unmount } = render(GlobalTriagePanel, {
+      props: {
+        data: {
+          title: "Global Triage - Cluster: minikube",
+          slug: "cluster-a",
+          workload: "globaltriage",
+          sort_field: null,
+        },
+      },
+    });
+
+    await vi.waitFor(() => expect(mockKubectlJson).toHaveBeenCalledTimes(3));
+    expect(signals).toHaveLength(3);
+    expect(signals.every((signal) => !signal.aborted)).toBe(true);
+
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    expect(mockKubectlJson).toHaveBeenCalledTimes(3);
+  });
 });
