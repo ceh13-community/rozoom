@@ -34,6 +34,14 @@
     setTelemetryConsent,
     type TelemetryConsent,
   } from "$shared/analytics/consent";
+  import {
+    ADMIN_UPDATE_SWITCH,
+    isAutoUpdateCheckOn,
+    readAdminUpdateSwitch,
+    UNREADABLE_SWITCH_TEXT,
+    type AdminUpdateSwitch,
+    setAutoUpdateCheck,
+  } from "$shared/lib/update-check-policy";
 
   const profileOptions = listDashboardDataProfiles();
   const effectiveBudget = $derived(resolveClusterRuntimeBudget($dashboardDataProfile));
@@ -124,6 +132,20 @@
   function copyLabel(kind: "id" | "hash") {
     if (copyState?.kind !== kind) return "Copy";
     return copyState.ok ? "Copied" : "Copy failed";
+  }
+
+  let autoUpdateCheck = $state(true);
+  let adminSwitch = $state<AdminUpdateSwitch>("on");
+  // Unreadable is handled like off (no check runs), with its own text.
+  const updateCheckLocked = $derived(adminSwitch !== "on");
+  $effect(() => {
+    autoUpdateCheck = isAutoUpdateCheckOn();
+    void readAdminUpdateSwitch().then((state) => (adminSwitch = state));
+  });
+
+  function handleAutoUpdateToggle(checked: boolean) {
+    setAutoUpdateCheck(checked);
+    autoUpdateCheck = checked;
   }
 
   function handleTelemetryToggle(checked: boolean) {
@@ -444,6 +466,36 @@
     {#if openLogsError}
       <div class="mt-1 text-xs text-destructive">{openLogsError}</div>
     {/if}
+  </div>
+
+  <div class="mt-4 border-t border-border/60 pt-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="space-y-0.5">
+        <div class="text-xs font-semibold">Check for updates automatically</div>
+        <div class="text-xs text-muted-foreground" data-testid="update-check-description">
+          {#if adminSwitch === "off"}
+            Turned off on this computer by its administrator ({ADMIN_UPDATE_SWITCH}). Help &gt;
+            Check for Updates is off too.
+          {:else if adminSwitch === "unreadable"}
+            {UNREADABLE_SWITCH_TEXT}
+          {:else}
+            At start, ROZOOM asks GitHub whether a newer release exists. Off: nothing is sent at
+            start; Help &gt; Check for Updates still checks when you click it.
+          {/if}
+        </div>
+      </div>
+      <label class="flex items-center gap-2 text-sm">
+        <input
+          aria-label="Check for updates automatically"
+          type="checkbox"
+          checked={autoUpdateCheck && !updateCheckLocked}
+          disabled={updateCheckLocked}
+          onchange={(event) =>
+            handleAutoUpdateToggle((event.currentTarget as HTMLInputElement).checked)}
+        />
+        <span class="text-xs">{autoUpdateCheck && !updateCheckLocked ? "On" : "Off"}</span>
+      </label>
+    </div>
   </div>
 
   <div class="mt-4 border-t border-border/60 pt-3">

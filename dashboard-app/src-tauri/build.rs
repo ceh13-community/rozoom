@@ -13,6 +13,7 @@ const APP_COMMANDS: &[&str] = &[
     "harden_private_files",
     "linux_package_kind",
     "save_download",
+    "update_check_disabled_by_admin",
 ];
 
 fn main() {

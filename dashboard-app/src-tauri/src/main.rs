@@ -9,6 +9,7 @@ mod install_kind;
 mod private_files;
 mod renderer_watch;
 mod support_logs;
+mod update_policy;
 
 fn is_loopback_host(host: &str) -> bool {
     matches!(host, "localhost" | "127.0.0.1" | "[::1]" | "::1")
@@ -207,7 +208,8 @@ fn main() {
             support_logs::logs_folder_path,
             downloads::save_download,
             private_files::harden_private_files,
-            install_kind::linux_package_kind
+            install_kind::linux_package_kind,
+            update_policy::update_check_disabled_by_admin
         ])
         .on_menu_event(|app, event| support_logs::handle_menu_event(app, event))
         .on_page_load(|webview, _payload| support_logs::drop_menu_from_preview(webview))
