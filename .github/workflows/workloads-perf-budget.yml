@@ -17,6 +17,10 @@ on:
       - "dashboard-app/e2e/**"
       - ".github/workflows/workloads-perf-budget.yml"
 
+# The job only checks out the code and runs tests and a build.
+permissions:
+  contents: read
+
 jobs:
   perf-budget-gate:
     runs-on: ubuntu-latest
