@@ -185,7 +185,7 @@ kubectl commands that go through `kubectl-proxy.ts` share one budget for the who
 Not counted against this budget:
 
 - streams started with `kubectlStreamArgsFront` (followed logs) hold a watch slot only while kubectl starts;
-- the stream watchers in `features/check-health/model/stream-watchers/` (and the list each reads after a restart), port forwards, `kubectl proxy`, the Attach output in the shell, the kubectl steps of Helm installs and the cluster manager's connection test start kubectl without the proxy.
+- the stream watchers in `features/check-health/model/stream-watchers/` (and the list each reads after a restart), port forwards, `kubectl proxy`, the Attach output in the shell, the kubectl steps of Helm installs, the cluster manager's connection test, kubectl commands typed in the in-app terminal, the Debug describe preset and the backup check in the Backup audit panel start kubectl without the proxy.
 
 ---
 
