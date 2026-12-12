@@ -8,7 +8,7 @@ import {
 } from "../api/disk";
 import { formatResultMessages } from "../ui/formatters";
 import { parseKubeconfigText, formatYamlError } from "$entities/config";
-import { kubeconfigArgs, selectContextForCluster } from "./kubeconfig-context";
+import { clustersWithContext, kubeconfigArgs, selectContextForCluster } from "./kubeconfig-context";
 import {
   loadConfig,
   saveConfig,
@@ -211,7 +211,14 @@ async function addClusters(
 
   const clustersToAdd = options?.selectedNames
     ? config.clusters.filter((cluster) => options.selectedNames?.has(cluster.name))
-    : config.clusters;
+    : clustersWithContext(config);
+
+  if (!options?.selectedNames && clustersToAdd.length === 0 && config.clusters.length > 0) {
+    clustersConfigError.set(
+      "No context in this kubeconfig uses any of its clusters, so no cluster was added.",
+    );
+    return;
+  }
 
   await Promise.all(
     clustersToAdd.map(async (cluster) => {

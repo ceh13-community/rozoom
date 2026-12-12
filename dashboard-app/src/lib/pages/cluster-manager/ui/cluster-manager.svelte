@@ -75,7 +75,10 @@
     shortProbeReason,
     type ConnectionProbeResult,
   } from "$features/cluster-manager/api/probe-connection";
-  import { selectContextForCluster } from "$features/cluster-manager/model/kubeconfig-context";
+  import {
+    clustersWithContext,
+    selectContextForCluster,
+  } from "$features/cluster-manager/model/kubeconfig-context";
   import {
     listCloudClusters,
     importCloudCluster,
@@ -786,69 +789,70 @@
     const source = $kubeConfigFile?.path || DEFAULT_KUBECONFIG_SOURCE;
     const managedNames = new Set($clustersList.map((cluster) => cluster.name));
 
-    return (
-      $kubeConfigFile?.clusters?.map((cluster) => {
-        // One rule for the row, Check and Add: see kubeconfig-context.ts.
-        const context = $kubeConfigFile
-          ? selectContextForCluster($kubeConfigFile, cluster.name)
-          : null;
-        const contextName = context?.name ?? null;
-        const user = context
-          ? $kubeConfigFile?.users?.find((u) => u.name === context.context.user)
-          : null;
+    // A cluster no context uses cannot be opened, so it is not listed: see kubeconfig-context.ts.
+    const listed = $kubeConfigFile ? clustersWithContext($kubeConfigFile) : [];
 
-        const detection = detectClusterProvider({
-          clusterName: cluster.name,
-          contextName,
-          serverUrl: cluster.server ?? null,
-          execCommand: user?.execCommand ?? null,
-          execArgs: user?.execArgs ?? null,
-          authProvider: user?.authProvider ?? null,
-        });
+    return listed.map((cluster) => {
+      // One rule for the row, Check and Add: see kubeconfig-context.ts.
+      const context = $kubeConfigFile
+        ? selectContextForCluster($kubeConfigFile, cluster.name)
+        : null;
+      const contextName = context?.name ?? null;
+      const user = context
+        ? $kubeConfigFile?.users?.find((u) => u.name === context.context.user)
+        : null;
 
-        const provider = detection.provider;
-        const region = detection.region;
-        const authMethod = detection.authMethod;
-        const providerCategory = detection.category;
-        const status = detectedStatus(cluster.name);
-        const env = envOverrides[cluster.name] || inferEnv(cluster.name);
-        const displayName = displayNameOverrides[cluster.name] || cluster.name;
-        const warnings = inferWarnings(cluster.name, cluster.insecureSkipTlsVerify, user);
-        const importWarnings = inferImportWarnings(cluster.name, contextName, provider);
-        const tags = buildTags(provider, env, status, warnings);
+      const detection = detectClusterProvider({
+        clusterName: cluster.name,
+        contextName,
+        serverUrl: cluster.server ?? null,
+        execCommand: user?.execCommand ?? null,
+        execArgs: user?.execArgs ?? null,
+        authProvider: user?.authProvider ?? null,
+      });
 
-        const authInfo = detectAuthMethod({
-          execCommand: user?.execCommand ?? null,
-          authProvider: user?.authProvider ?? null,
-          hasToken: user?.hasToken ?? false,
-          hasCertAuth: user?.hasCertAuth ?? false,
-        });
+      const provider = detection.provider;
+      const region = detection.region;
+      const authMethod = detection.authMethod;
+      const providerCategory = detection.category;
+      const status = detectedStatus(cluster.name);
+      const env = envOverrides[cluster.name] || inferEnv(cluster.name);
+      const displayName = displayNameOverrides[cluster.name] || cluster.name;
+      const warnings = inferWarnings(cluster.name, cluster.insecureSkipTlsVerify, user);
+      const importWarnings = inferImportWarnings(cluster.name, contextName, provider);
+      const tags = buildTags(provider, env, status, warnings);
 
-        return {
-          name: cluster.name,
-          source,
-          contextName,
-          displayName,
-          provider,
-          providerCategory,
-          region,
-          authMethod,
-          authInfo,
-          status,
-          statusLabel: getStatusLabel(cluster.name, status),
-          statusDetail: probeResults[cluster.name]?.detail || null,
-          statusReason:
-            status === "unreachable" || status === "auth-issue"
-              ? shortProbeReason(probeResults[cluster.name]?.detail)
-              : null,
-          env,
-          tags,
-          warnings,
-          importWarnings,
-          alreadyAdded: managedNames.has(cluster.name),
-        };
-      }) ?? []
-    );
+      const authInfo = detectAuthMethod({
+        execCommand: user?.execCommand ?? null,
+        authProvider: user?.authProvider ?? null,
+        hasToken: user?.hasToken ?? false,
+        hasCertAuth: user?.hasCertAuth ?? false,
+      });
+
+      return {
+        name: cluster.name,
+        source,
+        contextName,
+        displayName,
+        provider,
+        providerCategory,
+        region,
+        authMethod,
+        authInfo,
+        status,
+        statusLabel: getStatusLabel(cluster.name, status),
+        statusDetail: probeResults[cluster.name]?.detail || null,
+        statusReason:
+          status === "unreachable" || status === "auth-issue"
+            ? shortProbeReason(probeResults[cluster.name]?.detail)
+            : null,
+        env,
+        tags,
+        warnings,
+        importWarnings,
+        alreadyAdded: managedNames.has(cluster.name),
+      };
+    });
   });
 
   const detectedSourceGroups = $derived.by(() => {

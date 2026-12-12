@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kubeconfigArgs, selectContextForCluster } from "./kubeconfig-context";
+import { clustersWithContext, kubeconfigArgs, selectContextForCluster } from "./kubeconfig-context";
 
 const contexts = [
   { name: "first-ctx", context: { cluster: "shared", user: "first-user" } },
@@ -23,6 +23,20 @@ describe("selectContextForCluster", () => {
 
   it("returns null for a cluster without a context", () => {
     expect(selectContextForCluster({ contexts }, "orphan")).toBeNull();
+  });
+});
+
+describe("clustersWithContext", () => {
+  it("keeps only the clusters some context uses, in file order", () => {
+    const clusters = [{ name: "orphan" }, { name: "shared" }, { name: "other" }, { name: "old" }];
+    expect(clustersWithContext({ clusters, contexts }).map((c) => c.name)).toEqual([
+      "shared",
+      "other",
+    ]);
+  });
+
+  it("returns nothing when there are no contexts", () => {
+    expect(clustersWithContext({ clusters: [{ name: "shared" }], contexts: [] })).toEqual([]);
   });
 });
 

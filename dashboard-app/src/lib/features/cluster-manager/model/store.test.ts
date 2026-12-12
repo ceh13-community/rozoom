@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { get } from "svelte/store";
 import type { KubeConfigFileType } from "$entities/config";
 import {
+  addClustersFromKubeconfig,
   addClustersFromKubeconfigSelection,
   clustersConfigError,
   clustersList,
@@ -113,6 +114,43 @@ current-context: alpha-context
       expect.stringContaining("current-context: alpha-context"),
     );
     expect(mockSaveConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds only the clusters a context uses when adding everything from a kubeconfig", async () => {
+    // kubectl keeps a cluster entry after `kubectl config delete-context`, so an older
+    // kubeconfig lists clusters that no context uses. They cannot be opened.
+    const config: KubeConfigFileType = {
+      ...baseConfig,
+      clusters: [
+        { name: "alpha" },
+        { name: "old-1" },
+        { name: "old-2" },
+        { name: "old-3" },
+        { name: "old-4" },
+        { name: "old-5" },
+        { name: "old-6" },
+      ],
+      contexts: [{ name: "alpha-context", context: { cluster: "alpha", user: "alpha-user" } }],
+      users: [{ name: "alpha-user" }],
+    };
+
+    await addClustersFromKubeconfig(config, config.path);
+
+    expect(get(clustersList).map((cluster) => cluster.name)).toEqual(["alpha"]);
+    expect(get(clustersConfigError)).toBeNull();
+    expect(mockKubectlRawFront).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why nothing was added when no context uses any cluster", async () => {
+    const config: KubeConfigFileType = { ...baseConfig, contexts: [] };
+
+    await addClustersFromKubeconfig(config, config.path);
+
+    expect(get(clustersList)).toHaveLength(0);
+    expect(get(clustersConfigError)).toBe(
+      "No context in this kubeconfig uses any of its clusters, so no cluster was added.",
+    );
+    expect(mockKubectlRawFront).not.toHaveBeenCalled();
   });
 
   it("rejects saving a flattened kubeconfig that points at a different cluster", async () => {
