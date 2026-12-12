@@ -70,7 +70,7 @@ describe("Connect cluster link from Fleet", () => {
   });
 
   it("stays collapsed and leaves focus alone on a plain visit", async () => {
-    window.history.replaceState(null, "", "/dashboard/cluster-manager");
+    window.history.replaceState(null, "", "/cluster-manager");
     const { container } = render(ConnectClusterWizard);
     const { details, summary } = wizardParts(container);
 

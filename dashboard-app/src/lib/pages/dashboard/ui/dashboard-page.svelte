@@ -776,7 +776,7 @@
       <div class="flex flex-wrap items-center justify-center gap-2">
         <Button
           class="bg-indigo-600 hover:bg-indigo-700 text-white"
-          onclick={() => goto("/dashboard/cluster-manager")}
+          onclick={() => goto("/cluster-manager")}
         >
           Connect a cluster
         </Button>
