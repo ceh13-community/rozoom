@@ -1,6 +1,11 @@
 import { isTauriAvailable, safeAppLog, safeDialogAsk } from "./tauri-runtime";
 import { appNotifications, pushNotification } from "./app-notifications";
 import { openExternalUrl } from "../api/in-app-browser";
+import {
+  ADMIN_UPDATE_SWITCH,
+  isAutoUpdateCheckOn,
+  isUpdateCheckDisabledByAdmin,
+} from "./update-check-policy";
 
 /**
  * In-app update flow:
@@ -63,7 +68,7 @@ async function loadTauriUpdater(): Promise<UpdaterPort> {
 }
 
 /** How a check ended, for Help > Check for Updates. */
-export type UpdateCheckOutcome = "up-to-date" | "update-available" | "failed";
+export type UpdateCheckOutcome = "up-to-date" | "update-available" | "failed" | "disabled";
 
 let inFlight: Promise<UpdateCheckOutcome> | null = null;
 
@@ -106,6 +111,15 @@ async function runUpdateCycle(
   port: UpdaterPort | undefined,
   manual: boolean,
 ): Promise<UpdateCheckOutcome> {
+  // Both switches are read before anything that could reach the network.
+  if (await isUpdateCheckDisabledByAdmin()) {
+    await safeAppLog("info", `[updater] check not run: ${ADMIN_UPDATE_SWITCH} is set`);
+    return "disabled";
+  }
+  if (!manual && !isAutoUpdateCheckOn()) {
+    await safeAppLog("info", "[updater] launch check not run: turned off in Settings");
+    return "disabled";
+  }
   let updater: UpdaterPort;
   try {
     updater = port ?? (await loadTauriUpdater());

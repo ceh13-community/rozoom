@@ -40,5 +40,6 @@ describe("help menu", () => {
     });
     expect(updateCheckMessage("failed", "0.26.5")?.kind).toBe("error");
     expect(updateCheckMessage("update-available", "0.26.5")).toBeNull();
+    expect(updateCheckMessage("disabled", "0.26.5")?.text).toContain("ROZOOM_DISABLE_UPDATE_CHECK");
   });
 });

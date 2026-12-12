@@ -40,6 +40,12 @@ export function updateCheckMessage(
 ): { kind: "success" | "error"; text: string } | null {
   if (outcome === "up-to-date")
     return { kind: "success", text: `Rozoom ${version} is up to date.` };
+  if (outcome === "disabled") {
+    return {
+      kind: "error",
+      text: "Update checks are turned off on this computer by its administrator (ROZOOM_DISABLE_UPDATE_CHECK).",
+    };
+  }
   if (outcome === "failed") {
     return {
       kind: "error",

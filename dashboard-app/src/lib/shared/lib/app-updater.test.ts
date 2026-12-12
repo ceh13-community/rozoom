@@ -29,6 +29,15 @@ vi.mock("../api/in-app-browser", () => ({
   openExternalUrl: openExternalMock,
 }));
 
+const adminOffMock = vi.hoisted(() => vi.fn<() => Promise<boolean>>(async () => false));
+const autoCheckOnMock = vi.hoisted(() => vi.fn<() => boolean>(() => true));
+
+vi.mock("./update-check-policy", () => ({
+  ADMIN_UPDATE_SWITCH: "ROZOOM_DISABLE_UPDATE_CHECK",
+  isUpdateCheckDisabledByAdmin: adminOffMock,
+  isAutoUpdateCheckOn: autoCheckOnMock,
+}));
+
 function makePort(overrides: {
   update?: { version: string; downloadAndInstall: () => Promise<void> } | null;
   checkError?: Error;
@@ -56,6 +65,8 @@ describe("app-updater", () => {
     clearDismissedNotifications();
     askMock.mockReset();
     appLogMock.mockClear();
+    adminOffMock.mockReset().mockResolvedValue(false);
+    autoCheckOnMock.mockReset().mockReturnValue(true);
     vi.spyOn(console, "debug").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
   });
@@ -63,6 +74,35 @@ describe("app-updater", () => {
   it("does nothing outside the desktop runtime", async () => {
     await checkForUpdateSilently();
     expect(get(appNotifications)).toHaveLength(0);
+  });
+
+  it("sends no request at launch when the automatic check is turned off", async () => {
+    autoCheckOnMock.mockReturnValue(false);
+    const { port, check, linuxPackageKind } = makePort({ update: null });
+    await checkForUpdateSilently(port);
+    expect(check).not.toHaveBeenCalled();
+    expect(linuxPackageKind).not.toHaveBeenCalled();
+    expect(appLogMock).toHaveBeenCalledWith("info", expect.stringContaining("turned off"));
+  });
+
+  it("still checks from Help when only the automatic check is turned off", async () => {
+    autoCheckOnMock.mockReturnValue(false);
+    const { port, check } = makePort({ update: null });
+    expect(await checkForUpdateManually(port)).toBe("up-to-date");
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends no request at launch or from Help when the administrator turned checks off", async () => {
+    adminOffMock.mockResolvedValue(true);
+    const { port, check, linuxPackageKind } = makePort({ update: null });
+    await checkForUpdateSilently(port);
+    expect(await checkForUpdateManually(port)).toBe("disabled");
+    expect(check).not.toHaveBeenCalled();
+    expect(linuxPackageKind).not.toHaveBeenCalled();
+    expect(appLogMock).toHaveBeenCalledWith(
+      "info",
+      expect.stringContaining("ROZOOM_DISABLE_UPDATE_CHECK"),
+    );
   });
 
   it("stays silent when there is no update, but records the check in the app log", async () => {

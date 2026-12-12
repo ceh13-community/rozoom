@@ -7,12 +7,45 @@ import {
   getDashboardRuntimeControlPlane,
   setDashboardDataProfile,
 } from "$shared/lib/dashboard-data-profile.svelte";
+import { isAutoUpdateCheckOn } from "$shared/lib/update-check-policy";
+
+const adminOffMock = vi.hoisted(() => vi.fn<() => Promise<boolean>>(async () => false));
+
+vi.mock("$shared/lib/update-check-policy", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("$shared/lib/update-check-policy")>()),
+  isUpdateCheckDisabledByAdmin: adminOffMock,
+}));
 
 describe("fleet-settings-panel", () => {
   beforeEach(() => {
     window.localStorage.clear();
     clearDashboardRuntimeControlPlane();
     setDashboardDataProfile("balanced");
+    adminOffMock.mockReset().mockResolvedValue(false);
+  });
+
+  it("turns the automatic update check off and keeps the choice", async () => {
+    const { getByLabelText, unmount } = render(FleetSettingsPanel);
+    const toggle = getByLabelText("Check for updates automatically") as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+
+    await fireEvent.click(toggle);
+    expect(isAutoUpdateCheckOn()).toBe(false);
+    unmount();
+
+    const again = render(FleetSettingsPanel);
+    expect(
+      (again.getByLabelText("Check for updates automatically") as HTMLInputElement).checked,
+    ).toBe(false);
+  });
+
+  it("shows the check as off and locked when the administrator turned it off", async () => {
+    adminOffMock.mockResolvedValue(true);
+    const { getByLabelText, findByText } = render(FleetSettingsPanel);
+    await findByText(/Turned off on this computer by its administrator/);
+    const toggle = getByLabelText("Check for updates automatically") as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    expect(toggle.disabled).toBe(true);
   });
 
   it("updates the shared profile and persisted global runtime overrides", async () => {
