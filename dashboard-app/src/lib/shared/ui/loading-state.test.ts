@@ -37,4 +37,15 @@ describe("LoadingState", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("Loading pods");
   });
+  it("adds no time when the label already counts progress", async () => {
+    vi.useFakeTimers();
+    render(LoadingState, {
+      props: { label: "Scanning resource types: 7 of 18", showElapsed: false },
+    });
+
+    await vi.advanceTimersByTimeAsync(4000);
+
+    expect(screen.getByRole("status")).toHaveTextContent("Scanning resource types: 7 of 18");
+    expect(screen.getByRole("status")).not.toHaveTextContent("still running");
+  });
 });
