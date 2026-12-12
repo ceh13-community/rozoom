@@ -43,8 +43,8 @@ if [[ -z "${PAYLOAD_DIR}" ]]; then
   exit 1
 fi
 
-# The full build carries third-party tools under other licenses (tauri.conf.json bundle.license);
-# the slim build carries only kubectl and helm, both Apache-2.0 like ROZOOM itself.
+# License field: ROZOOM plus the licenses of the bundled tools (tauri.conf.json bundle.license).
+# The slim build bundles only kubectl and helm, both Apache-2.0 like ROZOOM itself.
 if [[ -e "${PAYLOAD_DIR}/usr/bin/rozoom-doggo" ]]; then
   PACKAGE_LICENSE="$(node -p "require('${ROOT_DIR}/src-tauri/tauri.conf.json').bundle.license")"
 else

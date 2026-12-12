@@ -16,7 +16,7 @@ The Google Cloud CLI appears in the download manifest but is not bundled: it is 
 | Azure CLI | v2.84.0 | full | MIT | [source](https://github.com/Azure/azure-cli/tree/azure-cli-2.84.0) |
 | curl (static build) | 8.19.0 | full | curl | [source](https://github.com/curl/curl/tree/curl-8_19_0) |
 | doctl | v1.154.0 | full | Apache-2.0 | [source](https://github.com/digitalocean/doctl/tree/v1.154.0) |
-| doggo | v1.1.5 | full | GPL-3.0 | [source](https://github.com/mr-karan/doggo/tree/v1.1.5) |
+| doggo | v1.1.5 | full | GPL-3.0-only | [source](https://github.com/mr-karan/doggo/tree/v1.1.5) |
 | grpcurl | v1.9.3 | full | MIT | [source](https://github.com/fullstorydev/grpcurl/tree/v1.9.3) |
 | hcloud (Hetzner Cloud CLI) | v1.62.0 | full | MIT | [source](https://github.com/hetznercloud/cli/tree/v1.62.0) |
 | Helm | v4.1.3 | full, slim | Apache-2.0 | [source](https://github.com/helm/helm/tree/v4.1.3) |
@@ -365,7 +365,7 @@ License text:
 
 Upstream: https://github.com/mr-karan/doggo  
 Source for this version: https://github.com/mr-karan/doggo/tree/v1.1.5  
-License: GPL-3.0
+License: GPL-3.0-only
 
 Distributed unmodified as a separate executable; the app runs it as a subprocess. The complete corresponding source is at the source URL above.
 

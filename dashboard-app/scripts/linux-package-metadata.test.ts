@@ -29,7 +29,7 @@ describe("Linux package metadata", () => {
     expect(cargo).not.toContain("A Tauri App");
   });
 
-  it("gives the full build the licenses of everything it carries, the slim build Apache-2.0", () => {
+  it("names ROZOOM and the licenses of the bundled tools in the full build, Apache-2.0 in the slim build", () => {
     const license = readFileSync(resolve("../LICENSE"), "utf8");
     expect(license).toContain("Apache License");
     const tools = (
@@ -37,14 +37,14 @@ describe("Linux package metadata", () => {
         tools: Record<string, { license: string; variants: string[] }>;
       }
     ).tools;
-    // The map writes doggo's license with the deprecated id "GPL-3.0"; SPDX expressions use -only.
+    // Only ROZOOM itself and the bundled tools from third-party/tools.json; the Rust crates and npm
+    // packages inside the app binary are listed in THIRD-PARTY-LICENSES.md, not in this field.
     const ids = (variant: string) =>
       new Set([
         "Apache-2.0",
         ...Object.values(tools)
           .filter((tool) => tool.variants.includes(variant))
-          .flatMap((tool) => tool.license.split(" AND "))
-          .map((id) => (id === "GPL-3.0" ? "GPL-3.0-only" : id)),
+          .flatMap((tool) => tool.license.split(" AND ")),
       ]);
 
     expect(new Set(conf.bundle.license?.split(" AND "))).toEqual(ids("full"));
