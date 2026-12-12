@@ -47,6 +47,14 @@ export function clustersWithContext<T extends { name: string }>(config: {
   return config.clusters.filter((cluster) => used.has(cluster.name));
 }
 
+/** The line shown where clusters are listed when some entries were left out for having no context. */
+export function unlistedClustersNote(count: number): string | null {
+  if (count <= 0) return null;
+  return count === 1
+    ? "1 cluster entry in this kubeconfig has no context and is not listed."
+    : `${count} cluster entries in this kubeconfig have no context and are not listed.`;
+}
+
 /**
  * `--kubeconfig` for kubectl calls about a listed cluster. The default list comes from
  * `kubectl config view`, which already merged $KUBECONFIG and ~/.kube/config; pointing

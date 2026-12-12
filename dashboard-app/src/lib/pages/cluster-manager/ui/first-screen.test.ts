@@ -240,3 +240,47 @@ describe("first screen, state C and loading", () => {
     expect(view.queryByTestId("first-screen-primary")).toBeNull();
   });
 });
+
+describe("first screen, cluster entries without a context", () => {
+  const NOTE = /cluster entries in this kubeconfig have no context and are not listed/;
+
+  it("says how many entries are not listed next to the clusters that are", () => {
+    const view = render(FirstScreen, {
+      hasKubeconfig: true,
+      loading: false,
+      busy: false,
+      rows: [row("kind-dev")],
+      selected: { "kind-dev": true },
+      unlistedCount: 6,
+      ...handlers(),
+    });
+    expect(view.getByRole("heading", { name: "Found your clusters" })).toBeTruthy();
+    expect(view.getByTestId("first-screen-unlisted").textContent).toMatch(/^\s*6 /);
+    expect(view.getByTestId("first-screen-unlisted").textContent).toMatch(NOTE);
+  });
+
+  it("says why nothing is listed when no entry has a context", () => {
+    const view = render(FirstScreen, {
+      hasKubeconfig: true,
+      loading: false,
+      busy: false,
+      rows: [],
+      selected: {},
+      unlistedCount: 3,
+      ...handlers(),
+    });
+    expect(view.getByTestId("first-screen-unlisted").textContent).toMatch(NOTE);
+  });
+
+  it("shows no note when every entry is listed", () => {
+    const view = render(FirstScreen, {
+      hasKubeconfig: true,
+      loading: false,
+      busy: false,
+      rows: [row("kind-dev")],
+      selected: { "kind-dev": true },
+      ...handlers(),
+    });
+    expect(view.queryByTestId("first-screen-unlisted")).toBeNull();
+  });
+});

@@ -78,6 +78,7 @@
   import {
     clustersWithContext,
     selectContextForCluster,
+    unlistedClustersNote,
   } from "$features/cluster-manager/model/kubeconfig-context";
   import {
     listCloudClusters,
@@ -200,6 +201,14 @@
     return `${days}d ago`;
   });
   let hasAvailableConfigs = $derived($kubeConfigFile && $kubeConfigFile.clusters?.length > 0);
+  // Entries no context uses are not listed (see kubeconfig-context.ts); say how many, or an
+  // empty list would look like "no kubeconfig".
+  const unlistedClusterCount = $derived(
+    $kubeConfigFile
+      ? $kubeConfigFile.clusters.length - clustersWithContext($kubeConfigFile).length
+      : 0,
+  );
+  const unlistedNote = $derived(unlistedClustersNote(unlistedClusterCount));
   let errors: string = $state("");
   let selectedDetectedClusters = $state<Record<string, boolean>>({});
   let selectedManagedClusters = $state<Record<string, boolean>>({});
@@ -1766,6 +1775,7 @@
           loading={$isKubeConfigLoading}
           busy={$isClustersConfigLoading}
           rows={firstScreenRows}
+          unlistedCount={unlistedClusterCount}
           selected={selectedDetectedClusters}
           onToggle={(name, checked) => {
             autoTicked.delete(name);
@@ -1854,6 +1864,14 @@
               </div>
             {:else}
               <div class="space-y-4">
+                {#if unlistedNote}
+                  <p
+                    class="text-sm text-amber-700 dark:text-amber-300"
+                    data-testid="import-unlisted"
+                  >
+                    {unlistedNote}
+                  </p>
+                {/if}
                 <div
                   class="rounded-lg border border-gray-200 dark:border-slate-600 bg-gray-50 dark:bg-slate-600/80 p-4"
                 >
