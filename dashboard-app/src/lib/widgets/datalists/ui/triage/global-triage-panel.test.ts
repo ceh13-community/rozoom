@@ -58,6 +58,50 @@ describe("global-triage-panel", () => {
     );
   });
 
+  it("reads CustomResourceDefinitions without their schemas and still flags a broken one", async () => {
+    mockKubectlRawArgsFront.mockImplementation((args: string[]) => {
+      if (args[0] === "api-resources") {
+        return Promise.resolve({
+          output: "customresourcedefinitions.apiextensions.k8s.io\npods\n",
+          errors: "",
+          code: 0,
+        });
+      }
+      if (args[1] === "customresourcedefinitions") {
+        const conditions = JSON.stringify([{ type: "Established", status: "False" }]);
+        return Promise.resolve({
+          output: `broken.example.com\t\t${conditions}\tv1\n`,
+          errors: "",
+          code: 0,
+        });
+      }
+      return Promise.resolve({ output: "", errors: "unexpected", code: 1 });
+    });
+    mockKubectlJson.mockResolvedValue({ items: [] });
+
+    const { findAllByText } = render(GlobalTriagePanel, {
+      props: {
+        data: {
+          title: "Global Triage - Cluster: minikube",
+          slug: "cluster-a",
+          workload: "globaltriage",
+          sort_field: null,
+        },
+      },
+    });
+
+    expect((await findAllByText("broken.example.com")).length).toBeGreaterThan(0);
+    const crdRead = mockKubectlRawArgsFront.mock.calls.find(
+      (call) => (call[0] as string[])[1] === "customresourcedefinitions",
+    );
+    expect((crdRead?.[0] as string[])[3]).toMatch(/^jsonpath=/);
+    expect(
+      mockKubectlJson.mock.calls.some((call) =>
+        String(call[0]).includes("customresourcedefinitions"),
+      ),
+    ).toBe(false);
+  });
+
   it("survives partial unsupported resource fetches and reports coverage", async () => {
     mockKubectlRawArgsFront.mockResolvedValue({
       output:
