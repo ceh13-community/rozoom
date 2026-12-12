@@ -28,6 +28,8 @@
   import { ChevronDown, Grid2X2, Grid2X2Check, List, ListCheck, Search } from "$shared/ui/icons";
   import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import Plus from "@lucide/svelte/icons/plus";
+  import { CONNECT_CLUSTER_HREF } from "$features/cluster-manager/model/connect-cluster-link";
   import type { AppClusterConfig } from "$entities/config";
   import {
     dashboardDataProfile,
@@ -317,6 +319,10 @@
       class="shrink-0 w-6 h-6 rounded-full bg-amber-400/90 dark:bg-amber-500/80 text-slate-900 dark:text-slate-900 hover:bg-amber-300 dark:hover:bg-amber-400 shadow-sm hover:shadow-md transition-all text-xs font-bold leading-none flex items-center justify-center"
       title="About this page">?</button
     >
+    <Button class="ml-auto" size="sm" onclick={() => goto(CONNECT_CLUSTER_HREF)}>
+      <Plus class="h-4 w-4" aria-hidden="true" />
+      Connect cluster
+    </Button>
   </div>
 
   {#if showDashboardInfo}
@@ -770,7 +776,7 @@
       <div class="flex flex-wrap items-center justify-center gap-2">
         <Button
           class="bg-indigo-600 hover:bg-indigo-700 text-white"
-          onclick={() => goto("/dashboard/cluster-manager")}
+          onclick={() => goto("/cluster-manager")}
         >
           Connect a cluster
         </Button>
