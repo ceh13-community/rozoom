@@ -1496,6 +1496,7 @@
     onPreviousLogs={(pod) => {
       openWorkbench("logs", pod, { logsPrevious: true });
     }}
+    onPortForward={handlePortForward}
     onEditYaml={(pod) => {
       openWorkbench("yaml", pod);
     }}

@@ -229,7 +229,7 @@
       {#if showPortForward}
         <DropdownMenu.Item onSelect={() => selectAction(onPortForward)}>
           <Link2 class="mr-2 h-4 w-4" />
-          Port-forward preview
+          Port-forward
         </DropdownMenu.Item>
       {/if}
 
