@@ -42,6 +42,13 @@ vi.mock("$shared/api/kubectl-proxy", () => ({
   kubectlRawArgsFront: (...args: unknown[]) => mockKubectlRawFront(...args),
 }));
 
+const mockTrackClusterAddFailed = vi.fn();
+
+vi.mock("$shared/analytics/wau-c", () => ({
+  trackClusterAddAttempted: vi.fn(),
+  trackClusterAddFailed: (...args: unknown[]) => mockTrackClusterAddFailed(...args),
+}));
+
 const baseConfig: KubeConfigFileType = {
   apiVersion: "v1",
   kind: "Config",
@@ -63,6 +70,7 @@ describe("cluster-manager store", () => {
     mockSaveRemovedConfig.mockReset();
     mockKubectlRawFront.mockReset();
     mockGetClusterFromDisk.mockReset();
+    mockTrackClusterAddFailed.mockReset();
 
     mockKubectlRawFront.mockResolvedValue({
       output: `
@@ -141,6 +149,14 @@ current-context: alpha-context
     expect(mockKubectlRawFront).toHaveBeenCalledTimes(1);
   });
 
+  it("reports a selected cluster without a context to telemetry as no_context", async () => {
+    const config: KubeConfigFileType = { ...baseConfig, contexts: [] };
+
+    await addClustersFromKubeconfigSelection(config, config.path, [{ name: "alpha" }]);
+
+    expect(mockTrackClusterAddFailed).toHaveBeenCalledWith("alpha", "no_context");
+  });
+
   it("says why nothing was added when no context uses any cluster", async () => {
     const config: KubeConfigFileType = { ...baseConfig, contexts: [] };
 
@@ -171,6 +187,7 @@ current-context: minikube
     await addClustersFromKubeconfigSelection(baseConfig, baseConfig.path, [{ name: "alpha" }]);
 
     expect(mockSaveClusterOnDisk).not.toHaveBeenCalled();
+    expect(mockTrackClusterAddFailed).toHaveBeenCalledWith("alpha", "context_mismatch");
     expect(get(clustersList)).toHaveLength(0);
   });
 

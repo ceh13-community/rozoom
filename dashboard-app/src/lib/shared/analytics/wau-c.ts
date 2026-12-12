@@ -30,7 +30,7 @@ export type CoreAction =
   | "rozoom_resource_action_taken";
 
 /** Bucketed connect-failure class, never the raw error (which may contain URLs). */
-type ConnectErrorClass = "auth" | "network" | "tls" | "unknown";
+type ConnectErrorClass = "auth" | "network" | "tls" | "no_context" | "context_mismatch" | "unknown";
 
 let initialized = false;
 let initInFlight: Promise<boolean> | null = null;

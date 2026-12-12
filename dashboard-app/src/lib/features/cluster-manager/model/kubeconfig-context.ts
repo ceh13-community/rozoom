@@ -21,6 +21,20 @@ export function selectContextForCluster(
 }
 
 /**
+ * Adding a cluster failed on its kubeconfig context, not on the connection. `reason` is
+ * the only part that goes to telemetry; the message names clusters and contexts.
+ */
+export class KubeconfigContextError extends Error {
+  readonly reason: "no_context" | "context_mismatch";
+
+  constructor(message: string, reason: "no_context" | "context_mismatch") {
+    super(message);
+    this.name = "KubeconfigContextError";
+    this.reason = reason;
+  }
+}
+
+/**
  * The clusters that some context uses, in file order. kubectl keeps a cluster entry after
  * `kubectl config delete-context`, so a kubeconfig can list clusters no context points at.
  * Those cannot be opened, so they are not offered for adding.
