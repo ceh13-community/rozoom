@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor } from "@testing-library/svelte";
-import { writable } from "svelte/store";
+import { get, writable } from "svelte/store";
 import { describe, expect, it, vi } from "vitest";
 import type { PodItem } from "$shared/model/clusters";
 import PodDetailsSheet from "./pod-details-sheet.svelte";
@@ -120,5 +120,6 @@ describe("PodDetailsSheet", () => {
       expect(onPortForward).toHaveBeenCalledTimes(1);
     });
     expect(onPortForward.mock.calls[0][0]).toMatchObject({ metadata: { name: "api-0" } });
+    expect(get(isOpen)).toBe(false);
   });
 });
