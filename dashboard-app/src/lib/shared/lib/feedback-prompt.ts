@@ -36,12 +36,14 @@ function currentPhase(): Phase {
 /** A cluster card rendered a check without errors on a reachable cluster. */
 export function noteFirstCleanDiagnostic(): void {
   if (currentPhase() !== "waiting") return;
-  phase = "visible";
   try {
     window.localStorage.setItem(SHOWN_KEY, "1");
   } catch {
-    // shown for this run only
+    // Not remembered (full or blocked storage): showing it would repeat on every start.
+    phase = "gone";
+    return;
   }
+  phase = "visible";
   visible.set(true);
 }
 

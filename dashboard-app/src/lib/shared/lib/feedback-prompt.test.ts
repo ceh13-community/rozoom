@@ -16,7 +16,10 @@ describe("feedback prompt", () => {
     window.localStorage.clear();
     resetFeedbackPromptForTests();
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it("stays hidden until the first clean check, then shows and remembers it", () => {
     expect(get(feedbackPromptVisible)).toBe(false);
@@ -43,9 +46,37 @@ describe("feedback prompt", () => {
     expect(get(feedbackPromptVisible)).toBe(false);
   });
 
+  // The storage object itself is replaced: on some Node versions setupTests puts a plain
+  // object in place of localStorage, so spying on Storage.prototype would test nothing.
+  function stubStorage(overrides: Partial<Storage>) {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+      clear: () => store.clear(),
+      key: () => null,
+      length: 0,
+      ...overrides,
+    });
+    return store;
+  }
+
   it("shows nothing when the flag cannot be read", () => {
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("blocked");
+    stubStorage({
+      getItem: () => {
+        throw new Error("blocked");
+      },
+    });
+    noteFirstCleanDiagnostic();
+    expect(get(feedbackPromptVisible)).toBe(false);
+  });
+
+  it("shows nothing when the flag cannot be written, so it never repeats on every start", () => {
+    stubStorage({
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
     });
     noteFirstCleanDiagnostic();
     expect(get(feedbackPromptVisible)).toBe(false);
