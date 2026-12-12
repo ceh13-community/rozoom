@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor } from "@testing-library/svelte";
-import { writable } from "svelte/store";
+import { get, writable } from "svelte/store";
 import { describe, expect, it, vi } from "vitest";
 import type { PodItem } from "$shared/model/clusters";
 import PodDetailsSheet from "./pod-details-sheet.svelte";
@@ -76,5 +76,50 @@ describe("PodDetailsSheet", () => {
     });
     unsubscribe();
     expect(openValue).toBe(false);
+  });
+  it("offers Port-forward and runs it after the sheet closes", async () => {
+    const data = writable<Partial<PodItem> | null>({
+      metadata: { name: "api-0", namespace: "prod", uid: "uid-1" },
+      spec: { containers: [{ name: "api", image: "repo/api:1.0.0" }] },
+      status: { phase: "Running" },
+    } as unknown as Partial<PodItem>);
+    const isOpen = writable(true);
+    const onPortForward = vi.fn();
+
+    const { getByRole } = render(PodDetailsSheet, {
+      props: {
+        data,
+        isOpen,
+        clusterId: "cluster-a",
+        metricsByKey: new Map(),
+        metricsError: null,
+        runtimeProfileLabel: null,
+        runtimeSourceState: "live",
+        runtimeLastUpdatedLabel: null,
+        runtimeDetail: null,
+        runtimeReason: null,
+        runtimeRequestPath: null,
+        onShell: vi.fn(),
+        onAttach: vi.fn(),
+        onLogs: vi.fn(),
+        onEditYaml: vi.fn(),
+        onInvestigate: vi.fn(),
+        onCopyDescribe: vi.fn(),
+        onRunDebugDescribe: vi.fn(),
+        onCopyDebug: vi.fn(),
+        onPreviousLogs: vi.fn(),
+        onPortForward,
+        onEvict: vi.fn(),
+        onDelete: vi.fn(),
+      },
+    });
+
+    await fireEvent.click(getByRole("button", { name: "Port-forward pod" }));
+
+    await waitFor(() => {
+      expect(onPortForward).toHaveBeenCalledTimes(1);
+    });
+    expect(onPortForward.mock.calls[0][0]).toMatchObject({ metadata: { name: "api-0" } });
+    expect(get(isOpen)).toBe(false);
   });
 });

@@ -73,7 +73,7 @@ All workload action menus follow a consistent sectioned layout:
 
 ### Pod-Specific Access Actions
 
-Shell, Attach pod, Previous logs, Port-forward preview, Copy kubectl debug, Export incident.
+Shell, Attach pod, Previous logs, Port-forward, Copy kubectl debug, Export incident.
 
 ---
 
