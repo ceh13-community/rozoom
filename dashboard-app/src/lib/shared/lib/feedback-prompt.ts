@@ -12,8 +12,11 @@ const SHOWN_KEY = "rozoom.feedback_prompt_shown";
 type Phase = "waiting" | "visible" | "gone";
 let phase: Phase | null = null;
 const visible = writable(false);
+const mailOpened = writable(false);
 
 export const feedbackPromptVisible: Readable<boolean> = { subscribe: visible.subscribe };
+/** "Write to us" was clicked: the row stays and points to the address instead. */
+export const feedbackMailOpened: Readable<boolean> = { subscribe: mailOpened.subscribe };
 
 function shownBefore(): boolean {
   if (typeof window === "undefined") return true;
@@ -42,7 +45,15 @@ export function noteFirstCleanDiagnostic(): void {
   visible.set(true);
 }
 
-/** Close or "Write to us": the row goes away and does not come back. */
+/**
+ * "Write to us" was clicked. The row stays until Close: on a machine without a mail client
+ * the mailto opens nothing, and the address is the only way left.
+ */
+export function markFeedbackMailOpened(): void {
+  mailOpened.set(true);
+}
+
+/** Close: the row goes away and does not come back. */
 export function dismissFeedbackPrompt(): void {
   phase = "gone";
   visible.set(false);
@@ -66,4 +77,5 @@ export function feedbackMailto(version: string, os: string): string {
 export function resetFeedbackPromptForTests(): void {
   phase = null;
   visible.set(false);
+  mailOpened.set(false);
 }

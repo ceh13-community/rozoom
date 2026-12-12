@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,16 +35,38 @@ describe("feedback prompt row", () => {
     expect(document.activeElement).toBe(before);
   });
 
-  it("Write to us opens the mail with version and OS only, and hides the row", async () => {
+  it("Write to us opens the mail with version and OS only, and the row points to the address", async () => {
     render(FeedbackPromptRow);
     noteFirstCleanDiagnostic();
+    const before = document.activeElement;
     await fireEvent.click(await screen.findByRole("button", { name: "Write to us" }));
     expect(openExternalUrl).toHaveBeenCalledTimes(1);
     const url = openExternalUrl.mock.calls[0][0];
     expect(url).toMatch(
       /^mailto:feedback@rozoom\.app\?subject=ROZOOM%20feedback%20-%20\d+\.\d+\.\d+[^&]*%20-%20[A-Za-z]+(%20OS)?$/,
     );
-    expect(screen.queryByText("What was unclear?")).toBeNull();
+    const row = screen.getByRole("region", { name: "Feedback" });
+    expect(row).toHaveTextContent(
+      "Opened in your mail app. Nothing opened? Write to feedback@rozoom.app",
+    );
+    expect(screen.queryByRole("button", { name: "Write to us" })).toBeNull();
+    expect(row.querySelector("[aria-live=polite]")).toHaveTextContent("Nothing opened?");
+    expect(screen.getByText("feedback@rozoom.app")).toHaveClass("select-all");
+    expect(document.activeElement).not.toBe(screen.getByRole("button", { name: "Close" }));
+    if (before !== document.body) expect(document.activeElement).toBe(before);
+
+    await fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("region", { name: "Feedback" })).toBeNull();
+    expect(openExternalUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it("the row is gone after a restart, clicked or not", async () => {
+    render(FeedbackPromptRow);
+    noteFirstCleanDiagnostic();
+    await fireEvent.click(await screen.findByRole("button", { name: "Write to us" }));
+    resetFeedbackPromptForTests();
+    noteFirstCleanDiagnostic();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Feedback" })).toBeNull());
   });
 
   it("Close hides the row and sends nothing", async () => {
