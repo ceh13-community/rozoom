@@ -140,8 +140,26 @@
   $: if (shellReady && !focusedOnReady && shellPanel) {
     focusedOnReady = true;
     void tick().then(() => {
-      (commandInput ?? shellPanel)?.focus({ preventScroll: true });
+      // A preset command (Run debug describe) keeps the command box disabled while it runs,
+      // and a disabled box cannot take focus: the window takes it until the box is free.
+      (commandInput && !commandInput.disabled ? commandInput : shellPanel)?.focus({
+        preventScroll: true,
+      });
     });
+  }
+
+  $: if (focusedOnReady && shellReady && !shellBusy && !shellCommandBusy && commandInput) {
+    void tick().then(() => {
+      if (typeof document !== "undefined" && document.activeElement === shellPanel)
+        commandInput?.focus({ preventScroll: true });
+    });
+  }
+
+  // Escape gives focus back to the row or button that opened the window. The window stays
+  // open with its output; Close and Minimize are in the title bar.
+  function handleWindowKeydown(event: KeyboardEvent) {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (restoreFocus(openerElement)) event.preventDefault();
   }
 
   onMount(() => {
@@ -977,6 +995,7 @@
   aria-label={shellTargetLabel || "Terminal"}
   tabindex="-1"
   on:pointerdown={handleWindowPointerDown}
+  on:keydown={handleWindowKeydown}
   style={`top:${position.y}px; left:${position.x}px; width:${collapsed ? COLLAPSED_WIDTH : expandedWidth}px; height:${collapsed ? COLLAPSED_HEIGHT : expandedHeight}px; resize:none; overflow: hidden;`}
 >
   <!-- The title bar is a drag surface for the mouse, not a control: no ARIA role describes it,
