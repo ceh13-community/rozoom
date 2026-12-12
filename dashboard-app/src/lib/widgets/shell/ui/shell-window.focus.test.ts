@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@testing-library/svelte";
+import { render, waitFor } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("$shared/api/kubectl-proxy", () => ({ kubectlRawArgsFront: vi.fn() }));
@@ -37,12 +37,12 @@ describe("shell window focus", () => {
     expect(document.activeElement).toBe(opener);
     opener.remove();
   });
-  it("focuses a debug describe window while its command runs, then the box, and Esc gives focus back", async () => {
+  it("focuses a debug describe window while its command runs, then the box; Esc stays in the terminal", async () => {
     const opener = document.createElement("button");
     document.body.append(opener);
     opener.focus();
 
-    render(ShellWindow, {
+    const view = render(ShellWindow, {
       props: {
         windowState: {
           id: "f2",
@@ -68,9 +68,16 @@ describe("shell window focus", () => {
       expect(document.activeElement?.tagName).toBe("TEXTAREA");
     });
 
-    await fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
-    expect(document.activeElement).toBe(opener);
+    // Escape belongs to the terminal: the window stays open, focus stays inside it.
+    const terminalInput = document.activeElement as Element;
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    terminalInput.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(terminalInput);
     expect(document.querySelector("[role=dialog]")).not.toBeNull();
+
+    view.unmount();
+    expect(document.activeElement).toBe(opener);
     opener.remove();
   });
 });

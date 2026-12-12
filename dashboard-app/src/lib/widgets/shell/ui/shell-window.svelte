@@ -155,13 +155,8 @@
     });
   }
 
-  // Escape gives focus back to the row or button that opened the window. The window stays
-  // open with its output; Close and Minimize are in the title bar.
-  function handleWindowKeydown(event: KeyboardEvent) {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    if (restoreFocus(openerElement)) event.preventDefault();
-  }
-
+  // Escape is not handled here: in Shell and Attach it goes to the terminal input (vim, less,
+  // readline). Focus goes back to the opener when the window closes, not on Escape.
   onMount(() => {
     openerElement = typeof document === "undefined" ? null : document.activeElement;
     void startSession(windowState);
@@ -995,7 +990,6 @@
   aria-label={shellTargetLabel || "Terminal"}
   tabindex="-1"
   on:pointerdown={handleWindowPointerDown}
-  on:keydown={handleWindowKeydown}
   style={`top:${position.y}px; left:${position.x}px; width:${collapsed ? COLLAPSED_WIDTH : expandedWidth}px; height:${collapsed ? COLLAPSED_HEIGHT : expandedHeight}px; resize:none; overflow: hidden;`}
 >
   <!-- The title bar is a drag surface for the mouse, not a control: no ARIA role describes it,
