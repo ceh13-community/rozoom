@@ -1,4 +1,4 @@
-import { render } from "@testing-library/svelte";
+import { fireEvent, render, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetTriageDiscoveryCache } from "$features/workloads-management";
 import GlobalTriagePanel from "./global-triage-panel.svelte";
@@ -154,8 +154,119 @@ describe("global-triage-panel", () => {
       },
     });
 
-    expect(getByRole("status")).toHaveTextContent("Scanning cluster resources");
+    expect(getByRole("status")).toHaveTextContent("Checking available resource types");
     expect(queryByText("No problems found.")).toBeNull();
     expect(queryByText("Findings:")?.textContent).toBe("Findings: -");
+  });
+  it("counts scanned resource types, failed ones too, on the first scan and on a refresh", async () => {
+    let answerDiscovery: (value: unknown) => void = () => {};
+    mockKubectlRawArgsFront.mockReturnValue(
+      new Promise((resolve) => {
+        answerDiscovery = resolve;
+      }),
+    );
+    const pending: Array<{
+      command: string;
+      resolve: (v: unknown) => void;
+      reject: (e: unknown) => void;
+    }> = [];
+    mockKubectlJson.mockImplementation(
+      (command: string) =>
+        new Promise((resolve, reject) => {
+          pending.push({ command, resolve, reject });
+        }),
+    );
+
+    const view = render(GlobalTriagePanel, {
+      props: {
+        data: {
+          title: "Global Triage",
+          slug: "cluster-a",
+          workload: "globaltriage",
+          sort_field: null,
+        },
+      },
+    });
+
+    expect(await view.findByText("Checking available resource types")).toBeInTheDocument();
+    answerDiscovery({
+      output:
+        "pods\nnamespaces\ndeployments\ndaemonsets\nstatefulsets\nreplicasets\nreplicationcontrollers\njobs\ncronjobs\npersistentvolumeclaims\npersistentvolumes\nservices\nendpoints\nendpointslices\ningresses\nnetworkpolicies\nhorizontalpodautoscalers\npoddisruptionbudgets\nnodes\n",
+      errors: "",
+      code: 0,
+    });
+
+    const first = await view.findByText(/^Scanning resource types: 0 of \d+$/);
+    const total = Number(/of (\d+)$/.exec(first.textContent ?? "")?.[1]);
+    expect(total).toBeGreaterThan(3);
+    expect(view.queryByText(/still running/)).toBeNull();
+
+    await waitFor(() => expect(pending.length).toBeGreaterThan(0));
+    pending.shift()!.reject(new Error("connection refused"));
+    expect(await view.findByText(`Scanning resource types: 1 of ${total}`)).toBeInTheDocument();
+
+    const podsRow = {
+      items: [
+        {
+          metadata: { name: "pod-a", namespace: "default" },
+          status: { phase: "Pending", containerStatuses: [{ restartCount: 2 }] },
+        },
+      ],
+    };
+    for (let done = 1; done < total; done += 1) {
+      await waitFor(() => expect(pending.length).toBeGreaterThan(0));
+      const call = pending.shift()!;
+      call.resolve(call.command.includes("get pods") ? podsRow : { items: [] });
+    }
+    expect((await view.findAllByText("pod-a")).length).toBeGreaterThan(0);
+    expect(view.queryByText(/Scanning resource types/)).toBeNull();
+
+    // Refresh over rows already shown: the count replaces the severity badges.
+    await fireEvent.click(view.getByRole("button", { name: /Refresh triage/ }));
+    const line = await view.findByText(`Scanning resource types: 0 of ${total}`);
+    expect(line.closest("[role=status]")).not.toBeNull();
+    expect(view.queryByText(/\d+ critical/)).toBeNull();
+    expect((await view.findAllByText("pod-a")).length).toBeGreaterThan(0);
+  });
+
+  it("stops the scan when the panel is closed: queued reads never start, running ones are aborted", async () => {
+    mockKubectlRawArgsFront.mockResolvedValue({
+      output:
+        "pods\nnamespaces\ndeployments\ndaemonsets\nstatefulsets\nreplicasets\njobs\ncronjobs\nservices\nnodes\n",
+      errors: "",
+      code: 0,
+    });
+    const signals: AbortSignal[] = [];
+    mockKubectlJson.mockImplementation(
+      (_command: string, options?: { signal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          const signal = options?.signal;
+          if (signal) signals.push(signal);
+          signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          );
+        }),
+    );
+
+    const { unmount } = render(GlobalTriagePanel, {
+      props: {
+        data: {
+          title: "Global Triage - Cluster: minikube",
+          slug: "cluster-a",
+          workload: "globaltriage",
+          sort_field: null,
+        },
+      },
+    });
+
+    await vi.waitFor(() => expect(mockKubectlJson).toHaveBeenCalledTimes(3));
+    expect(signals).toHaveLength(3);
+    expect(signals.every((signal) => !signal.aborted)).toBe(true);
+
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    expect(mockKubectlJson).toHaveBeenCalledTimes(3);
   });
 });
