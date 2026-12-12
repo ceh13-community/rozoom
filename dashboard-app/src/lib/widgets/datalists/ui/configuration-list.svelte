@@ -92,7 +92,8 @@
   import { ChevronDown as TableChevronDown, Layers3, List } from "$shared/ui/icons";
   import { KUBECTL_COMMANDS } from "$shared/config/kubectl-commands";
   import type { WorkloadType } from "$shared/model/workloads";
-  import { kubectlJson, kubectlRawArgsFront } from "$shared/api/kubectl-proxy";
+  import { kubectlJson, kubectlJsonArgs, kubectlRawArgsFront } from "$shared/api/kubectl-proxy";
+  import { escapeFieldSelectorValue } from "$shared/lib/field-selector";
   import {
     getSelectedNamespaceList,
     selectedNamespace,
@@ -2980,17 +2981,19 @@
       detailsEvents = [];
       try {
         const kind = getDetailsResourceLabel();
-        const nameSelector = `involvedObject.name=${row.name}`;
-        const kindSelector = `involvedObject.kind=${kind}`;
+        // One argument for the whole selector; the name escaped the way field selectors
+        // escape values, so a comma or "=" in it stays part of the name.
+        const nameSelector = `involvedObject.name=${escapeFieldSelectorValue(row.name)}`;
+        const kindSelector = `involvedObject.kind=${escapeFieldSelectorValue(kind)}`;
         const fieldSelector = `${nameSelector},${kindSelector}`;
-        const command =
+        const scope =
           isNamespaceScoped && row.namespace !== "cluster"
-            ? `get events -n ${row.namespace} --field-selector ${fieldSelector}`
-            : `get events --all-namespaces --field-selector ${fieldSelector}`;
-        const response = await kubectlJson<{ items?: GenericItem[] }>(command, {
-          clusterId,
-          signal,
-        });
+            ? ["-n", row.namespace]
+            : ["--all-namespaces"];
+        const response = await kubectlJsonArgs<{ items?: GenericItem[] }>(
+          ["get", "events", ...scope, "--field-selector", fieldSelector],
+          { clusterId, signal },
+        );
         if (!isLatest()) return;
         const payload = response && typeof response === "object" ? response : {};
         const items = Array.isArray((payload as { items?: GenericItem[] }).items)

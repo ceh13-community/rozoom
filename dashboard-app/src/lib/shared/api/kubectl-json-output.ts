@@ -18,3 +18,12 @@ export function withJsonOutput(cmd: string): string {
   if (args.some(isRawRequestArg) || args.some(isOutputFormatArg)) return cmd;
   return `${cmd} -o json`;
 }
+
+/** withJsonOutput for an argument array: `-o json` goes before `--`, where kubectl reads flags. */
+export function withJsonOutputArgs(args: string[]): string[] {
+  const end = args.indexOf("--");
+  const flags = end < 0 ? args : args.slice(0, end);
+  if (flags.some(isRawRequestArg) || flags.some(isOutputFormatArg)) return args;
+  if (end < 0) return [...args, "-o", "json"];
+  return [...args.slice(0, end), "-o", "json", ...args.slice(end)];
+}

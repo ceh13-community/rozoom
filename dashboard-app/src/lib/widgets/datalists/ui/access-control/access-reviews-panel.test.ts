@@ -53,7 +53,7 @@ describe("access-reviews-panel", () => {
     await fireEvent.click(getByRole("button", { name: "Can I?" }));
 
     expect(mockKubectlRawArgsFront).toHaveBeenCalledWith(
-      ["auth", "can-i", "get", "pods", "-n", "default"],
+      ["auth", "can-i", "--namespace=default", "--", "get", "pods"],
       { clusterId: "cluster-a" },
     );
     expect(await findByText("yes")).toBeInTheDocument();
