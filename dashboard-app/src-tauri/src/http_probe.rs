@@ -223,11 +223,11 @@ mod tests {
         let empty = dir.join("empty.pem");
         std::fs::write(&empty, "not a certificate\n").unwrap();
         let path = empty.to_string_lossy().to_string();
-        let no_cert = extra_ca_certificates(ProbeKind::Git, |name| {
+        let unusable = extra_ca_certificates(ProbeKind::Git, |name| {
             (name == "GIT_SSL_CAINFO").then(|| path.clone())
         })
         .unwrap_err();
-        assert!(no_cert.contains("GIT_SSL_CAINFO"), "{no_cert}");
+        assert!(unusable.contains("GIT_SSL_CAINFO"), "{unusable}");
         std::fs::remove_file(&empty).ok();
         std::fs::remove_dir(&dir).ok();
     }
