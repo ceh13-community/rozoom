@@ -75,15 +75,7 @@
   const hasSyntaxError = $derived(yamlText.trim().length > 0 && yamlApplyError(yamlText) !== null);
 
   const applyAllowed = $derived(
-    canApplyYaml({
-      loading,
-      saving,
-      yamlText,
-      hasChanges,
-      hasSyntaxError,
-      embedded,
-      driftDetected,
-    }),
+    canApplyYaml({ loading, saving, yamlText, hasChanges, hasSyntaxError, embedded, driftDetected }),
   );
 
   // Ctrl/Cmd+S in the editor must not apply what the disabled Apply button refuses.

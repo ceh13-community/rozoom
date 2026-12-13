@@ -88,8 +88,7 @@
     {:else}
       <ChevronDown class="h-4 w-4" />
     {/if}
-    {entries.length}
-    {title}
+    {entries.length} {title}
   </button>
   {#if isOpen}
     <div class={getPanelClass()}>

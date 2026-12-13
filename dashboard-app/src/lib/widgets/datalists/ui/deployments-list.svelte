@@ -1528,7 +1528,12 @@
       });
       if (response.errors || response.code !== 0) {
         if (
-          await showApplyConflictAsDrift(tabId, response.errors, latestArgs, fresh.yamlOriginalText)
+          await showApplyConflictAsDrift(
+            tabId,
+            response.errors,
+            latestArgs,
+            fresh.yamlOriginalText,
+          )
         )
           return;
         updateYamlTab(tabId, (value) => ({
