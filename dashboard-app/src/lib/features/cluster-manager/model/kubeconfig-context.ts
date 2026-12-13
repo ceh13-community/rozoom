@@ -21,6 +21,41 @@ export function selectContextForCluster(
 }
 
 /**
+ * Adding a cluster failed on its kubeconfig context, not on the connection. `reason` is
+ * the only part that goes to telemetry; the message names clusters and contexts.
+ */
+export class KubeconfigContextError extends Error {
+  readonly reason: "no_context" | "context_mismatch";
+
+  constructor(message: string, reason: "no_context" | "context_mismatch") {
+    super(message);
+    this.name = "KubeconfigContextError";
+    this.reason = reason;
+  }
+}
+
+/**
+ * The clusters that some context uses, in file order. kubectl keeps a cluster entry after
+ * `kubectl config delete-context`, so a kubeconfig can list clusters no context points at.
+ * Those cannot be opened, so they are not offered for adding.
+ */
+export function clustersWithContext<T extends { name: string }>(config: {
+  clusters: T[];
+  contexts: Pick<KubeConfigFileType, "contexts">["contexts"];
+}): T[] {
+  const used = new Set(config.contexts.map((ctx) => ctx.context.cluster));
+  return config.clusters.filter((cluster) => used.has(cluster.name));
+}
+
+/** The line shown where clusters are listed when some entries were left out for having no context. */
+export function unlistedClustersNote(count: number): string | null {
+  if (count <= 0) return null;
+  return count === 1
+    ? "1 cluster entry in this kubeconfig has no context and is not listed."
+    : `${count} cluster entries in this kubeconfig have no context and are not listed.`;
+}
+
+/**
  * `--kubeconfig` for kubectl calls about a listed cluster. The default list comes from
  * `kubectl config view`, which already merged $KUBECONFIG and ~/.kube/config; pointing
  * kubectl at ~/.kube/config again would read a different file than the list was built
