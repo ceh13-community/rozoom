@@ -1767,7 +1767,7 @@ export async function installVelero(
         );
       } else {
         // DO/Hetzner use S3-compatible object store with AWS plugin; disable cloud volume snapshots.
-        installArgs.push("--set-string", "snapshotsEnabled=false");
+        installArgs.push("--set", "snapshotsEnabled=false");
       }
 
       if (awsIamRoleArn) {

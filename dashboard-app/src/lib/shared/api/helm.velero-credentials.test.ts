@@ -188,6 +188,32 @@ describe("installVelero cloud credentials", () => {
     expect(timeline).toEqual(["install closed", "values removed"]);
   });
 
+  it.each([
+    CASES[1].options,
+    {
+      provider: "do" as const,
+      bucket: "backups",
+      region: "fra1",
+      s3Url: "https://fra1.digitaloceanspaces.com",
+      awsAccessKeyId: "DO_TEST_ID",
+      awsSecretAccessKey: "do-secret-TEST",
+    },
+  ])(
+    "$provider turns volume snapshots off with a boolean the chart schema accepts",
+    async (options) => {
+      mockHelm();
+
+      await installVelero(clusterId, "velero", options);
+
+      const args = helmCall("install");
+      const at = args.indexOf("snapshotsEnabled=false");
+      expect(at).toBeGreaterThan(0);
+      // The chart schema types snapshotsEnabled as boolean: --set-string makes it "false" and
+      // helm refuses the install.
+      expect(args[at - 1]).toBe("--set");
+    },
+  );
+
   it("writes no values file without secret credentials (IRSA)", async () => {
     mockHelm();
 
