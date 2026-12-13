@@ -22,6 +22,7 @@
     "allow-linux-package-kind",
     "allow-save-download",
     "allow-http-head-status",
+    "allow-update-check-disabled-by-admin",
     {
       "identifier": "shell:allow-execute",
       "allow": [

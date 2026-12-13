@@ -542,14 +542,7 @@
     { accessorKey: "ready", header: "Ready" },
     { accessorKey: "upToDate", header: "Up-to-date" },
     { accessorKey: "available", header: "Available" },
-    {
-      accessorKey: "node",
-      header: ({ column }) =>
-        renderComponent(SortingButton, {
-          label: "Node",
-          onclick: column.getToggleSortingHandler(),
-        }),
-    },
+    // No Node column: a Deployment's pods run on many nodes; each pod's node is in details.
     { accessorKey: "replicas", header: "Replicas" },
     {
       accessorFn: (row) => ageSortKey(row.createdAt),
@@ -1535,12 +1528,7 @@
       });
       if (response.errors || response.code !== 0) {
         if (
-          await showApplyConflictAsDrift(
-            tabId,
-            response.errors,
-            latestArgs,
-            fresh.yamlOriginalText,
-          )
+          await showApplyConflictAsDrift(tabId, response.errors, latestArgs, fresh.yamlOriginalText)
         )
           return;
         updateYamlTab(tabId, (value) => ({

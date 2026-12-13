@@ -8,6 +8,7 @@
  * falls through verbatim so real diagnostics are never hidden.
  */
 
+import { KubeconfigContextError } from "./kubeconfig-context";
 import { TlsBlockedError } from "./tls-gate";
 
 const TOKEN_EXPIRED =
@@ -49,7 +50,13 @@ const TLS_PATTERNS = [
   /\bssl\b/i,
 ];
 
-export type ConnectErrorClass = "auth" | "network" | "tls" | "unknown";
+export type ConnectErrorClass =
+  | "auth"
+  | "network"
+  | "tls"
+  | "no_context"
+  | "context_mismatch"
+  | "unknown";
 
 /**
  * Bucketed connect-failure class for telemetry. The raw `Error.message` may
@@ -57,6 +64,8 @@ export type ConnectErrorClass = "auth" | "network" | "tls" | "unknown";
  * the app — this returns a coarse class instead.
  */
 export function classifyConnectErrorClass(e: unknown): ConnectErrorClass {
+  // Checked first: these messages carry cluster and context names, which could match a pattern below.
+  if (e instanceof KubeconfigContextError) return e.reason;
   const raw = e instanceof Error ? e.message : typeof e === "string" ? e : "";
   if (!raw.trim()) return "unknown";
 

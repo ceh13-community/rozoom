@@ -2183,7 +2183,7 @@
           <Alert.Root class="cluster-page__no-data">
             <Alert.Title>No data</Alert.Title>
             <Alert.Description>
-              No {data.workload || "pods"} found in the selected namespace.
+              No {toWorkloadLabel((data.workload as WorkloadType) || "pods")} found in the selected namespace.
             </Alert.Description>
           </Alert.Root>
         {/if}

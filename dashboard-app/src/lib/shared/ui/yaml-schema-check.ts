@@ -94,7 +94,7 @@ export type SchemaCheckRun =
   /** Stopped because a newer check or the closed editor asked for it. */
   | { status: "aborted" }
   /** Not started or not finished: no tool in this build, the buffer could not be written. */
-  | { status: "failed" };
+  | { status: "failed"; reason: string };
 
 /** Runs kubeconform on `yamlText`, the output of `schemaCheckInput`. */
 export async function runKubeconform(
@@ -102,7 +102,8 @@ export async function runKubeconform(
   signal?: AbortSignal,
 ): Promise<SchemaCheckRun> {
   // Without the tool there is no reason to put the text, maybe a Secret, on disk
-  if (!schemaCheckAvailable() || signal?.aborted) return { status: "failed" };
+  if (signal?.aborted) return { status: "aborted" };
+  if (!schemaCheckAvailable()) return { status: "failed", reason: "no kubeconform in this build" };
   const name = `${crypto.randomUUID()}.yaml`;
   const relPath = `${BUFFER_DIR}/${name}`;
   let writing = false;
@@ -125,8 +126,8 @@ export async function runKubeconform(
       ],
       signal,
     );
-  } catch {
-    return { status: "failed" };
+  } catch (error) {
+    return { status: "failed", reason: error instanceof Error ? error.message : String(error) };
   } finally {
     // Also after a write that failed half way: a partial file can still hold a Secret
     if (writing) await remove(relPath, { baseDir: BaseDirectory.AppData }).catch(() => {});
@@ -144,8 +145,11 @@ async function spawnAndWait(args: string[], signal?: AbortSignal): Promise<Schem
     onClose: () => {
       settle({ status: "done", stdout: stdout.join("\n") });
     },
-    onError: () => {
-      settle({ status: "failed" });
+    onError: (error: unknown) => {
+      settle({
+        status: "failed",
+        reason: error instanceof Error ? error.message : String(error),
+      });
     },
   });
   const stop = (run: SchemaCheckRun) => {

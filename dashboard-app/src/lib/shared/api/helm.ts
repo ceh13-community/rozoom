@@ -240,6 +240,38 @@ async function ensurePrivilegedNamespace(clusterId: string, namespace: string): 
   ]);
 }
 
+// Same rule as helm's own release name check: lowercase DNS labels joined by dots, 53 chars at most.
+const HELM_RELEASE_NAME_RE = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/;
+const HELM_RELEASE_NAME_MAX_LENGTH = 53;
+// RFC 1123 label, the form the API server enforces for namespace names.
+const NAMESPACE_NAME_RE = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
+const NAMESPACE_NAME_MAX_LENGTH = 63;
+
+export function isHelmReleaseName(value: string): boolean {
+  return value.length <= HELM_RELEASE_NAME_MAX_LENGTH && HELM_RELEASE_NAME_RE.test(value);
+}
+
+export function isNamespaceName(value: string): boolean {
+  return value.length <= NAMESPACE_NAME_MAX_LENGTH && NAMESPACE_NAME_RE.test(value);
+}
+
+/**
+ * `helm list` reports the release name and namespace stored in the body of the release
+ * secret, and the API server does not validate that body. Both values go into the helm
+ * command line, where a value that starts with "-" is read as a flag. Nothing is passed
+ * to helm unless both have the form helm and the API server accept themselves.
+ * Returns the reason for the refusal, or null when both are fine.
+ */
+function refuseReleaseTarget(releaseName: string, namespace: string): string | null {
+  if (!isHelmReleaseName(releaseName)) {
+    return "This release name is not a valid Helm release name, so no Helm command was run for it.";
+  }
+  if (!isNamespaceName(namespace)) {
+    return "This namespace is not a valid namespace name, so no Helm command was run for it.";
+  }
+  return null;
+}
+
 async function runHelmCommand(
   args: string[],
   timeoutMs: number = DEFAULT_TIMEOUT_MS,
@@ -474,7 +506,10 @@ async function resolveReleaseName(clusterId: string, namespace: string): Promise
 
   try {
     const releases = JSON.parse(result.stdout || "[]") as HelmRelease[];
-    const match = releases.find((release) => release.chart.startsWith("kube-state-metrics"));
+    const match = releases.find(
+      (release) =>
+        release.chart.startsWith("kube-state-metrics") && isHelmReleaseName(release.name),
+    );
     return match?.name ?? null;
   } catch {
     return null;
@@ -677,6 +712,8 @@ export async function installOrUpgradeHelmRelease(
   if (!releaseName || !chart || !namespace) {
     return { success: false, error: "Release name, chart and namespace are required" };
   }
+  const refusal = refuseReleaseTarget(releaseName, namespace);
+  if (refusal) return { success: false, error: refusal };
   // Decided before any process runs: ensurePrivilegedNamespace below creates the
   // namespace and labels it privileged through kubectl, which must not happen on a
   // read-only cluster even though helm itself would be refused later.
@@ -830,6 +867,8 @@ export async function uninstallHelmRelease(
   if (!releaseName || !namespace) {
     return { success: false, error: "Release name and namespace are required" };
   }
+  const refusal = refuseReleaseTarget(releaseName, namespace);
+  if (refusal) return { success: false, error: refusal };
 
   const readOnlyCheck = checkHelmActionReadOnly(clusterId, "helm-uninstall");
   if (readOnlyCheck.blocked) {
@@ -866,6 +905,8 @@ export async function getHelmReleaseStatus(
   if (!releaseName || !namespace) {
     return { status: null, error: "Release name and namespace are required" };
   }
+  const refusal = refuseReleaseTarget(releaseName, namespace);
+  if (refusal) return { status: null, error: refusal };
 
   const kubeconfigPath = await getKubeconfigPath(clusterId);
   const result = await runHelmCommand([
@@ -901,6 +942,8 @@ export async function getHelmReleaseHistory(
   if (!releaseName || !namespace) {
     return { history: [], error: "Release name and namespace are required" };
   }
+  const refusal = refuseReleaseTarget(releaseName, namespace);
+  if (refusal) return { history: [], error: refusal };
 
   const kubeconfigPath = await getKubeconfigPath(clusterId);
   const result = await runHelmCommand([
@@ -936,6 +979,8 @@ export async function getHelmReleaseValues(
   if (!releaseName || !namespace) {
     return { values: "", error: "Release name and namespace are required" };
   }
+  const refusal = refuseReleaseTarget(releaseName, namespace);
+  if (refusal) return { values: "", error: refusal };
 
   const kubeconfigPath = await getKubeconfigPath(clusterId);
   const args = [
@@ -964,6 +1009,8 @@ export async function getHelmReleaseManifest(
   if (!releaseName || !namespace) {
     return { manifest: "", error: "Release name and namespace are required" };
   }
+  const refusal = refuseReleaseTarget(releaseName, namespace);
+  if (refusal) return { manifest: "", error: refusal };
 
   const kubeconfigPath = await getKubeconfigPath(clusterId);
   const result = await runHelmCommand([
@@ -996,6 +1043,8 @@ export async function rollbackHelmRelease(
   if (!releaseName || !namespace || !revision) {
     return { success: false, error: "Release name, namespace and revision are required" };
   }
+  const refusal = refuseReleaseTarget(releaseName, namespace);
+  if (refusal) return { success: false, error: refusal };
 
   const readOnlyCheck = checkHelmActionReadOnly(clusterId, "helm-rollback");
   if (readOnlyCheck.blocked) {
@@ -1038,6 +1087,8 @@ export async function testHelmRelease(
   if (!releaseName || !namespace) {
     return { success: false, logs: "", error: "Release name and namespace are required" };
   }
+  const refusal = refuseReleaseTarget(releaseName, namespace);
+  if (refusal) return { success: false, logs: "", error: refusal };
 
   const kubeconfigPath = await getKubeconfigPath(clusterId);
   const result = await runHelmCommand(
@@ -1130,7 +1181,11 @@ async function resolveReleaseLocation(
 
   try {
     const releases = JSON.parse(result.stdout || "[]") as HelmRelease[];
-    const match = releases.find((release) => release.chart.startsWith("kube-state-metrics"));
+    const match = releases.find(
+      (release) =>
+        release.chart.startsWith("kube-state-metrics") &&
+        refuseReleaseTarget(release.name, release.namespace) === null,
+    );
     return match ? { name: match.name, namespace: match.namespace } : null;
   } catch {
     return null;
@@ -1270,8 +1325,10 @@ export async function uninstallMetricsServer(
   releaseName?: string,
   onOutput?: (chunk: string) => void,
 ): Promise<HelmResult> {
-  const kubeconfigPath = await getKubeconfigPath(clusterId);
   const targetRelease = releaseName || METRICS_SERVER_RELEASE;
+  const refusal = refuseReleaseTarget(targetRelease, namespace);
+  if (refusal) return { success: false, error: refusal };
+  const kubeconfigPath = await getKubeconfigPath(clusterId);
   const result = await runHelmCommand(
     [
       "uninstall",
@@ -1455,8 +1512,10 @@ export async function uninstallNodeExporter(
   releaseName?: string,
   onOutput?: (chunk: string) => void,
 ): Promise<HelmResult> {
-  const kubeconfigPath = await getKubeconfigPath(clusterId);
   const targetRelease = releaseName || NODE_EXPORTER_RELEASE;
+  const refusal = refuseReleaseTarget(targetRelease, namespace);
+  if (refusal) return { success: false, error: refusal };
+  const kubeconfigPath = await getKubeconfigPath(clusterId);
   const result = await runHelmCommand(
     [
       "uninstall",
@@ -1482,6 +1541,8 @@ export async function uninstallKubeStateMetrics(
   namespace: string = DEFAULT_NAMESPACE,
   releaseName?: string,
 ): Promise<HelmResult> {
+  const refusal = refuseReleaseTarget(releaseName || RELEASE_NAME, namespace);
+  if (refusal) return { success: false, error: refusal };
   const kubeconfigPath = await getKubeconfigPath(clusterId);
   const targetRelease = releaseName || (await resolveReleaseName(clusterId, namespace));
   const primaryResult = await runHelmCommand([

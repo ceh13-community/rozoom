@@ -437,7 +437,6 @@
     return allCollapsed ? "Expand groups" : "Collapse groups";
   }
 
-
   async function downloadCsv() {
     const headers = getColumnEntries()
       .filter((column) => column.checked)
@@ -884,6 +883,8 @@
                 isYamlBusy={false}
                 isExportingIncident={false}
                 isDownloadingYaml={false}
+                onShowDetails={() => onOpenDetails(row)}
+                onEvents={() => onEvents(row)}
                 onShell={() => onShell(row)}
                 onAttach={() => onAttach(row)}
                 onEditYaml={() => onEditYaml(row)}

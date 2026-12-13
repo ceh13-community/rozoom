@@ -146,11 +146,21 @@ function normalizeHelmVersion(value: string): string {
   return value.startsWith("v") ? value : `v${value}`;
 }
 
+// The chart name comes from the stored release record, which the API server does not check.
+// It goes into the helm command line, so only a plain name is passed on.
+const PLAIN_CHART_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
 async function resolveLatestChartVersion(chartName: string): Promise<{
   latest: string | null;
   chartPath?: string;
   error?: string;
 }> {
+  if (!PLAIN_CHART_NAME_RE.test(chartName)) {
+    return {
+      latest: null,
+      error: "This chart name is not a valid chart name, so it was not looked up",
+    };
+  }
   try {
     const result = await execCli("helm", ["search", "repo", chartName, "--versions", "-o", "json"]);
     if (result.code !== 0) {

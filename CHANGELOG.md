@@ -24,6 +24,7 @@ cluster as a banner instead of an error.
 ### Security
 
 - kubectl calls for a managed cluster pass object names as single arguments and refuse kubectl flags that would change the connection or credentials.
+- Helm actions run only for a release name, namespace and chart name that have the form of a valid name.
 
 ### Fixed
 

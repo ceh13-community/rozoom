@@ -330,6 +330,25 @@ export function schemaCheckTimedOutDiagnostic(firstLineLength: number): LintDiag
   return { from: 0, to: firstLineLength, severity: "info", message: SCHEMA_CHECK_TIMED_OUT };
 }
 
+export const SCHEMA_CHECK_FAILED = "Schema check could not run";
+
+/**
+ * The note for a check that could not start or finish (the buffer could not be written,
+ * kubeconform did not start), on line 1. Without it the editor showed no findings, which
+ * reads as "the manifest matches the schema".
+ */
+export function schemaCheckFailedDiagnostic(
+  firstLineLength: number,
+  reason: string,
+): LintDiagnostic {
+  return {
+    from: 0,
+    to: firstLineLength,
+    severity: "info",
+    message: reason ? `${SCHEMA_CHECK_FAILED}: ${reason}` : SCHEMA_CHECK_FAILED,
+  };
+}
+
 // -- Kubeconform targeting helpers ------------------------------------------
 
 /**

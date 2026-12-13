@@ -14,6 +14,7 @@ const APP_COMMANDS: &[&str] = &[
     "linux_package_kind",
     "save_download",
     "http_head_status",
+    "update_check_disabled_by_admin",
 ];
 
 fn main() {

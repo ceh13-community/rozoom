@@ -1,5 +1,6 @@
 import { type Child, Command } from "@tauri-apps/plugin-shell";
 import { appDataDir } from "@tauri-apps/api/path";
+import { kubectlRawArgsFront } from "$shared/api/kubectl-proxy";
 import { dispatchClusterEvent, type EventParser } from "./watcher-parser";
 
 const CONFIG_DIR = "configs";
@@ -58,6 +59,8 @@ export class KubectlWatcher {
   private relistTimer: ReturnType<typeof setTimeout> | null = null;
   // Lines received while a relist is in flight; replayed over the list.
   private relistBuffer: string[] | null = null;
+  // Cancels the list in flight (or still queued for a kubectl slot) when the watch restarts or stops.
+  private relistAbort: AbortController | null = null;
 
   async start(
     args: string,
@@ -95,31 +98,39 @@ export class KubectlWatcher {
       clearTimeout(this.relistTimer);
       this.relistTimer = null;
     }
+    this.relistAbort?.abort();
+    this.relistAbort = null;
     this.relistBuffer = null;
   }
 
   private async relist(generation: number) {
     const onRelist = this.hooks.onRelist;
     if (!onRelist) return;
+    const controller = new AbortController();
+    this.relistAbort = controller;
     try {
-      const listArgs = [
-        "--kubeconfig",
-        await this.kubeconfigPath(),
-        ...buildKubectlListArgs(this.args),
-      ];
-      const output = await Command.sidecar("binaries/rozoom-kubectl", listArgs).execute();
+      // Through the kubectl layer, not a process of its own: the list waits for a slot of the
+      // app-wide budget like every other read, so watchers restarting together (cluster
+      // switch, network back) do not start a burst of full lists next to the page's reads.
+      const result = await kubectlRawArgsFront(buildKubectlListArgs(this.args), {
+        clusterId: this.clusterId,
+        signal: controller.signal,
+        source: "watcher",
+      });
       if (generation !== this.generation || this.stopped) return;
-      if (output.code !== 0)
-        throw new Error(output.stderr.trim() || `kubectl exited ${output.code}`);
-      const payload = JSON.parse(output.stdout) as { items?: unknown[] };
+      const code = result.code ?? 0;
+      if (code !== 0) throw new Error(result.errors.trim() || `kubectl exited ${code}`);
+      const payload = JSON.parse(result.output) as { items?: unknown[] };
       onRelist(Array.isArray(payload.items) ? payload.items : []);
       const buffered = this.relistBuffer ?? [];
       this.relistBuffer = null;
       for (const line of buffered) dispatchClusterEvent(this.clusterId, line, this.parser);
     } catch (error) {
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || controller.signal.aborted) return;
       this.relistBuffer = null;
       this.onError(`relist failed: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      if (this.relistAbort === controller) this.relistAbort = null;
     }
   }
 

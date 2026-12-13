@@ -5,6 +5,7 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import Terminal from "@lucide/svelte/icons/terminal";
   import Plug from "@lucide/svelte/icons/plug";
+  import Link2 from "@lucide/svelte/icons/link-2";
   import ClipboardList from "@lucide/svelte/icons/clipboard-list";
   import Copy from "@lucide/svelte/icons/copy";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -48,6 +49,7 @@
     onAttach: (pod: Partial<PodItem>) => void;
     onLogs: (pod: Partial<PodItem>) => void;
     onPreviousLogs: (pod: Partial<PodItem>) => void;
+    onPortForward?: (pod: Partial<PodItem>) => void;
     onEditYaml: (pod: Partial<PodItem>) => void;
     onInvestigate: (pod: Partial<PodItem>) => void;
     onCopyDescribe: (pod: Partial<PodItem>) => void;
@@ -77,6 +79,7 @@
     onAttach,
     onLogs,
     onPreviousLogs,
+    onPortForward,
     onEditYaml,
     onInvestigate,
     onCopyDescribe,
@@ -310,6 +313,19 @@
             void runAction(onPreviousLogs);
           },
         },
+        ...(onPortForward
+          ? [
+              {
+                id: "port-forward",
+                title: "Port-forward",
+                ariaLabel: "Port-forward pod",
+                icon: Link2,
+                onClick: () => {
+                  void runAction(onPortForward);
+                },
+              },
+            ]
+          : []),
         ...(onEvents
           ? [
               {

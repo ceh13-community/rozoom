@@ -28,6 +28,7 @@
   import MultiPaneWorkbench from "$shared/ui/multi-pane-workbench.svelte";
   import { CommandConsole, createConsoleSession } from "$shared/ui/command-console";
   import ResourceYamlSheet from "$widgets/datalists/ui/common/resource-yaml-sheet.svelte";
+  import { yamlApplyError } from "$widgets/datalists/ui/common/yaml-apply-guard";
   import {
     confirmWorkbenchTabClose,
     hasUnsavedYaml,
@@ -399,6 +400,11 @@
   async function previewApply(tabId: string) {
     const tab = yamlTabs.find((t) => t.id === tabId);
     if (!tab || !tab.yamlText.trim()) return;
+    const invalid = yamlApplyError(tab.yamlText);
+    if (invalid) {
+      updateTab(tabId, { error: invalid });
+      return;
+    }
     if (tab.resourceKey === "new") {
       void saveTab(tabId);
       return;
@@ -407,10 +413,9 @@
     const temp = await writeTabToTempFile(tab.yamlText);
     try {
       // Array form: the temp path has a space on macOS ("Application Support").
-      const result = await kubectlRawArgsFront(
-        ["diff", "-f", temp.path, "--request-timeout=15s"],
-        { clusterId },
-      );
+      const result = await kubectlRawArgsFront(["diff", "-f", temp.path, "--request-timeout=15s"], {
+        clusterId,
+      });
       // kubectl diff: code=0 no changes, code=1 changes present, >1 error
       const code = result.code ?? 0;
       if (code > 1) {
@@ -447,6 +452,11 @@
   async function saveTab(tabId: string) {
     const tab = yamlTabs.find((t) => t.id === tabId);
     if (!tab || !tab.yamlText.trim()) return;
+    const invalid = yamlApplyError(tab.yamlText);
+    if (invalid) {
+      updateTab(tabId, { error: invalid });
+      return;
+    }
     updateTab(tabId, { saving: true, error: null });
     const temp = await writeTabToTempFile(tab.yamlText);
     try {

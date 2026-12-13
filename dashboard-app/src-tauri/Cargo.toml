@@ -1,6 +1,6 @@
 [package]
 name = "rozoom-k8s-linter-ide"
-description = "A Tauri App"
+description = "Desktop Kubernetes fleet IDE"
 version = "0.26.9"
 edition = "2021"
 build = "build.rs"
