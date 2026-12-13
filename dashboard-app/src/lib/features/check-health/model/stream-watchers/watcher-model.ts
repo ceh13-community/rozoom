@@ -202,7 +202,14 @@ export class KubectlWatcher {
     try {
       this.receivedEventSinceSpawn = false;
       this.spawnedAt = Date.now();
-      this.child = await command.spawn();
+      const child = await command.spawn();
+      if (generation !== this.generation || this.stopped) {
+        // stop() ran while spawn() was pending and saw no child to kill: end this one here,
+        // and do not start a list for a watcher that is already gone.
+        await child.kill().catch(() => {});
+        return;
+      }
+      this.child = child;
       this.scheduleRelist(generation);
     } catch (error) {
       this.child = null;
