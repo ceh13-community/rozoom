@@ -402,6 +402,10 @@ async function executeCommandWithAbort(
     resolveClose?.();
   };
   signal?.addEventListener("abort", onAbort, { once: true });
+  // An abort that landed while spawn() was pending fired before the listener existed,
+  // and a listener added to an aborted signal never fires: kill the child now instead
+  // of letting it run to its own end.
+  if (signal?.aborted) onAbort();
 
   try {
     await closePromise;
