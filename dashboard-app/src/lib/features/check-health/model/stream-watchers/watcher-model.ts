@@ -1,6 +1,7 @@
 import { type Child, Command } from "@tauri-apps/plugin-shell";
 import { appDataDir } from "@tauri-apps/api/path";
 import { kubectlRawArgsFront } from "$shared/api/kubectl-proxy";
+import { clusterKey } from "$shared/lib/cluster-key";
 import { dispatchClusterEvent, type EventParser } from "./watcher-parser";
 
 const CONFIG_DIR = "configs";
@@ -18,6 +19,11 @@ const WATCH_HEALTHY_RUN_MS = 30_000;
 // taken: everything that changes after the snapshot then arrives as an event.
 const RELIST_DELAY_MS = 1_000;
 const RELIST_REQUEST_TIMEOUT = "--request-timeout=30s";
+// Watch lines kept for replay over the list. The list waits for a slot of the app-wide
+// kubectl budget, and a busy cluster keeps streaming meanwhile: without a bound the buffer
+// grows for as long as the queue is full. Only the newest lines matter, because the list
+// snapshot is newer than anything that arrived before it was taken.
+export const RELIST_BUFFER_MAX_LINES = 2_000;
 const WATCH_ONLY_FLAGS = new Set(["--watch", "--watch-only", "-w", "--output-watch-events"]);
 
 export type WatchCallback = (data: string) => void;
@@ -80,7 +86,8 @@ export class KubectlWatcher {
 
   private async kubeconfigPath() {
     const appLocalDataDirPath = await appDataDir();
-    return `${appLocalDataDirPath}/${CONFIG_DIR}/${this.clusterId}.yaml`;
+    // The same file name the kubectl layer (and so the relist) reads.
+    return `${appLocalDataDirPath}/${CONFIG_DIR}/${clusterKey(this.clusterId)}.yaml`;
   }
 
   private scheduleRelist(generation: number) {
@@ -101,6 +108,13 @@ export class KubectlWatcher {
     this.relistAbort?.abort();
     this.relistAbort = null;
     this.relistBuffer = null;
+  }
+
+  private bufferForRelist(line: string) {
+    const buffer = this.relistBuffer;
+    if (!buffer) return;
+    buffer.push(line);
+    if (buffer.length > RELIST_BUFFER_MAX_LINES) buffer.shift();
   }
 
   private async relist(generation: number) {
@@ -162,7 +176,7 @@ export class KubectlWatcher {
       if (generation !== this.generation) return;
       const event = dispatchClusterEvent(this.clusterId, line, this.parser);
       if (event) {
-        this.relistBuffer?.push(line);
+        this.bufferForRelist(line);
         this.receivedEventSinceSpawn = true;
         this.restartAttempts = 0;
       }
