@@ -38,7 +38,12 @@
   let supportedResourceTypes = $state(0);
   let unsupportedResourceTypes = $state(0);
   let failedResourceTypes = $state(0);
-  let sortBy = $state<"problemScore" | "name" | "namespace" | "workload" | "status">("problemScore");
+  // Scan progress: null until discovery answers, then resource types done of the supported ones.
+  let scanTotal = $state<number | null>(null);
+  let scanDone = $state(0);
+  let sortBy = $state<"problemScore" | "name" | "namespace" | "workload" | "status">(
+    "problemScore",
+  );
   let sortDirection = $state<"asc" | "desc">("desc");
   let pageSize = $state(100);
   let currentPage = $state(0);
@@ -94,14 +99,15 @@
     const token = ++refreshToken;
     loading = true;
     errorMessage = null;
+    scanTotal = null;
+    scanDone = 0;
     try {
       const discovery = await discoverTriageResourceSupport(clusterId, triageManifest);
       if (token !== refreshToken) return;
+      scanTotal = discovery.supported.length;
 
-      const results = await runWithLimit(
-        discovery.supported,
-        MAX_CONCURRENCY,
-        async (entry) => {
+      const results = await runWithLimit(discovery.supported, MAX_CONCURRENCY, async (entry) => {
+        try {
           const ns = "--all-namespaces";
           const resolved = entry.command.includes("${ns}")
             ? entry.command.replace("${ns}", ns)
@@ -115,8 +121,11 @@
           return items
             .map((item) => evaluateProblemResource(entry, item, items))
             .filter((item) => item.problemScore > 0);
-        },
-      );
+        } finally {
+          // A type that failed is done too: the count is progress, not success.
+          if (token === refreshToken) scanDone += 1;
+        }
+      });
       if (token !== refreshToken) return;
 
       const nextResources: ProblemResource[] = [];
@@ -247,9 +256,17 @@
     // "-" while scanning: a 0 there reads as a result.
     { label: "Findings", value: loading ? "-" : matchedResources.length },
     { label: "Supported", value: loading ? "-" : supportedResourceTypes },
-    ...(unsupportedResourceTypes > 0 ? [{ label: "Unsupported", value: unsupportedResourceTypes }] : []),
+    ...(unsupportedResourceTypes > 0
+      ? [{ label: "Unsupported", value: unsupportedResourceTypes }]
+      : []),
     ...(failedResourceTypes > 0 ? [{ label: "Failed", value: failedResourceTypes }] : []),
   ]);
+
+  const scanLabel = $derived(
+    scanTotal === null
+      ? "Checking available resource types"
+      : `Scanning resource types: ${scanDone} of ${scanTotal}`,
+  );
 
   let hasRefreshed = false;
   $effect(() => {
@@ -279,7 +296,9 @@
     <Table.Cell class="text-muted-foreground">{item.namespace ?? "cluster"}</Table.Cell>
     <Table.Cell>{item.workloadLabel}</Table.Cell>
     <Table.Cell>{item.status ?? "-"}</Table.Cell>
-    <Table.Cell class="text-muted-foreground max-w-xs truncate" title={item.reason ?? ""}>{item.reason ?? "-"}</Table.Cell>
+    <Table.Cell class="text-muted-foreground max-w-xs truncate" title={item.reason ?? ""}
+      >{item.reason ?? "-"}</Table.Cell
+    >
   </Table.Row>
 {/snippet}
 
@@ -291,7 +310,10 @@
     </Alert.Root>
   {/if}
 
-  {#if !loading && matchedResources.length > 0}
+  {#if loading && paged.length > 0}
+    <!-- A refresh over rows already shown: progress in the place of the severity badges. -->
+    <p class="text-xs text-muted-foreground" role="status" aria-live="polite">{scanLabel}</p>
+  {:else if !loading && matchedResources.length > 0}
     <div class="flex items-center gap-3 text-sm">
       <Badge class="text-white bg-rose-600 tabular-nums">{severityCounts.critical} critical</Badge>
       <Badge class="text-white bg-amber-600 tabular-nums">{severityCounts.warning} warning</Badge>
@@ -304,7 +326,11 @@
       <div class="flex flex-wrap items-end justify-end gap-3">
         <div class="space-y-1">
           <div class="text-sm text-muted-foreground">Search</div>
-          <Input class="w-full max-w-xl" placeholder="name, ns, workload, status..." bind:value={search} />
+          <Input
+            class="w-full max-w-xl"
+            placeholder="name, ns, workload, status..."
+            bind:value={search}
+          />
         </div>
         <div class="space-y-1">
           <div class="text-sm text-muted-foreground">Group by</div>
@@ -318,13 +344,7 @@
             <option value="namespace">Namespace</option>
           </select>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          onclick={refresh}
-          loading={loading}
-          loadingLabel="Scanning"
-        >
+        <Button type="button" variant="outline" onclick={refresh} {loading} loadingLabel="Scanning">
           Refresh triage
         </Button>
       </div>
@@ -334,7 +354,10 @@
   {#if grouped}
     {#each uniqueKeyed(grouped, (group) => group.label) as [group, eachKey] (eachKey)}
       <div class="space-y-1">
-        <h3 class="text-sm font-semibold px-1">{group.label} <span class="text-muted-foreground font-normal">({group.items.length})</span></h3>
+        <h3 class="text-sm font-semibold px-1">
+          {group.label}
+          <span class="text-muted-foreground font-normal">({group.items.length})</span>
+        </h3>
         <TableSurface>
           <Table.Root>
             <Table.Header>
@@ -368,11 +391,27 @@
       <Table.Root>
         <Table.Header>
           <Table.Row>
-            <Table.Head class="w-20"><SortingButton label="Score" onclick={() => toggleSort("problemScore")} /></Table.Head>
-            <Table.Head><SortingButton label="Name" onclick={() => toggleSort("name")} /></Table.Head>
-            <Table.Head><SortingButton label="Namespace" onclick={() => toggleSort("namespace")} /></Table.Head>
-            <Table.Head><SortingButton label="Workload" onclick={() => toggleSort("workload")} /></Table.Head>
-            <Table.Head><SortingButton label="Status" onclick={() => toggleSort("status")} /></Table.Head>
+            <Table.Head class="w-20"
+              ><SortingButton
+                label="Score"
+                onclick={() => toggleSort("problemScore")}
+              /></Table.Head
+            >
+            <Table.Head
+              ><SortingButton label="Name" onclick={() => toggleSort("name")} /></Table.Head
+            >
+            <Table.Head
+              ><SortingButton
+                label="Namespace"
+                onclick={() => toggleSort("namespace")}
+              /></Table.Head
+            >
+            <Table.Head
+              ><SortingButton label="Workload" onclick={() => toggleSort("workload")} /></Table.Head
+            >
+            <Table.Head
+              ><SortingButton label="Status" onclick={() => toggleSort("status")} /></Table.Head
+            >
             <Table.Head>Reason</Table.Head>
           </Table.Row>
         </Table.Header>
@@ -381,7 +420,11 @@
             <Table.Row>
               <Table.Cell colspan={6} class="text-center py-6">
                 {#if loading}
-                  <LoadingState label="Scanning cluster resources" class="px-4 py-6" />
+                  <LoadingState
+                    label={scanLabel}
+                    showElapsed={scanTotal === null}
+                    class="px-4 py-6"
+                  />
                 {:else}
                   <TableEmptyState message="No problems found." />
                 {/if}
@@ -400,8 +443,18 @@
       <div class="flex items-center justify-between text-sm text-muted-foreground px-1">
         <span>Page {currentPage + 1} of {totalPages} ({sorted.length} findings)</span>
         <div class="flex gap-2">
-          <Button variant="outline" size="sm" disabled={currentPage === 0} onclick={() => currentPage--}>Previous</Button>
-          <Button variant="outline" size="sm" disabled={currentPage >= totalPages - 1} onclick={() => currentPage++}>Next</Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={currentPage === 0}
+            onclick={() => currentPage--}>Previous</Button
+          >
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={currentPage >= totalPages - 1}
+            onclick={() => currentPage++}>Next</Button
+          >
         </div>
       </div>
     {/if}
