@@ -67,6 +67,8 @@ export class KubectlWatcher {
   private relistBuffer: string[] | null = null;
   // Cancels the list in flight (or still queued for a kubectl slot) when the watch restarts or stops.
   private relistAbort: AbortController | null = null;
+  // Lines dropped from the front of relistBuffer during the current list.
+  private relistDropped = 0;
 
   async start(
     args: string,
@@ -90,13 +92,13 @@ export class KubectlWatcher {
     return `${appLocalDataDirPath}/${CONFIG_DIR}/${clusterKey(this.clusterId)}.yaml`;
   }
 
-  private scheduleRelist(generation: number) {
+  private scheduleRelist(generation: number, isRetry = false) {
     if (!this.hooks.onRelist) return;
     this.clearRelist();
     this.relistBuffer = [];
     this.relistTimer = setTimeout(() => {
       this.relistTimer = null;
-      void this.relist(generation);
+      void this.relist(generation, isRetry);
     }, RELIST_DELAY_MS);
   }
 
@@ -108,16 +110,20 @@ export class KubectlWatcher {
     this.relistAbort?.abort();
     this.relistAbort = null;
     this.relistBuffer = null;
+    this.relistDropped = 0;
   }
 
   private bufferForRelist(line: string) {
     const buffer = this.relistBuffer;
     if (!buffer) return;
     buffer.push(line);
-    if (buffer.length > RELIST_BUFFER_MAX_LINES) buffer.shift();
+    if (buffer.length > RELIST_BUFFER_MAX_LINES) {
+      buffer.shift();
+      this.relistDropped += 1;
+    }
   }
 
-  private async relist(generation: number) {
+  private async relist(generation: number, isRetry: boolean) {
     const onRelist = this.hooks.onRelist;
     if (!onRelist) return;
     const controller = new AbortController();
@@ -137,8 +143,15 @@ export class KubectlWatcher {
       const payload = JSON.parse(result.output) as { items?: unknown[] };
       onRelist(Array.isArray(payload.items) ? payload.items : []);
       const buffered = this.relistBuffer ?? [];
+      const dropped = this.relistDropped;
       this.relistBuffer = null;
+      this.relistDropped = 0;
       for (const line of buffered) dispatchClusterEvent(this.clusterId, line, this.parser);
+      // Dropped lines are safe only while they are older than the snapshot. When more than
+      // RELIST_BUFFER_MAX_LINES arrived during the list itself, some of the dropped ones may be
+      // newer, and the list just overwrote what they changed. List once more to pick those up;
+      // only once in a row, so a cluster that never calms down does not keep us listing.
+      if (dropped > 0 && !isRetry) this.scheduleRelist(generation, true);
     } catch (error) {
       if (generation !== this.generation || controller.signal.aborted) return;
       this.relistBuffer = null;

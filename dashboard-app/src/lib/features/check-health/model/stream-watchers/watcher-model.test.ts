@@ -356,6 +356,85 @@ describe("KubectlWatcher", () => {
     expect(replayed.at(-1)).toBe(`e${total - 1}`);
   });
 
+  it("lists once more when the buffer overflowed during the list, and only once in a row", async () => {
+    const watch = createCommandHarness();
+    sidecarMock.mockReturnValueOnce(watch.command);
+    const pending: Array<() => void> = [];
+    kubectlRawArgsFrontMock.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          pending.push(() =>
+            resolve({ output: JSON.stringify({ items: [] }), errors: "", code: 0 }),
+          );
+        }),
+    );
+    dispatchClusterEventMock.mockReturnValue({ kind: "pod", event: {} });
+    const onRelist = vi.fn();
+
+    const { KubectlWatcher, RELIST_BUFFER_MAX_LINES } = await import("./watcher-model");
+    const watcher = new KubectlWatcher();
+    await watcher.start(
+      "get pods --all-namespaces -o json --watch-only",
+      "cluster-a",
+      vi.fn(),
+      parser,
+      {
+        onRelist,
+      },
+    );
+    const overflow = () => {
+      for (let i = 0; i <= RELIST_BUFFER_MAX_LINES; i++) watch.emitStdout(`e${i}`);
+    };
+
+    // First list: the stream overflows the buffer while it runs.
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(kubectlRawArgsFrontMock).toHaveBeenCalledTimes(1);
+    overflow();
+    pending.shift()?.();
+    await vi.waitFor(() => expect(onRelist).toHaveBeenCalledTimes(1));
+
+    // One more list follows; it overflows too.
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(kubectlRawArgsFrontMock).toHaveBeenCalledTimes(2);
+    overflow();
+    pending.shift()?.();
+    await vi.waitFor(() => expect(onRelist).toHaveBeenCalledTimes(2));
+
+    // No third list in a row.
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(kubectlRawArgsFrontMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not list again when the buffer did not overflow", async () => {
+    const watch = createCommandHarness();
+    sidecarMock.mockReturnValueOnce(watch.command);
+    kubectlRawArgsFrontMock.mockResolvedValue({
+      output: JSON.stringify({ items: [] }),
+      errors: "",
+      code: 0,
+    });
+    dispatchClusterEventMock.mockReturnValue({ kind: "pod", event: {} });
+    const onRelist = vi.fn();
+
+    const { KubectlWatcher } = await import("./watcher-model");
+    const watcher = new KubectlWatcher();
+    await watcher.start(
+      "get pods --all-namespaces -o json --watch-only",
+      "cluster-a",
+      vi.fn(),
+      parser,
+      {
+        onRelist,
+      },
+    );
+    watch.emitStdout("e1");
+    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.waitFor(() => expect(onRelist).toHaveBeenCalledTimes(1));
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(kubectlRawArgsFrontMock).toHaveBeenCalledTimes(1);
+  });
+
   it("stopping while the watch process is still spawning kills it and does not list", async () => {
     const watch = createCommandHarness();
     let resolveSpawn: (child: unknown) => void = () => {};
