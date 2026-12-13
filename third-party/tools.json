@@ -117,7 +117,7 @@
       "name": "doggo",
       "upstream": "https://github.com/mr-karan/doggo",
       "sourceUrl": "https://github.com/mr-karan/doggo/tree/{version}",
-      "license": "GPL-3.0",
+      "license": "GPL-3.0-only",
       "variants": ["full"],
       "note": "Distributed unmodified as a separate executable; the app runs it as a subprocess. The complete corresponding source is at the source URL above."
     },

@@ -1,6 +1,7 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
+  import { formatMetadataValue } from "$shared/lib/metadata-value-format";
 
   type KeyValueEntry = [string, unknown];
   type Variant = "plain" | "card";
@@ -66,8 +67,14 @@
           <div class="text-muted-foreground">{emptyText}</div>
         {:else}
           {#each entries as [key, value]}
+            {@const formatted = formatMetadataValue(value)}
             <div class="break-all font-mono">
-              <span class="font-medium">{key}</span>: {String(value)}
+              <span class="font-medium">{key}</span>:
+              {#if formatted.json}
+                <pre class="mt-1 whitespace-pre-wrap break-all">{formatted.text}</pre>
+              {:else}
+                {formatted.text}
+              {/if}
             </div>
           {/each}
         {/if}
@@ -89,7 +96,15 @@
         <p class="text-muted-foreground">{emptyText}</p>
       {:else}
         {#each entries as [key, value]}
-          <p class="break-all font-mono"><span class="font-medium">{key}:</span> {String(value)}</p>
+          {@const formatted = formatMetadataValue(value)}
+          <div class="break-all font-mono">
+            <span class="font-medium">{key}:</span>
+            {#if formatted.json}
+              <pre class="mt-1 whitespace-pre-wrap break-all">{formatted.text}</pre>
+            {:else}
+              {formatted.text}
+            {/if}
+          </div>
         {/each}
       {/if}
     </div>

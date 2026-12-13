@@ -52,6 +52,7 @@
   import { globalLinterEnabled } from "$features/check-health/model/linter-preferences";
   import { buildPrimaryAlert } from "$widgets/datalists/ui/model/overview-diagnostics";
   import { trackFirstDiagnosticRendered } from "$shared/analytics/wau-c";
+  import { noteFirstCleanDiagnostic } from "$shared/lib/feedback-prompt";
   import { maybePromptTelemetryConsent } from "$shared/analytics/telemetry-consent";
   import DriftBadge from "./drift-badge.svelte";
   import ConnectivityBadge from "./connectivity/connectivity-badge.svelte";
@@ -104,6 +105,12 @@
   const connectivity$ = selectClusterConnectivity(clusterUuid);
   const connectivity = $derived($connectivity$);
   const disconnected = $derived(isClusterDisconnected(connectivity));
+  // "What was unclear?" on the Fleet page: the first check without errors on a cluster that
+  // answers. Linter off leaves lastCheck empty, so no row either. Not tied to analytics.
+  $effect(() => {
+    if (!lastCheck || "errors" in lastCheck || disconnected) return;
+    noteFirstCleanDiagnostic();
+  });
   const isClustersListRoute = $derived($page.url.pathname === "/dashboard");
   const awaitingInitialRefresh = $derived(Boolean(cluster.needsInitialRefreshHint) && !lastCheck);
   const clusterCardColor = $derived(getColorForClusterCard(lastCheck));

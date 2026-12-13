@@ -83,7 +83,7 @@ Collapsible wizard on the Cluster Manager page with these auth methods:
 | **X.509 Certificate** | High     | Client cert + private key (base64 PEM). Mutual TLS.                                                                    |
 | **Bearer Token**      | Medium   | Static or ServiceAccount token. Warning about no auto-rotation.                                                        |
 
-Both "Connect Cluster" and "Cloud Providers" panels are collapsed by default.
+Both "Connect Cluster" and "Cloud Providers" panels are collapsed by default. "Connect cluster" on the Fleet dashboard opens this page with the Connect Cluster wizard expanded and focused.
 
 ### Enterprise Authentication
 

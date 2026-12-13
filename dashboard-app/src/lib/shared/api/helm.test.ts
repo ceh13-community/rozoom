@@ -28,6 +28,8 @@ import {
   uninstallHelmRelease,
   installVelero,
   uninstallKubeStateMetrics,
+  uninstallMetricsServer,
+  uninstallNodeExporter,
 } from "./helm";
 import * as tauriPath from "@tauri-apps/api/path";
 import * as cli from "$shared/api/cli";
@@ -974,6 +976,140 @@ describe("helm api", () => {
 
 // Reviewer FIX on the About the team card: helm reads notified on every call (helm list from
 // the Helm panel and the deprecation scan), unlike kubectl reads. Only writes notify now.
+describe("helm release names and namespaces read from the cluster", () => {
+  const clusterId = "cluster id";
+  const mockChild = { kill: vi.fn().mockResolvedValue(undefined) } as unknown as Child;
+  const mockCommand = {} as Command<IOPayload>;
+  // `helm list` takes both fields from the body of a release secret, which the API server
+  // does not check, so they can hold anything, a name starting with a dash included.
+  const nameWithValue = "--name-starting-with-a-dash=value";
+  const nameStartingWithADash = "--name-starting-with-a-dash";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetClusterSafetyRegistryForTests();
+    registerClusterSafetyInfo([{ uuid: clusterId, name: clusterId, readOnly: false }]);
+    vi.mocked(tauriPath.appDataDir).mockResolvedValue("/mock/app/data");
+    vi.mocked(tauriApi.getClusterNodesNames).mockResolvedValue([]);
+    vi.mocked(cli.spawnCli).mockImplementation(async (_tool, _args, handlers) => {
+      handlers?.onClose?.({ code: 0 });
+      return { command: mockCommand, child: mockChild };
+    });
+  });
+
+  const actions: Array<[string, (releaseName: string, namespace: string) => Promise<unknown>]> = [
+    [
+      "status",
+      (releaseName, namespace) => getHelmReleaseStatus(clusterId, { releaseName, namespace }),
+    ],
+    [
+      "history",
+      (releaseName, namespace) => getHelmReleaseHistory(clusterId, { releaseName, namespace }),
+    ],
+    [
+      "values",
+      (releaseName, namespace) => getHelmReleaseValues(clusterId, { releaseName, namespace }),
+    ],
+    [
+      "manifest",
+      (releaseName, namespace) => getHelmReleaseManifest(clusterId, { releaseName, namespace }),
+    ],
+    [
+      "rollback",
+      (releaseName, namespace) =>
+        rollbackHelmRelease(clusterId, { releaseName, namespace, revision: "1" }),
+    ],
+    ["test", (releaseName, namespace) => testHelmRelease(clusterId, { releaseName, namespace })],
+    [
+      "uninstall",
+      (releaseName, namespace) => uninstallHelmRelease(clusterId, { releaseName, namespace }),
+    ],
+    [
+      "metrics-server uninstall",
+      (releaseName, namespace) => uninstallMetricsServer(clusterId, namespace, releaseName),
+    ],
+    [
+      "node-exporter uninstall",
+      (releaseName, namespace) => uninstallNodeExporter(clusterId, namespace, releaseName),
+    ],
+    [
+      "kube-state-metrics uninstall",
+      (releaseName, namespace) => uninstallKubeStateMetrics(clusterId, namespace, releaseName),
+    ],
+    [
+      "install",
+      (releaseName, namespace) =>
+        installOrUpgradeHelmRelease(clusterId, { releaseName, namespace, chart: "repo/chart" }),
+    ],
+  ];
+
+  it.each(actions)(
+    "%s never starts helm for a release name starting with a dash",
+    async (_label, run) => {
+      for (const name of [
+        nameWithValue,
+        nameStartingWithADash,
+        "-n",
+        "Has-Upper",
+        "a".repeat(54),
+      ]) {
+        const result = (await run(name, "apps")) as { error?: string; success?: boolean };
+        expect(result.error, name).toMatch(/release name/i);
+      }
+      expect(cli.spawnCli).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(actions)(
+    "%s never starts helm for a namespace that is not a namespace name",
+    async (_label, run) => {
+      for (const namespace of [nameWithValue, "-n", "has.dot", "Has-Upper", "a".repeat(64)]) {
+        const result = (await run("nginx", namespace)) as { error?: string; success?: boolean };
+        expect(result.error, namespace).toMatch(/namespace/i);
+      }
+      expect(cli.spawnCli).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(actions)("%s still runs for names helm itself accepts", async (_label, run) => {
+    await run("my-app.v2", "team-1");
+    expect(cli.spawnCli).toHaveBeenCalled();
+    const helmCalls = vi.mocked(cli.spawnCli).mock.calls.filter((call) => call[0] === "helm");
+    expect(helmCalls.some((call) => call[1].includes("my-app.v2"))).toBe(true);
+  });
+
+  it("the kube-state-metrics uninstall skips names starting with a dash from helm list", async () => {
+    vi.mocked(cli.spawnCli).mockImplementation(async (_tool, args, handlers) => {
+      if (args[0] === "list") {
+        handlers?.onStdoutLine?.(
+          JSON.stringify([
+            {
+              name: nameStartingWithADash,
+              namespace: "victim",
+              chart: "kube-state-metrics-9.1.1",
+            },
+            { name: "ksm", namespace: nameWithValue, chart: "kube-state-metrics-9.1.1" },
+          ]),
+        );
+        handlers?.onClose?.({ code: 0 });
+      } else {
+        handlers?.onStderrLine?.("Error: uninstall: Release not loaded");
+        handlers?.onClose?.({ code: 1 });
+      }
+      return { command: mockCommand, child: mockChild };
+    });
+
+    await uninstallKubeStateMetrics(clusterId, "monitoring");
+
+    const calls = vi.mocked(cli.spawnCli).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    for (const [, args] of calls) {
+      expect(args).not.toContain(nameStartingWithADash);
+      expect(args).not.toContain(nameWithValue);
+    }
+  });
+});
+
 describe("helm CLI notifications", () => {
   const clusterId = "cluster id";
   const mockChild = { kill: vi.fn().mockResolvedValue(undefined) } as unknown as Child;

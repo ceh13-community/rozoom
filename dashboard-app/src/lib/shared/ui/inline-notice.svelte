@@ -11,6 +11,9 @@
     dismissible?: boolean;
     dismissLabel?: string;
     class?: string;
+    /** Defaults to "alert". A notice that is not news (an offer, a hint) passes "region". */
+    role?: "alert" | "region" | "status";
+    ariaLabel?: string;
     children?: import("svelte").Snippet;
     onDismiss?: () => void;
   }
@@ -22,12 +25,20 @@
     dismissible = false,
     dismissLabel = "Dismiss notification",
     class: className,
+    role = "alert",
+    ariaLabel,
     children,
     onDismiss,
   }: Props = $props();
 </script>
 
-<Alert.Root class={cn(dismissible && "pr-12", className)} data-variant={variant} {variant}>
+<Alert.Root
+  class={cn(dismissible && "pr-12", className)}
+  data-variant={variant}
+  {variant}
+  {role}
+  aria-label={ariaLabel}
+>
   {#if title}
     <Alert.Title>{title}</Alert.Title>
   {/if}
@@ -45,6 +56,7 @@
       size="icon"
       class="absolute right-2 top-2 h-7 w-7 text-muted-foreground"
       aria-label={dismissLabel}
+      title={dismissLabel}
       onclick={() => onDismiss?.()}
     >
       <X class="size-4" />

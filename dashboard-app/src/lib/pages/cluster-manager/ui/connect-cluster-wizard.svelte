@@ -1,6 +1,8 @@
 <script lang="ts">
   import { uniqueKeyed } from "$shared/lib/unique-keyed";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import { isConnectClusterLink } from "$features/cluster-manager/model/connect-cluster-link";
+  import { revealResult } from "$shared/lib/reveal-result";
   import {
     OIDC_PRESETS,
     generateOidcKubeconfig,
@@ -869,7 +871,21 @@
     // Detecting clusters from local credentials runs the cloud CLIs with them: only on Scan.
     localConsent = getLocalScanConsent();
     if (localConsent === "granted") void runLocalScan();
+    if (isConnectClusterLink(window.location.hash)) void openFromLink();
   });
+
+  let wizardDetails = $state<HTMLDetailsElement | null>(null);
+  let wizardSummary = $state<HTMLElement | null>(null);
+
+  // "Connect cluster" in Fleet lands here. With clusters on the page the wizard sits
+  // below the grid, collapsed: open it, bring it into view and focus its heading.
+  async function openFromLink() {
+    await tick();
+    if (!wizardDetails || !wizardSummary) return;
+    wizardDetails.open = true;
+    revealResult(wizardDetails, { focus: false });
+    wizardSummary.focus({ preventScroll: true });
+  }
 </script>
 
 {#snippet tlsSkipControl(caData: string)}
@@ -890,6 +906,7 @@
 {/snippet}
 
 <details
+  bind:this={wizardDetails}
   class="bg-white/70 backdrop-blur-sm border border-slate-200/50 dark:bg-slate-800/60 dark:border-slate-700/60 rounded-xl shadow-sm group"
   open={$clustersList.length === 0}
   ontoggle={(event) => {
@@ -897,6 +914,7 @@
   }}
 >
   <summary
+    bind:this={wizardSummary}
     class="flex items-center justify-between cursor-pointer p-4 hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition rounded-xl"
   >
     <div>
