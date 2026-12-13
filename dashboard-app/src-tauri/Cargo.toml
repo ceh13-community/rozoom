@@ -31,7 +31,9 @@ tauri-plugin-log = "2.8"
 tauri-plugin-store = "2.4"
 tauri-plugin-shell = "2.3"
 tauri-plugin-fs = "2.4"
-tauri-plugin-http = "2.5"
+# rustls-tls-native-roots: the reachability probe (http_probe.rs) trusts the system
+# certificate store, as the bundled curl it replaced did.
+tauri-plugin-http = { version = "2.5", features = ["rustls-tls-native-roots"] }
 tauri-plugin-dialog = "2.6"
 tauri-plugin-window-state = "2.4"
 tauri-plugin-opener = "2.0"

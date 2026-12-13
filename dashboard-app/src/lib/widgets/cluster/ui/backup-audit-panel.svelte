@@ -33,6 +33,7 @@
     type VeleroCloudProvider,
   } from "$shared/api/helm";
   import { execCliForCluster } from "$shared/api/cli";
+  import { probeHttpStatus } from "$shared/api/http-probe";
   import { confirmAction } from "$shared/lib/confirm-action";
   import * as Card from "$shared/ui/card";
   import { Badge } from "$shared/ui/badge";
@@ -673,12 +674,8 @@
           return;
         }
         const probeUrl = `${endpoint.replace(/\/$/, "")}/${encodeURIComponent(bucketName)}/?list-type=2&max-keys=1`;
-        const result = await execCliForCluster(
-          "curl",
-          ["-sI", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "8", probeUrl],
-          clusterId,
-        );
-        const code = result.stdout.trim();
+        const probe = await probeHttpStatus(probeUrl, "s3");
+        const code = probe.status === null ? "" : String(probe.status);
         if (code === "200" || code === "403") {
           credentialsTestResult = {
             ok: true,
@@ -695,7 +692,7 @@
         } else if (!code) {
           credentialsTestResult = {
             ok: false,
-            message: `Endpoint unreachable: ${result.stderr.trim().slice(0, 160)}`,
+            message: `Endpoint unreachable: ${(probe.error ?? "").slice(0, 160)}`,
           };
         } else {
           credentialsTestResult = { ok: false, message: `Unexpected HTTP ${code}.` };

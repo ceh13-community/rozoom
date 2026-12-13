@@ -21,6 +21,7 @@
     "allow-harden-private-files",
     "allow-linux-package-kind",
     "allow-save-download",
+    "allow-http-head-status",
     {
       "identifier": "shell:allow-execute",
       "allow": [
