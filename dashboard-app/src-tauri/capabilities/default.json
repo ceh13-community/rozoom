@@ -21,6 +21,7 @@
     "allow-harden-private-files",
     "allow-linux-package-kind",
     "allow-save-download",
+    "allow-http-head-status",
     "allow-update-check-disabled-by-admin",
     {
       "identifier": "shell:allow-execute",
@@ -92,11 +93,6 @@
         },
         {
           "name": "binaries/rozoom-az-cli",
-          "sidecar": true,
-          "args": true
-        },
-        {
-          "name": "binaries/rozoom-curl",
           "sidecar": true,
           "args": true
         },
@@ -296,11 +292,6 @@
           "args": true
         },
         {
-          "name": "binaries/rozoom-curl",
-          "sidecar": true,
-          "args": true
-        },
-        {
           "name": "binaries/rozoom-doggo",
           "sidecar": true,
           "args": true
@@ -417,11 +408,6 @@
         },
         {
           "name": "binaries/rozoom-az-cli",
-          "sidecar": true,
-          "args": true
-        },
-        {
-          "name": "binaries/rozoom-curl",
           "sidecar": true,
           "args": true
         },

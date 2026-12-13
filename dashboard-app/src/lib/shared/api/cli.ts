@@ -25,7 +25,6 @@ export type CliTool =
   | "hcloud"
   | "oc"
   | "az"
-  | "curl"
   | "doggo"
   | "grpcurl"
   | "websocat"

@@ -15,6 +15,7 @@
   } from "$shared/lib/gitops-bootstrap";
   import { kubectlRawArgsFront, kubectlJson, kubectlJsonArgs } from "$shared/api/kubectl-proxy";
   import { execCliForCluster } from "$shared/api/cli";
+  import { probeHttpStatus } from "$shared/api/http-probe";
   import { confirmAction } from "$shared/lib/confirm-action";
   import { startPortForward, stopPortForward, activePortForwards } from "$shared/api/port-forward";
   import { openExternalUrl, openInAppUrl } from "$shared/api/in-app-browser";
@@ -412,10 +413,9 @@
     const temp = await writeTabToTempFile(tab.yamlText);
     try {
       // Array form: the temp path has a space on macOS ("Application Support").
-      const result = await kubectlRawArgsFront(
-        ["diff", "-f", temp.path, "--request-timeout=15s"],
-        { clusterId },
-      );
+      const result = await kubectlRawArgsFront(["diff", "-f", temp.path, "--request-timeout=15s"], {
+        clusterId,
+      });
       // kubectl diff: code=0 no changes, code=1 changes present, >1 error
       const code = result.code ?? 0;
       if (code > 1) {
@@ -839,12 +839,8 @@
         return;
       }
       const probeUrl = url.replace(/\.git$/, "") + "/info/refs?service=git-upload-pack";
-      const result = await execCliForCluster(
-        "curl",
-        ["-sI", "--max-time", "6", "-o", "/dev/null", "-w", "%{http_code}", probeUrl],
-        clusterId,
-      );
-      const code = result.stdout.trim();
+      const probe = await probeHttpStatus(probeUrl, "git");
+      const code = probe.status === null ? "" : String(probe.status);
       if (code === "200") {
         repoTestResult = { ok: true, message: `Public repo reachable (HTTP ${code}).` };
       } else if (code === "401" || code === "403") {
@@ -862,7 +858,7 @@
       } else if (!code) {
         repoTestResult = {
           ok: false,
-          message: `Could not reach host. ${result.stderr.trim().slice(0, 160)}`,
+          message: `Could not reach host. ${(probe.error ?? "").slice(0, 160)}`,
         };
       } else {
         repoTestResult = { ok: false, message: `Unexpected response: HTTP ${code}` };

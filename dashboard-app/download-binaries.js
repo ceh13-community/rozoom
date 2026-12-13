@@ -1809,75 +1809,6 @@ async function compileSidecarWrappers() {
 }
 
 /* =======================
-   curl (static binary from GitHub stunnel/static-curl)
-======================= */
-
-function extractTarXz(archive, outDir) {
-  execSync(`tar -xJf "${archive}" -C "${outDir}" --no-same-owner`, { stdio: "inherit" });
-}
-
-async function installCurl() {
-  const platform = os.platform();
-  const arch = os.arch() === "x64" ? "x86_64" : "arm64";
-  const ext = platform === "win32" ? ".exe" : "";
-  const osName = platform === "win32" ? "windows" : platform === "darwin" ? "macos" : "linux";
-
-  const pinned = envOrNull("CURL_VERSION");
-  const tag = pinned ? pinned.replace(/^v/, "") : await fetchLatestGitHubTag("stunnel/static-curl");
-
-  const archName = platform === "linux" ? (os.arch() === "x64" ? "x86_64" : "aarch64") : arch;
-  const variant = platform === "linux" ? `-musl` : "";
-  const archiveName = `curl-${osName}-${archName}${variant}-${tag}.tar.xz`;
-  const url = `https://github.com/stunnel/static-curl/releases/download/${tag}/${archiveName}`;
-  const out = path.join(TARGET_DIR, `curl${ext}`);
-
-  const cached = await getManifestEntry("curl");
-  if (cached?.version === tag && (await fileExists(out))) {
-    chmodIfNeeded(out);
-    await ensureTauriExternalBinName(out);
-    console.log(`✓ cached: curl (${tag})`);
-    return;
-  }
-
-  const tmp = path.join(TARGET_DIR, archiveName);
-  const extractDir = path.join(TARGET_DIR, "curl-extract");
-  try {
-    const expected = await fetchReleaseChecksum("stunnel/static-curl", tag, archiveName);
-    await download(url, tmp, UA_HEADERS);
-    if (expected) {
-      const actual = await sha256(tmp);
-      if (actual !== expected) {
-        throw new Error(`curl checksum mismatch\nexpected=${expected}\nactual=${actual}`);
-      }
-    } else {
-      console.warn("⚠ curl: no upstream checksum asset - verification skipped");
-    }
-    await rmForce(extractDir);
-    await fs.mkdir(extractDir, { recursive: true });
-    await extractTarXz(tmp, extractDir);
-
-    const bin = await locateBinaryInExtractDir(extractDir, [`curl${ext}`, "curl"]);
-    if (!bin) throw new Error("curl binary not found in archive");
-    await fs.copyFile(bin, out);
-    chmodIfNeeded(out);
-    await ensureTauriExternalBinName(out);
-
-    await setManifestEntry("curl", {
-      version: tag,
-      file: path.basename(out),
-      sha256: await sha256(out),
-      archiveSha256: expected ?? undefined,
-      mode: pinned ? "pin" : "latest",
-      updatedAt: new Date().toISOString(),
-    });
-    console.log(`✓ curl installed (${tag})${expected ? "" : " [no upstream checksum]"}`);
-  } finally {
-    await rmForce(tmp);
-    await rmForce(extractDir);
-  }
-}
-
-/* =======================
    doggo - DNS client (GitHub mr-karan/doggo)
 ======================= */
 
@@ -2229,7 +2160,6 @@ const SIDECAR_TOOLS = [
   "jq",
   "hcloud",
   "oc",
-  "curl",
   "doggo",
   "grpcurl",
   "websocat",
@@ -2386,7 +2316,6 @@ process.on("beforeExit", (code) => {
   await run("oc", installOc);
 
   await runResource("az", installAzCli, "az-dist");
-  await run("curl", installCurl);
   await run("doggo", installDoggo);
   await run("grpcurl", installGrpcurl);
   await run("websocat", installWebsocat);

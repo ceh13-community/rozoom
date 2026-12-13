@@ -5,6 +5,7 @@ use tauri::Manager;
 use tauri_plugin_log;
 
 mod downloads;
+mod http_probe;
 mod install_kind;
 mod private_files;
 mod renderer_watch;
@@ -209,6 +210,7 @@ fn main() {
             downloads::save_download,
             private_files::harden_private_files,
             install_kind::linux_package_kind,
+            http_probe::http_head_status,
             update_policy::update_check_disabled_by_admin
         ])
         .on_menu_event(|app, event| support_logs::handle_menu_event(app, event))
