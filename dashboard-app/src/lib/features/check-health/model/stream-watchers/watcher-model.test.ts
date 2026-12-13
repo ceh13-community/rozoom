@@ -309,4 +309,65 @@ describe("KubectlWatcher", () => {
     expect(onError.mock.calls[0]?.[0]).toBe("relist failed: pods is forbidden");
     expect(onRelist).not.toHaveBeenCalled();
   });
+
+  it("keeps only the newest watch lines while the list waits for a kubectl slot", async () => {
+    const watch = createCommandHarness();
+    sidecarMock.mockReturnValueOnce(watch.command);
+    let finishList: () => void = () => {};
+    kubectlRawArgsFrontMock.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishList = () =>
+            resolve({ output: JSON.stringify({ items: [] }), errors: "", code: 0 });
+        }),
+    );
+    const replayed: string[] = [];
+    let listed = false;
+    dispatchClusterEventMock.mockImplementation((_cluster: string, line: string) => {
+      if (listed) replayed.push(line);
+      return { kind: "pod", event: {} };
+    });
+    const onRelist = vi.fn(() => {
+      listed = true;
+    });
+
+    const { KubectlWatcher, RELIST_BUFFER_MAX_LINES } = await import("./watcher-model");
+    const watcher = new KubectlWatcher();
+    await watcher.start(
+      "get pods --all-namespaces -o json --watch-only",
+      "cluster-a",
+      vi.fn(),
+      parser,
+      {
+        onRelist,
+      },
+    );
+    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.waitFor(() => expect(kubectlRawArgsFrontMock).toHaveBeenCalled());
+
+    // A busy cluster keeps streaming while every kubectl slot is taken.
+    const total = RELIST_BUFFER_MAX_LINES + 500;
+    for (let i = 0; i < total; i++) watch.emitStdout(`e${i}`);
+    finishList();
+    await vi.waitFor(() => expect(onRelist).toHaveBeenCalled());
+
+    expect(replayed).toHaveLength(RELIST_BUFFER_MAX_LINES);
+    expect(replayed[0]).toBe(`e${total - RELIST_BUFFER_MAX_LINES}`);
+    expect(replayed.at(-1)).toBe(`e${total - 1}`);
+  });
+
+  it("reads the kubeconfig of a cluster id with unsafe characters from its stored file name", async () => {
+    const watch = createCommandHarness();
+    sidecarMock.mockReturnValueOnce(watch.command);
+
+    const { KubectlWatcher } = await import("./watcher-model");
+    const watcher = new KubectlWatcher();
+    await watcher.start("get pods -o json --watch-only", "team a/dev", vi.fn(), parser);
+
+    // Same file the kubectl layer (and so the relist) reads: clusterKey of the id.
+    expect(sidecarMock.mock.calls[0]?.[1]?.slice(0, 2)).toEqual([
+      "--kubeconfig",
+      "/tmp/appdata/configs/team_a_dev.yaml",
+    ]);
+  });
 });
