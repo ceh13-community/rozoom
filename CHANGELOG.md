@@ -12,7 +12,7 @@ The release build fails if the section for the released version is missing.
 
 ### Changed
 
-- The full build no longer ships its own curl: `curl` in the Terminal runs the curl installed on your system. Test connection in Backup and GitOps checks the URL from the app itself, with the same time limits, the proxy from HTTPS_PROXY and a custom CA bundle from CURL_CA_BUNDLE, AWS_CA_BUNDLE or GIT_SSL_CAINFO.
+- The full build no longer ships its own curl: `curl` in the Terminal runs the curl installed on your system, and on a read-only cluster, where the Terminal runs only the bundled tools, it is refused. Test connection in Backup and GitOps checks the URL from the app itself, with the same time limits, the proxy from HTTPS_PROXY and a custom CA bundle from CURL_CA_BUNDLE, AWS_CA_BUNDLE or GIT_SSL_CAINFO.
 
 ## [0.26.9] - 2026-12-13
 

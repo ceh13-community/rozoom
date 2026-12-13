@@ -10,12 +10,14 @@
 //!   whole request, like `--max-time`;
 //! - redirects are not followed: a 301 is reported as a 301, as curl without -L did;
 //! - the proxy comes from the environment (HTTPS_PROXY, HTTP_PROXY, ALL_PROXY and
-//!   NO_PROXY, lower case too) and, on macOS and Windows, from the system settings;
+//!   NO_PROXY, lower case too) and, on macOS and Windows, from the system settings.
+//!   Unlike curl, upper-case HTTP_PROXY is also read for http:// URLs;
 //! - certificates are trusted when the system store trusts them (SSL_CERT_FILE and
 //!   SSL_CERT_DIR are read there), when they are in the built-in Mozilla roots, or
 //!   when they are in the PEM bundle named by CURL_CA_BUNDLE, or by AWS_CA_BUNDLE
-//!   for S3 and GIT_SSL_CAINFO for git. A bundle that is named but cannot be read
-//!   fails the probe instead of being skipped.
+//!   for S3 and GIT_SSL_CAINFO for git. The bundle is added to the other roots; in
+//!   curl CURL_CA_BUNDLE replaces the system store. A bundle that is named but cannot
+//!   be read fails the probe instead of being skipped.
 //!
 //! Only http and https URLs are probed.
 
@@ -98,21 +100,20 @@ async fn head_status(
     let client = builder
         .build()
         .map_err(|e| format!("HTTP client could not start: {e}"))?;
-    let response = client
-        .head(url)
-        .send()
-        .await
-        .map_err(|e| describe_error(&e))?;
+    let response = client.head(url).send().await.map_err(describe_error)?;
     Ok(response.status().as_u16())
 }
 
-/// The error with its causes ("error sending request" alone says nothing).
-fn describe_error(error: &reqwest::Error) -> String {
+/// The error with its causes ("error sending request" alone says nothing), without the
+/// URL: reqwest appends it, and its path and query (bucket, repository) would land in the
+/// log. The panel shows the URL next to the result anyway.
+fn describe_error(error: reqwest::Error) -> String {
     if error.is_timeout() {
         return "No response before the time limit".to_string();
     }
+    let error = error.without_url();
     let mut text = error.to_string();
-    let mut source = std::error::Error::source(error);
+    let mut source = std::error::Error::source(&error);
     while let Some(cause) = source {
         text.push_str(": ");
         text.push_str(&cause.to_string());
@@ -291,13 +292,15 @@ mod tests {
     async fn an_unreachable_host_is_an_error_not_a_status() {
         // Port 9 (discard) on loopback is closed on CI runners and dev machines.
         let error = head_status(
-            client_url("http://127.0.0.1:9", "/"),
+            client_url("http://127.0.0.1:9", "/private-bucket/?list-type=2"),
             Duration::from_secs(5),
             vec![],
         )
         .await
         .unwrap_err();
         assert!(!error.is_empty());
+        // The error goes to the log: no path or query from the URL in it.
+        assert!(!error.contains("private-bucket"), "{error}");
     }
 
     /// Manual check against a real endpoint, with whatever proxy and CA variables the

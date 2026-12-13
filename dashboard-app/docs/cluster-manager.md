@@ -50,12 +50,17 @@ copies. Where it does use your system PATH is listed in
 [`SECURITY.md`](../SECURITY.md).
 
 curl is not bundled. `curl` typed in the Terminal runs the curl installed on
-your system, like any other command that is not in the table. Test connection
+your system, like any other command that is not in the table, so on a
+read-only cluster, where the Terminal runs only the bundled tools, `curl` is
+refused. Test connection
 in Backup (S3 bucket) and GitOps (repository URL) sends its HEAD request from
 the app itself: 8 s and 6 s time limit, no redirects, the proxy from
 `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` (and the system settings on macOS
-and Windows), and certificates from the system store plus the PEM bundle in
-`CURL_CA_BUNDLE`, `AWS_CA_BUNDLE` (S3) or `GIT_SSL_CAINFO` (git).
+and Windows; unlike curl, upper-case `HTTP_PROXY` also applies to http://
+URLs), and certificates from the system store plus the PEM bundle in
+`CURL_CA_BUNDLE`, `AWS_CA_BUNDLE` (S3) or `GIT_SSL_CAINFO` (git). The bundle
+is added to the system store; it does not replace it as `CURL_CA_BUNDLE` does
+in curl.
 
 ### Detected Kubeconfig Files
 
