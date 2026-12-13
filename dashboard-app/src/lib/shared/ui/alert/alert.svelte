@@ -34,6 +34,6 @@
   } = $props();
 </script>
 
-<div bind:this={ref} class={cn(alertVariants({ variant }), className)} {...restProps} role="alert">
+<div bind:this={ref} class={cn(alertVariants({ variant }), className)} role="alert" {...restProps}>
   {@render children?.()}
 </div>

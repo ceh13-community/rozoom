@@ -87,6 +87,7 @@
     saveDashboardViewMode,
   } from "$shared/lib/dashboard-view-preferences";
   import SmartGroupsPanel from "./smart-groups-panel.svelte";
+  import FeedbackPromptRow from "./feedback-prompt-row.svelte";
 
   let clusters: AppClusterConfig[] = $state([]);
   let searchQuery = $state("");
@@ -565,6 +566,8 @@
       >
     </div>
   {/if}
+
+  <FeedbackPromptRow />
 
   <!-- Groups management panel -->
   {#if showGroupPanel}
