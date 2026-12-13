@@ -356,6 +356,31 @@ describe("KubectlWatcher", () => {
     expect(replayed.at(-1)).toBe(`e${total - 1}`);
   });
 
+  it("stopping while the watch process is still spawning kills it and does not list", async () => {
+    const watch = createCommandHarness();
+    let resolveSpawn: (child: unknown) => void = () => {};
+    watch.command.spawn = vi.fn(
+      () => new Promise((resolve) => (resolveSpawn = resolve)),
+    ) as typeof watch.command.spawn;
+    sidecarMock.mockReturnValueOnce(watch.command);
+    kubectlRawArgsFrontMock.mockResolvedValue({ output: "{}", errors: "", code: 0 });
+
+    const { KubectlWatcher } = await import("./watcher-model");
+    const watcher = new KubectlWatcher();
+    const started = watcher.start("get pods -o json --watch-only", "cluster-a", vi.fn(), parser, {
+      onRelist: vi.fn(),
+    });
+    await vi.waitFor(() => expect(watch.command.spawn).toHaveBeenCalledTimes(1));
+
+    const stopped = watcher.stop();
+    resolveSpawn(watch.child);
+    await Promise.all([stopped, started]);
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    expect(watch.child.kill).toHaveBeenCalledTimes(1);
+    expect(kubectlRawArgsFrontMock).not.toHaveBeenCalled();
+  });
+
   it("reads the kubeconfig of a cluster id with unsafe characters from its stored file name", async () => {
     const watch = createCommandHarness();
     sidecarMock.mockReturnValueOnce(watch.command);
