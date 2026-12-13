@@ -96,11 +96,6 @@
           "args": true
         },
         {
-          "name": "binaries/rozoom-curl",
-          "sidecar": true,
-          "args": true
-        },
-        {
           "name": "binaries/rozoom-doggo",
           "sidecar": true,
           "args": true
@@ -296,11 +291,6 @@
           "args": true
         },
         {
-          "name": "binaries/rozoom-curl",
-          "sidecar": true,
-          "args": true
-        },
-        {
           "name": "binaries/rozoom-doggo",
           "sidecar": true,
           "args": true
@@ -417,11 +407,6 @@
         },
         {
           "name": "binaries/rozoom-az-cli",
-          "sidecar": true,
-          "args": true
-        },
-        {
-          "name": "binaries/rozoom-curl",
           "sidecar": true,
           "args": true
         },

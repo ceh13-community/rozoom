@@ -17,7 +17,6 @@ export const SUPPORTED_CLI_TOOLS: Record<string, CliTool> = {
   hcloud: "hcloud",
   oc: "oc",
   az: "az",
-  curl: "curl",
   doggo: "doggo",
   grpcurl: "grpcurl",
   websocat: "websocat",

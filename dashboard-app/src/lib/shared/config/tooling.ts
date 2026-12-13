@@ -106,7 +106,6 @@ const FULL_TOOL_REGISTRY: readonly ToolEntry[] = [
   { tool: "yq", provider: null, status: "bundled", probeArgs: ["--version"] },
   { tool: "jq", provider: null, status: "bundled", probeArgs: ["--version"] },
   // Network & debug
-  { tool: "curl", provider: null, status: "bundled", probeArgs: ["--version"] },
   { tool: "doggo", provider: null, status: "bundled", probeArgs: ["--version"] },
   { tool: "grpcurl", provider: null, status: "bundled", probeArgs: ["--version"] },
   { tool: "websocat", provider: null, status: "bundled", probeArgs: ["--version"] },

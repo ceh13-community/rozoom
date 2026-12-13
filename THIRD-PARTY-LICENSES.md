@@ -14,7 +14,6 @@ The Google Cloud CLI appears in the download manifest but is not bundled: it is 
 | --- | --- | --- | --- | --- |
 | AWS CLI v2 | v2.34.13 | full | Apache-2.0 | [source](https://github.com/aws/aws-cli/tree/2.34.13) |
 | Azure CLI | v2.84.0 | full | MIT | [source](https://github.com/Azure/azure-cli/tree/azure-cli-2.84.0) |
-| curl (static build) | 8.19.0 | full | curl | [source](https://github.com/curl/curl/tree/curl-8_19_0) |
 | doctl | v1.154.0 | full | Apache-2.0 | [source](https://github.com/digitalocean/doctl/tree/v1.154.0) |
 | doggo | v1.1.5 | full | GPL-3.0 | [source](https://github.com/mr-karan/doggo/tree/v1.1.5) |
 | grpcurl | v1.9.3 | full | MIT | [source](https://github.com/fullstorydev/grpcurl/tree/v1.9.3) |
@@ -75,68 +74,6 @@ License text:
 MIT License
 
 Copyright (c) 2016 Microsoft Corporation
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-
-### curl (static build) 8.19.0
-
-Upstream: https://github.com/curl/curl  
-Source for this version: https://github.com/curl/curl/tree/curl-8_19_0  
-License: curl
-
-Static binary from https://github.com/stunnel/static-curl (build scripts under MIT, see LICENSE.static-curl). The binary statically links OpenSSL (Apache-2.0), libssh2 (BSD-3-Clause), nghttp2, nghttp3 and ngtcp2 (MIT), brotli (MIT), zstd (BSD-3-Clause), zlib-ng (Zlib), c-ares (MIT), libpsl (MIT) and libidn2 (LGPL-3.0-or-later or GPL-2.0-or-later), each under its own upstream license.
-
-License text:
-
-```text
-COPYRIGHT AND PERMISSION NOTICE
-
-Copyright (c) 1996 - 2026, Daniel Stenberg, <daniel@haxx.se>, and many
-contributors, see the THANKS file.
-
-All rights reserved.
-
-Permission to use, copy, modify, and distribute this software for any purpose
-with or without fee is hereby granted, provided that the above copyright
-notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF THIRD PARTY RIGHTS. IN
-NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
-OR OTHER DEALINGS IN THE SOFTWARE.
-
-Except as contained in this notice, the name of a copyright holder shall not
-be used in advertising or otherwise to promote the sale, use or other dealings
-in this Software without prior written authorization of the copyright holder.
-```
-
-LICENSE.static-curl:
-
-```text
-MIT License
-
-Copyright (c) 2022 stunnel
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -3013,7 +2950,7 @@ Production dependencies of the web app (dashboard-app), 259 packages, as reporte
 <!-- cargo:start -->
 ## Rust crates
 
-Dependencies of the Tauri shell (dashboard-app/src-tauri), 640 crates, as reported by `cargo metadata`. A crate listed with several licenses may be used under any one of them.
+Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as reported by `cargo metadata`. A crate listed with several licenses may be used under any one of them.
 
 | Crate | Version | License | Copyright |
 | --- | --- | --- | --- |
@@ -3301,6 +3238,7 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 640 crates, as report
 | [objc2-web-kit](https://github.com/madsmtm/objc2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT |  |
 | [once_cell](https://github.com/matklad/once_cell) | 1.21.3 | MIT OR Apache-2.0 | Authors: Aleksey Kladov |
 | [open](https://github.com/Byron/open-rs) | 5.3.3 | MIT | Copyright © `2015` `Sebastian Thiel` |
+| [openssl-probe](https://github.com/rustls/openssl-probe) | 0.2.2 | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton |
 | [option-ext](https://github.com/soc/option-ext.git) | 0.2.0 | MPL-2.0 | Authors: Simon Ochsenreither |
 | [ordered-stream](https://github.com/danieldg/ordered-stream) | 0.2.0 | MIT OR Apache-2.0 | Authors: Daniel De Graaf, Zeeshan Ali Khan |
 | [os_pipe](https://github.com/oconnor663/os_pipe.rs) | 1.2.3 | MIT | Authors: Jack O'Connor |
@@ -3395,17 +3333,21 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 640 crates, as report
 | [rustc-hash](https://github.com/rust-lang/rustc-hash) | 2.1.1 | Apache-2.0 OR MIT | Authors: The Rust Project Developers |
 | [rustix](https://github.com/bytecodealliance/rustix) | 1.1.3 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Authors: Dan Gohman, Jakub Konka |
 | [rustls](https://github.com/rustls/rustls) | 0.23.36 | Apache-2.0 OR ISC OR MIT | Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com> |
+| [rustls-native-certs](https://github.com/rustls/rustls-native-certs) | 0.8.5 | Apache-2.0 OR ISC OR MIT | Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com> |
 | [rustls-pki-types](https://github.com/rustls/pki-types) | 1.14.0 | MIT OR Apache-2.0 | Copyright 2023 Dirkjan Ochtman |
 | [rustls-webpki](https://github.com/rustls/webpki) | 0.103.9 | ISC | Copyright 2015 Brian Smith. |
 | [rustversion](https://github.com/dtolnay/rustversion) | 1.0.22 | MIT OR Apache-2.0 | Authors: David Tolnay |
 | [ryu](https://github.com/dtolnay/ryu) | 1.0.22 | Apache-2.0 OR BSL-1.0 | Authors: David Tolnay |
 | [same-file](https://github.com/BurntSushi/same-file) | 1.0.6 | Unlicense/MIT | Copyright (c) 2017 Andrew Gallant |
+| [schannel](https://github.com/steffengy/schannel-rs) | 0.1.30 | MIT | Copyright (c) 2015 steffengy |
 | [schemars](https://github.com/GREsau/schemars) | 0.8.22 | MIT | Copyright (c) 2019 Graham Esau |
 | [schemars](https://github.com/GREsau/schemars) | 0.9.0 | MIT | Copyright (c) 2019 Graham Esau |
 | [schemars](https://github.com/GREsau/schemars) | 1.2.0 | MIT | Copyright (c) 2019 Graham Esau |
 | [schemars_derive](https://github.com/GREsau/schemars) | 0.8.22 | MIT | Copyright (c) 2019 Graham Esau |
 | [scopeguard](https://github.com/bluss/scopeguard) | 1.2.0 | MIT OR Apache-2.0 | Copyright (c) 2016-2019 Ulrik Sverdrup "bluss" and scopeguard developers |
 | [seahash](https://gitlab.redox-os.org/redox-os/seahash) | 4.1.0 | MIT | Authors: ticki, Tom Almeida |
+| [security-framework](https://github.com/kornelski/rust-security-framework) | 3.6.0 | MIT OR Apache-2.0 | Copyright (c) 2015 Steven Fackler |
+| [security-framework-sys](https://github.com/kornelski/rust-security-framework) | 2.17.0 | MIT OR Apache-2.0 | Copyright (c) 2015 Steven Fackler |
 | [selectors](https://github.com/servo/servo) | 0.24.0 | MPL-2.0 | Authors: The Servo Project Developers |
 | [selectors](https://github.com/servo/stylo) | 0.38.0 | MPL-2.0 | Authors: The Servo Project Developers |
 | [selectors](https://github.com/servo/stylo) | 0.41.0 | MPL-2.0 | Authors: The Servo Project Developers |

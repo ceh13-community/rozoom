@@ -253,9 +253,7 @@ describe("readonly boundary for CLIs", () => {
       expect(checkCliReadOnly("uuid-locked", "kubectl", ["get", "pods", "-A"]).blocked).toBe(false);
       expect(checkCliReadOnly("uuid-locked", "helm", ["list", "-A"]).blocked).toBe(false);
       expect(checkCliReadOnly("uuid-locked", "velero", ["backup", "get"]).blocked).toBe(false);
-      expect(
-        checkCliReadOnly("uuid-locked", "curl", ["-sI", "https://example.invalid"]).blocked,
-      ).toBe(false);
+      expect(checkCliReadOnly("uuid-locked", "doggo", ["example.invalid"]).blocked).toBe(false);
       // trivy outside the cluster (image, fs) passes; `trivy k8s` is covered below.
       expect(checkCliReadOnly("uuid-locked", "trivy", ["image", "nginx:1"]).blocked).toBe(false);
     });

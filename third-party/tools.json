@@ -105,14 +105,6 @@
       "bundledAs": "resources/binaries/az-dist",
       "note": "Shipped as the contents of the upstream Debian package. It embeds a Python runtime and Python packages; each package keeps its own license file inside the az-dist directory."
     },
-    "curl": {
-      "name": "curl (static build)",
-      "upstream": "https://github.com/curl/curl",
-      "sourceUrl": "https://github.com/curl/curl/tree/curl-{underscored}",
-      "license": "curl",
-      "variants": ["full"],
-      "note": "Static binary from https://github.com/stunnel/static-curl (build scripts under MIT, see LICENSE.static-curl). The binary statically links OpenSSL (Apache-2.0), libssh2 (BSD-3-Clause), nghttp2, nghttp3 and ngtcp2 (MIT), brotli (MIT), zstd (BSD-3-Clause), zlib-ng (Zlib), c-ares (MIT), libpsl (MIT) and libidn2 (LGPL-3.0-or-later or GPL-2.0-or-later), each under its own upstream license."
-    },
     "doggo": {
       "name": "doggo",
       "upstream": "https://github.com/mr-karan/doggo",

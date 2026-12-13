@@ -18,7 +18,7 @@ A collapsible panel at the top that shows three layers of detection:
 | **OS Tools (system PATH)**         | Same CLIs detected in your operating system via `which`/`where`. Blue check = found in PATH, with version and path shown. |
 | **Detected Credentials & Configs** | Cloud provider config files found in your home directory (`~/.aws/`, `~/.kube/`, `~/.config/gcloud/`, etc.).              |
 
-**Tool registry** (20 tools: 19 bundled + 1 planned; `tooling.ts` `TOOL_REGISTRY`):
+**Tool registry** (19 tools: 18 bundled + 1 planned; `tooling.ts` `TOOL_REGISTRY`):
 
 | Tool        | Category   | Status  | Purpose                                                    |
 | ----------- | ---------- | ------- | ---------------------------------------------------------- |
@@ -30,7 +30,6 @@ A collapsible panel at the top that shows three layers of detection:
 | stern       | Debug      | bundled | Multi-pod, multi-container log tailing                     |
 | velero      | Backup     | bundled | Cluster backup and disaster recovery                       |
 | yq          | YAML       | bundled | YAML/JSON processor for manifest transformations           |
-| curl        | Network    | bundled | HTTP probing and API debugging                             |
 | doggo       | Network    | bundled | DNS lookups                                                |
 | grpcurl     | Network    | bundled | gRPC endpoint probing                                      |
 | websocat    | Network    | bundled | WebSocket endpoint probing                                 |
@@ -45,10 +44,18 @@ A collapsible panel at the top that shows three layers of detection:
 
 `download-binaries.js` downloads the binaries and checks them against the
 SHA-256 checksums their upstream publishes (PGP for AWS CLI). `yq` is not
-checked, and `curl`, `doggo`, `grpcurl`, `websocat` and `tcping` are checked
-only when upstream publishes a checksum. The app does its own work with these
+checked, and `doggo`, `grpcurl`, `websocat` and `tcping` are checked only when
+upstream publishes a checksum. The app does its own work with these
 copies. Where it does use your system PATH is listed in
 [`SECURITY.md`](../SECURITY.md).
+
+curl is not bundled. `curl` typed in the Terminal runs the curl installed on
+your system, like any other command that is not in the table. Test connection
+in Backup (S3 bucket) and GitOps (repository URL) sends its HEAD request from
+the app itself: 8 s and 6 s time limit, no redirects, the proxy from
+`HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` (and the system settings on macOS
+and Windows), and certificates from the system store plus the PEM bundle in
+`CURL_CA_BUNDLE`, `AWS_CA_BUNDLE` (S3) or `GIT_SSL_CAINFO` (git).
 
 ### Detected Kubeconfig Files
 
