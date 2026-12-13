@@ -140,10 +140,23 @@
   $: if (shellReady && !focusedOnReady && shellPanel) {
     focusedOnReady = true;
     void tick().then(() => {
-      (commandInput ?? shellPanel)?.focus({ preventScroll: true });
+      // A preset command (Run debug describe) keeps the command box disabled while it runs,
+      // and a disabled box cannot take focus: the window takes it until the box is free.
+      (commandInput && !commandInput.disabled ? commandInput : shellPanel)?.focus({
+        preventScroll: true,
+      });
     });
   }
 
+  $: if (focusedOnReady && shellReady && !shellBusy && !shellCommandBusy && commandInput) {
+    void tick().then(() => {
+      if (typeof document !== "undefined" && document.activeElement === shellPanel)
+        commandInput?.focus({ preventScroll: true });
+    });
+  }
+
+  // Escape is not handled here: in Shell and Attach it goes to the terminal input (vim, less,
+  // readline). Focus goes back to the opener when the window closes, not on Escape.
   onMount(() => {
     openerElement = typeof document === "undefined" ? null : document.activeElement;
     void startSession(windowState);

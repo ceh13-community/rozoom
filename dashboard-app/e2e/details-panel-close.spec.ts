@@ -110,6 +110,25 @@ for (const viewport of [
   });
 }
 
+test("Escape on the details panel gives focus back to the row menu that opened it", async ({
+  page,
+}) => {
+  await openReplicaSetsWithCachedRow(page);
+  const trigger = page
+    .getByRole("button", { name: `Open actions for ${ROW_NAME}` })
+    .filter({ visible: true })
+    .first();
+
+  const panel = await openDetails(page);
+  await expect(panel).toBeInViewport();
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.closest("aside") !== null))
+    .toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(detailsPanel(page)).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
 test("one Escape closes the details panel and leaves the workbench tab under it", async ({
   page,
 }) => {
