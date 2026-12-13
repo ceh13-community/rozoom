@@ -40,5 +40,12 @@ describe("help menu", () => {
     });
     expect(updateCheckMessage("failed", "0.26.5")?.kind).toBe("error");
     expect(updateCheckMessage("update-available", "0.26.5")).toBeNull();
+    expect(updateCheckMessage("disabled-by-admin", "0.26.5")?.text).toContain(
+      "ROZOOM_DISABLE_UPDATE_CHECK",
+    );
+    const unreadable = updateCheckMessage("switch-unreadable", "0.26.5")?.text ?? "";
+    expect(unreadable).toContain("could not read the update switch");
+    expect(unreadable).not.toContain("administrator");
+    expect(updateCheckMessage("off-in-settings", "0.26.5")?.text).toContain("off in Settings");
   });
 });
