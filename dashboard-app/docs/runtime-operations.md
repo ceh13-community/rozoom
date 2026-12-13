@@ -175,12 +175,17 @@ Periodic kubectl commands for non-streaming data:
 
 ### Concurrency Budget
 
-kubectl commands are rate-limited by the runtime budget:
+kubectl commands that go through `kubectl-proxy.ts` share one budget for the whole app, not per cluster:
 
-- **maxConcurrentExecs: 6** (default) - max parallel kubectl processes
-- **maxConcurrentWatches: 2** (default) - max parallel stream watchers
-- Commands queue when budget is full
-- Coalesced reads: duplicate GET commands within 5s are merged
+- **maxConcurrentExecs: 6** - one-shot commands (`get`, `apply`, `delete`, ...)
+- **maxConcurrentWatches: 2** - `--watch` commands that run to the end through the proxy
+- Commands queue when the budget is full; a command cancelled while it waits never starts
+- Coalesced reads: while a `get` is running, the same `get` for the same cluster gets its result instead of starting a second kubectl. This covers `kubectlRawArgsFront` calls without an `AbortSignal` only, and ends when the first call ends; there is no time window after it.
+
+Not counted against this budget:
+
+- streams started with `kubectlStreamArgsFront` (followed logs) hold a watch slot only while kubectl starts;
+- the stream watchers in `features/check-health/model/stream-watchers/` (and the list each reads after a restart), port forwards, `kubectl proxy`, the Attach output in the shell, the kubectl steps of Helm installs, the cluster manager's connection test, kubectl commands typed in the in-app terminal, the Debug describe preset and the backup check in the Backup audit panel start kubectl without the proxy.
 
 ---
 
@@ -245,13 +250,7 @@ shared/api/
 
 ### Tuning Refresh Rates
 
-Override via environment variables:
-
-```bash
-VITE_KUBECTL_MAX_PARALLEL=12     # More parallel commands
-```
-
-Or programmatically via Fleet Settings panel on dashboard.
+Refresh rates come from the data profile (see Data Profiles above), chosen in the Fleet Settings panel on the dashboard. The kubectl budget in Concurrency Budget is fixed in `kubectl-proxy.ts`; no environment variable changes it.
 
 ---
 

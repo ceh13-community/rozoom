@@ -13,6 +13,11 @@ vi.mock("./watcher-parser", () => ({
   dispatchClusterEvent: dispatchClusterEventMock,
 }));
 
+const kubectlRawArgsFrontMock = vi.fn();
+vi.mock("$shared/api/kubectl-proxy", () => ({
+  kubectlRawArgsFront: kubectlRawArgsFrontMock,
+}));
+
 function createCommandHarness() {
   const listeners = new Map<string, Array<(payload?: unknown) => void>>();
   const stdoutListeners = new Map<string, Array<(payload: string) => void>>();
@@ -176,14 +181,12 @@ describe("KubectlWatcher", () => {
 
   it("lists after each watch start and replays the events that arrived meanwhile", async () => {
     const watch = createCommandHarness();
-    const list = {
-      execute: vi.fn().mockResolvedValue({
-        code: 0,
-        stdout: JSON.stringify({ items: [{ metadata: { name: "a" } }] }),
-        stderr: "",
-      }),
-    };
-    sidecarMock.mockReturnValueOnce(watch.command).mockReturnValueOnce(list);
+    kubectlRawArgsFrontMock.mockResolvedValue({
+      output: JSON.stringify({ items: [{ metadata: { name: "a" } }] }),
+      errors: "",
+      code: 0,
+    });
+    sidecarMock.mockReturnValueOnce(watch.command);
     dispatchClusterEventMock.mockReturnValue({ kind: "deployment", event: {} });
     const order: string[] = [];
     dispatchClusterEventMock.mockImplementation((_cluster: string, line: string) => {
@@ -209,9 +212,11 @@ describe("KubectlWatcher", () => {
       expect(onRelist).toHaveBeenCalled();
     });
 
-    expect(sidecarMock.mock.calls[1]?.[1]).toEqual([
-      "--kubeconfig",
-      "/tmp/appdata/configs/cluster-a.yaml",
+    // The list is an ordinary read of the kubectl layer: it waits for a free slot of the
+    // app-wide budget like every other read instead of starting its own process.
+    expect(sidecarMock).toHaveBeenCalledTimes(1);
+    expect(kubectlRawArgsFrontMock).toHaveBeenCalledTimes(1);
+    expect(kubectlRawArgsFrontMock.mock.calls[0]?.[0]).toEqual([
       "get",
       "deployments",
       "--all-namespaces",
@@ -219,6 +224,8 @@ describe("KubectlWatcher", () => {
       "json",
       "--request-timeout=30s",
     ]);
+    expect(kubectlRawArgsFrontMock.mock.calls[0]?.[1]).toMatchObject({ clusterId: "cluster-a" });
+    expect(kubectlRawArgsFrontMock.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
     // The event seen before the list is applied again over it.
     expect(order).toEqual(["event e1", "relist 1", "event e1"]);
   });
@@ -233,5 +240,73 @@ describe("KubectlWatcher", () => {
     await vi.advanceTimersByTimeAsync(2_000);
 
     expect(sidecarMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("stopping the watcher cancels a list that is still waiting for a kubectl slot", async () => {
+    const watch = createCommandHarness();
+    sidecarMock.mockReturnValueOnce(watch.command);
+    let listSignal: AbortSignal | undefined;
+    kubectlRawArgsFrontMock.mockImplementation(
+      (_args: string[], options?: { signal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          listSignal = options?.signal;
+          listSignal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          );
+        }),
+    );
+    const onRelist = vi.fn();
+    const onError = vi.fn();
+
+    const { KubectlWatcher } = await import("./watcher-model");
+    const watcher = new KubectlWatcher();
+    await watcher.start(
+      "get pods --all-namespaces -o json --watch-only",
+      "cluster-a",
+      onError,
+      parser,
+      {
+        onRelist,
+      },
+    );
+    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.waitFor(() => expect(listSignal).toBeDefined());
+    expect(listSignal?.aborted).toBe(false);
+
+    await watcher.stop();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(listSignal?.aborted).toBe(true);
+    expect(onRelist).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed list with the kubectl error", async () => {
+    const watch = createCommandHarness();
+    sidecarMock.mockReturnValueOnce(watch.command);
+    kubectlRawArgsFrontMock.mockResolvedValue({
+      output: "",
+      errors: "pods is forbidden",
+      code: 1,
+    });
+    const onError = vi.fn();
+    const onRelist = vi.fn();
+
+    const { KubectlWatcher } = await import("./watcher-model");
+    const watcher = new KubectlWatcher();
+    await watcher.start(
+      "get pods --all-namespaces -o json --watch-only",
+      "cluster-a",
+      onError,
+      parser,
+      {
+        onRelist,
+      },
+    );
+    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.waitFor(() => expect(onError).toHaveBeenCalled());
+
+    expect(onError.mock.calls[0]?.[0]).toBe("relist failed: pods is forbidden");
+    expect(onRelist).not.toHaveBeenCalled();
   });
 });

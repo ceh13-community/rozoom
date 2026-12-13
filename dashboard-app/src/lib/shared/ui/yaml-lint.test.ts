@@ -9,6 +9,7 @@ import {
   findPathLine,
   schemaCheckUnavailableDiagnostic,
   schemaCheckTimedOutDiagnostic,
+  schemaCheckFailedDiagnostic,
 } from "./yaml-lint";
 
 // ---------------------------------------------------------------------------
@@ -630,5 +631,17 @@ describe("schemaCheckTimedOutDiagnostic", () => {
       severity: "info",
       message: "Schema check stopped: kubeconform did not answer in 20 s",
     });
+  });
+});
+
+describe("schemaCheckFailedDiagnostic", () => {
+  it("is one note on the first line that says the check did not run, and why", () => {
+    expect(schemaCheckFailedDiagnostic(5, "program not found")).toEqual({
+      from: 0,
+      to: 5,
+      severity: "info",
+      message: "Schema check could not run: program not found",
+    });
+    expect(schemaCheckFailedDiagnostic(5, "").message).toBe("Schema check could not run");
   });
 });

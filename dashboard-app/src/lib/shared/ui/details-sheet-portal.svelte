@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { pushOverlay } from "$shared/lib/keyboard-manager";
+  import { restoreFocus } from "$shared/lib/reveal-result";
 
   interface Props {
     open: boolean;
@@ -62,8 +63,19 @@
 
   // Focus lands in the panel, so Escape and Tab work without a click first.
   // Deferred: the portal moves the panel into <body> after this runs.
+  // On close, focus goes back to what had it when the panel opened (the row menu
+  // or the row), unless the person has already moved it somewhere else.
   function focusOnOpen(node: HTMLElement) {
+    const opener = document.activeElement;
     queueMicrotask(() => node.focus({ preventScroll: true }));
+    return {
+      destroy() {
+        const active = document.activeElement;
+        if (!active || active === document.body || node.contains(active)) {
+          restoreFocus(opener);
+        }
+      },
+    };
   }
 
   // Escape in a search box or editor inside the panel leaves the field and

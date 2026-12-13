@@ -117,4 +117,32 @@ describe("details-sheet-portal", () => {
     const panel = document.querySelector("aside")!;
     expect(panel.contains(document.activeElement)).toBe(true);
   });
+  it("gives focus back to the element that opened the panel when it closes", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const { view } = renderPortal(false);
+    await view.rerender({ open: true });
+    await tick();
+    await Promise.resolve();
+    expect(document.activeElement?.hasAttribute("data-details-panel")).toBe(true);
+    await view.rerender({ open: false });
+    await tick();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("leaves focus where the person moved it before the panel closed", async () => {
+    const opener = document.createElement("button");
+    const elsewhere = document.createElement("input");
+    document.body.append(opener, elsewhere);
+    opener.focus();
+    const { view } = renderPortal(false);
+    await view.rerender({ open: true });
+    await tick();
+    await Promise.resolve();
+    elsewhere.focus();
+    await view.rerender({ open: false });
+    await tick();
+    expect(document.activeElement).toBe(elsewhere);
+  });
 });

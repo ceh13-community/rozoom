@@ -7,12 +7,57 @@ import {
   getDashboardRuntimeControlPlane,
   setDashboardDataProfile,
 } from "$shared/lib/dashboard-data-profile.svelte";
+import { isAutoUpdateCheckOn } from "$shared/lib/update-check-policy";
+
+const adminSwitchMock = vi.hoisted(() =>
+  vi.fn<() => Promise<"off" | "on" | "unreadable">>(async () => "on"),
+);
+
+vi.mock("$shared/lib/update-check-policy", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("$shared/lib/update-check-policy")>()),
+  readAdminUpdateSwitch: adminSwitchMock,
+}));
 
 describe("fleet-settings-panel", () => {
   beforeEach(() => {
     window.localStorage.clear();
     clearDashboardRuntimeControlPlane();
     setDashboardDataProfile("balanced");
+    adminSwitchMock.mockReset().mockResolvedValue("on");
+  });
+
+  it("turns the automatic update check off and keeps the choice", async () => {
+    const { getByLabelText, unmount } = render(FleetSettingsPanel);
+    const toggle = getByLabelText("Check for updates automatically") as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+
+    await fireEvent.click(toggle);
+    expect(isAutoUpdateCheckOn()).toBe(false);
+    unmount();
+
+    const again = render(FleetSettingsPanel);
+    expect(
+      (again.getByLabelText("Check for updates automatically") as HTMLInputElement).checked,
+    ).toBe(false);
+  });
+
+  it("says the switch could not be read, without blaming the administrator", async () => {
+    adminSwitchMock.mockResolvedValue("unreadable");
+    const { getByLabelText, findByText, queryByText } = render(FleetSettingsPanel);
+    await findByText(/could not read the update switch/);
+    expect(queryByText(/by its administrator/)).toBeNull();
+    const toggle = getByLabelText("Check for updates automatically") as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    expect(toggle.disabled).toBe(true);
+  });
+
+  it("shows the check as off and locked when the administrator turned it off", async () => {
+    adminSwitchMock.mockResolvedValue("off");
+    const { getByLabelText, findByText } = render(FleetSettingsPanel);
+    await findByText(/Turned off on this computer by its administrator/);
+    const toggle = getByLabelText("Check for updates automatically") as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    expect(toggle.disabled).toBe(true);
   });
 
   it("updates the shared profile and persisted global runtime overrides", async () => {
