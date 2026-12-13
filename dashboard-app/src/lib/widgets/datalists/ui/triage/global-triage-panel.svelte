@@ -1,7 +1,7 @@
 <script lang="ts">
   import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { compareNatural } from "$shared/lib/natural-compare";
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { resolvePageClusterName, type PageData } from "$entities/cluster";
   import { toClusterWorkloadHref } from "$pages/cluster/model/cluster-page-workspace";
   import { kubectlJson } from "$shared/api/kubectl-proxy";
@@ -51,6 +51,8 @@
   const triageManifest = getGlobalTriageManifest();
   const MAX_CONCURRENCY = 3;
   let refreshToken = 0;
+  // Aborts the running scan: kubectl calls still queued never start, running ones are stopped.
+  let scanAbort: AbortController | null = null;
 
   function severityFromScore(score: number): "critical" | "warning" | "info" {
     if (score >= 200) return "critical";
@@ -74,10 +76,12 @@
     items: T[],
     limit: number,
     task: (item: T) => Promise<R>,
+    signal: AbortSignal,
   ): Promise<PromiseSettledResult<R>[]> {
     const results: PromiseSettledResult<R>[] = [];
     const executing = new Set<Promise<void>>();
     for (const item of items) {
+      if (signal.aborted) break;
       const p = (async () => {
         try {
           const value = await task(item);
@@ -97,6 +101,9 @@
   async function refresh() {
     if (!clusterId) return;
     const token = ++refreshToken;
+    scanAbort?.abort();
+    const controller = new AbortController();
+    scanAbort = controller;
     loading = true;
     errorMessage = null;
     scanTotal = null;
@@ -106,26 +113,32 @@
       if (token !== refreshToken) return;
       scanTotal = discovery.supported.length;
 
-      const results = await runWithLimit(discovery.supported, MAX_CONCURRENCY, async (entry) => {
-        try {
-          const ns = "--all-namespaces";
-          const resolved = entry.command.includes("${ns}")
-            ? entry.command.replace("${ns}", ns)
-            : entry.command;
-          const response = await kubectlJson<{ items?: Array<Record<string, unknown>> }>(resolved, {
-            clusterId,
-          });
-          if (typeof response === "string") throw new Error(response);
-          if (!response || typeof response !== "object") return [] as ProblemResource[];
-          const items = Array.isArray(response.items) ? response.items : [];
-          return items
-            .map((item) => evaluateProblemResource(entry, item, items))
-            .filter((item) => item.problemScore > 0);
-        } finally {
-          // A type that failed is done too: the count is progress, not success.
-          if (token === refreshToken) scanDone += 1;
-        }
-      });
+      const results = await runWithLimit(
+        discovery.supported,
+        MAX_CONCURRENCY,
+        async (entry) => {
+          try {
+            const ns = "--all-namespaces";
+            const resolved = entry.command.includes("${ns}")
+              ? entry.command.replace("${ns}", ns)
+              : entry.command;
+            const response = await kubectlJson<{ items?: Array<Record<string, unknown>> }>(resolved, {
+              clusterId,
+              signal: controller.signal,
+            });
+            if (typeof response === "string") throw new Error(response);
+            if (!response || typeof response !== "object") return [] as ProblemResource[];
+            const items = Array.isArray(response.items) ? response.items : [];
+            return items
+              .map((item) => evaluateProblemResource(entry, item, items))
+              .filter((item) => item.problemScore > 0);
+          } finally {
+            // A type that failed is done too: the count is progress, not success.
+            if (token === refreshToken) scanDone += 1;
+          }
+        },
+        controller.signal,
+      );
       if (token !== refreshToken) return;
 
       const nextResources: ProblemResource[] = [];
@@ -267,6 +280,13 @@
       ? "Checking available resource types"
       : `Scanning resource types: ${scanDone} of ${scanTotal}`,
   );
+
+  // Leaving the page ends the scan: without this the rest of the resource types were still
+  // read from the cluster after the panel was gone.
+  onDestroy(() => {
+    refreshToken += 1;
+    scanAbort?.abort();
+  });
 
   let hasRefreshed = false;
   $effect(() => {
