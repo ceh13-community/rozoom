@@ -19,6 +19,7 @@
     discoverTriageResourceSupport,
     evaluateProblemResource,
     getGlobalTriageManifest,
+    readTriageCustomResourceDefinitions,
     type ProblemResource,
   } from "$features/workloads-management";
 
@@ -122,10 +123,13 @@
             const resolved = entry.command.includes("${ns}")
               ? entry.command.replace("${ns}", ns)
               : entry.command;
-            const response = await kubectlJson<{ items?: Array<Record<string, unknown>> }>(resolved, {
-              clusterId,
-              signal: controller.signal,
-            });
+            const response =
+              entry.key === "customresourcedefinitions"
+                ? await readTriageCustomResourceDefinitions({ clusterId, signal: controller.signal })
+                : await kubectlJson<{ items?: Array<Record<string, unknown>> }>(resolved, {
+                    clusterId,
+                    signal: controller.signal,
+                  });
             if (typeof response === "string") throw new Error(response);
             if (!response || typeof response !== "object") return [] as ProblemResource[];
             const items = Array.isArray(response.items) ? response.items : [];
