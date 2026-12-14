@@ -576,7 +576,11 @@ export async function runBackupAudit(
     const freshById = new Map(metadata.map((item) => [item.id, item]));
     const previousRuns = (currentState?.history ?? []).map((previous) => {
       const fresh = previous.metadata ? freshById.get(previous.metadata.id) : undefined;
-      return fresh ? { ...previous, metadata: fresh } : previous;
+      if (!fresh) return previous;
+      // The badge reads run.status: a backup that failed after the check must not stay OK.
+      // Age is not re-derived, so old rows do not turn outdated.
+      const failed = fresh.phase.toLowerCase().includes("failed");
+      return { ...previous, metadata: fresh, status: failed ? "failed" : previous.status };
     });
     const nextHistory = [run, ...previousRuns].slice(0, MAX_HISTORY);
 

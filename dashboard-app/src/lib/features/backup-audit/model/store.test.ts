@@ -121,6 +121,38 @@ describe("backup audit store", () => {
     expect(run?.metadata?.includedNamespaces).toEqual(["default", "kube-system"]);
   });
 
+  it("marks an older row failed when its backup ends PartiallyFailed", async () => {
+    const backup = (status: Record<string, string>) => ({
+      code: 0,
+      stdout: JSON.stringify({
+        items: [
+          {
+            metadata: { uid: "u-1", name: "b-1", creationTimestamp: "2026-02-16T11:59:00Z" },
+            spec: { storageLocation: "default" },
+            status,
+          },
+        ],
+      }),
+      stderr: "",
+    });
+
+    vi.mocked(execCli).mockResolvedValueOnce(backup({ phase: "InProgress" }));
+    await runBackupAudit("cluster-a", { force: true, source: "manual" });
+    expect(get(backupAuditState)["cluster-a"]?.history[0]?.status).toBe("ok");
+
+    vi.setSystemTime(new Date("2026-02-16T12:05:00Z"));
+    vi.mocked(execCli).mockResolvedValueOnce(
+      backup({ phase: "PartiallyFailed", completionTimestamp: "2026-02-16T12:02:00Z" }),
+    );
+    await runBackupAudit("cluster-a", { force: true, source: "manual" });
+
+    const history = get(backupAuditState)["cluster-a"]?.history ?? [];
+    expect(history.map((run) => [run.metadata?.phase, run.status])).toEqual([
+      ["PartiallyFailed", "failed"],
+      ["PartiallyFailed", "failed"],
+    ]);
+  });
+
   it("brings older rows up to date when their backup has moved on", async () => {
     const veleroList = (items: unknown[]) => ({
       code: 0,
