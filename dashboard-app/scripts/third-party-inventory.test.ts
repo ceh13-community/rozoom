@@ -6,6 +6,7 @@ import {
   checkAwsLibraries,
   checkAzPackages,
   classifyLicense,
+  classifyPackage,
   licenseTextTitle,
   parseMetadata,
   scanPythonPackages,
@@ -46,14 +47,33 @@ describe("license classification", () => {
   it("reads the title of a license text", () => {
     expect(
       licenseTextTitle("                   GNU LESSER GENERAL PUBLIC LICENSE\n Version 3"),
-    ).toBe("LGPL");
-    expect(licenseTextTitle("                    GNU GENERAL PUBLIC LICENSE\n Version 3")).toBe(
-      "GPL",
+    ).toBe("LGPL-3.0");
+    expect(licenseTextTitle("GNU LESSER GENERAL PUBLIC LICENSE\n Version 2.1, February 1999")).toBe(
+      "LGPL",
     );
+    expect(licenseTextTitle("                    GNU GENERAL PUBLIC LICENSE\n Version 3")).toBe(
+      "GPL-3.0",
+    );
+    expect(licenseTextTitle("GNU GENERAL PUBLIC LICENSE\n Version 2, June 1991")).toBe("GPL");
     expect(
       licenseTextTitle("Copyright (c) 2020 X\n\nPermission is hereby granted, free of charge, to"),
     ).toBe("MIT");
     expect(licenseTextTitle("just some words")).toBe("");
+  });
+
+  it("never lets a license file turn proprietary metadata permissive", () => {
+    const proprietary = ["License :: Other/Proprietary License"];
+    expect(classifyPackage({ statements: proprietary, titles: ["Apache", "MIT"] })).toBe("unknown");
+    expect(classifyPackage({ statements: ["Proprietary"], titles: [] })).toBe("unknown");
+    expect(classifyPackage({ statements: ["Commercial"], titles: ["BSD"] })).toBe("unknown");
+    expect(classifyPackage({ statements: proprietary, titles: ["GPL-3.0"] })).toBe("gpl");
+  });
+
+  it("lets license files name the license only when the metadata is silent", () => {
+    expect(classifyPackage({ statements: ["UNKNOWN"], titles: ["MIT"] })).toBe("permissive");
+    expect(classifyPackage({ statements: ["MIT"], titles: ["GPL"] })).toBe("gpl");
+    expect(classifyPackage({ statements: ["MIT"], titles: ["LGPL"] })).toBe("lgpl");
+    expect(classifyPackage({ statements: ["UNKNOWN"], titles: [""] })).toBe("unknown");
   });
 
   it("parses metadata without picking up the long License body", () => {
@@ -64,6 +84,7 @@ describe("license classification", () => {
     );
     expect(meta).toMatchObject({ name: "scp", version: "0.13.2", license: "LGPL" });
     expect(meta.classifiers).toHaveLength(1);
+    expect(meta.licenseFiles).toEqual(["LICENSE"]);
   });
 });
 
@@ -142,14 +163,75 @@ describe("az-dist", () => {
         path.join(info, "METADATA"),
         "Name: PyGithub\nVersion: 1.55\nLicense: UNKNOWN\nClassifier: License :: OSI Approved :: GNU Library or Lesser General Public License (LGPL)\n\n",
       );
-      writeFileSync(path.join(info, "COPYING"), "                    GNU GENERAL PUBLIC LICENSE\n");
+      writeFileSync(
+        path.join(info, "COPYING"),
+        "                    GNU GENERAL PUBLIC LICENSE\n Version 3, 29 June 2007\n",
+      );
       writeFileSync(
         path.join(info, "COPYING.LESSER"),
-        "                   GNU LESSER GENERAL PUBLIC LICENSE\n",
+        "                   GNU LESSER GENERAL PUBLIC LICENSE\n Version 3, 29 June 2007\n",
       );
       const [pkg] = scanPythonPackages(root);
       expect(pkg).toMatchObject({ name: "PyGithub", version: "1.55" });
-      expect(classifyLicense(pkg.statements)).toBe("lgpl");
+      expect(classifyPackage(pkg)).toBe("lgpl");
+    });
+
+    it("keeps a GPL text next to an LGPL-2.1 one GPL", () => {
+      root = mkdtempSync(path.join(os.tmpdir(), "inv-"));
+      const info = path.join(root, "mixed-1.0.dist-info");
+      mkdirSync(info, { recursive: true });
+      writeFileSync(path.join(info, "METADATA"), "Name: mixed\nVersion: 1.0\nLicense: LGPL\n\n");
+      writeFileSync(
+        path.join(info, "COPYING"),
+        "GNU GENERAL PUBLIC LICENSE\n Version 3, 29 June 2007\n",
+      );
+      writeFileSync(
+        path.join(info, "COPYING.LIB"),
+        "GNU LESSER GENERAL PUBLIC LICENSE\n Version 2.1, February 1999\n",
+      );
+      const [pkg] = scanPythonPackages(root);
+      expect(classifyPackage(pkg)).toBe("gpl");
+    });
+
+    it("reports a proprietary package with an Apache NOTICE as unknown", () => {
+      root = mkdtempSync(path.join(os.tmpdir(), "inv-"));
+      const info = path.join(root, "closed-2.0.dist-info");
+      mkdirSync(info, { recursive: true });
+      writeFileSync(
+        path.join(info, "METADATA"),
+        "Name: closed\nVersion: 2.0\nLicense: Proprietary\nClassifier: License :: Other/Proprietary License\n\n",
+      );
+      writeFileSync(
+        path.join(info, "NOTICE"),
+        "This product includes software under the Apache License, Version 2.0.\n",
+      );
+      writeFileSync(
+        path.join(info, "LICENSE"),
+        "Copyright (c) Vendor. Parts: Permission is hereby granted, free of charge, to\n",
+      );
+      const [pkg] = scanPythonPackages(root);
+      expect(classifyPackage(pkg)).toBe("unknown");
+      expect(checkAzPackages([pkg], { ...pins, embedded: [] })).toEqual([
+        "az-dist: closed 2.0: no recognizable license; review it and record it in azReviewed",
+      ]);
+    });
+
+    it("reads the license files named by License-File and skips NOTICE", () => {
+      root = mkdtempSync(path.join(os.tmpdir(), "inv-"));
+      const info = path.join(root, "pep639-1.0.dist-info");
+      mkdirSync(path.join(info, "licenses", "third"), { recursive: true });
+      writeFileSync(
+        path.join(info, "METADATA"),
+        "Name: pep639\nVersion: 1.0\nLicense-File: third/GPL-2.0.txt\nLicense-File: ../../outside\n\n",
+      );
+      writeFileSync(
+        path.join(info, "licenses", "third", "GPL-2.0.txt"),
+        "GNU GENERAL PUBLIC LICENSE\n Version 2, June 1991\n",
+      );
+      writeFileSync(path.join(info, "NOTICE"), "GNU GENERAL PUBLIC LICENSE\n");
+      const [pkg] = scanPythonPackages(root);
+      expect(pkg.titles).toEqual(["GPL"]);
+      expect(classifyPackage(pkg)).toBe("gpl");
     });
 
     it("finds a GPL package by its license file when the metadata is silent", () => {
@@ -165,7 +247,7 @@ describe("az-dist", () => {
         "GNU GENERAL PUBLIC LICENSE\nVersion 3\n",
       );
       const [pkg] = scanPythonPackages(root);
-      expect(classifyLicense(pkg.statements)).toBe("gpl");
+      expect(classifyPackage(pkg)).toBe("gpl");
     });
   });
 });

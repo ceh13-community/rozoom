@@ -126,6 +126,8 @@ describe("pins", () => {
     const doggoVersion = workflow.match(/DOGGO_VERSION:\s*"([^"]+)"/)?.[1];
     expect(doggoVersion).toBe(pins.doggo.version);
     expect(pins.doggo.tag).toBe(`v${pins.doggo.version}`);
+    const goVersion = workflow.match(/setup-go@v5[\s\S]*?go-version:\s*"([^"]+)"/)?.[1];
+    expect(goVersion).toBe(`${pins.doggo.go}.x`);
   });
 
   it("pins every download by sha256 or commit", () => {
@@ -151,7 +153,9 @@ describe("archive", () => {
       readline: pins.readline,
     });
     expect(full).toContain("doggo-1.1.7/");
-    expect(full).toContain("go1.26.3, CGO_ENABLED=0");
+    expect(full).toContain("built upstream with go1.26.3");
+    expect(full).toContain("    CGO_ENABLED=0\n");
+    expect(full).not.toMatch(/^\s+vcs/m);
     expect(full).toContain("readline/readline-6.2-11.el7.src.rpm");
     const noAws = readme({
       appVersion: "0.27.0",

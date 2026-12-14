@@ -5,7 +5,8 @@
     "version": "1.1.7",
     "repository": "https://github.com/mr-karan/doggo",
     "tag": "v1.1.7",
-    "commit": "b400c464b445c79805a9987475f862357ce7f49d"
+    "commit": "b400c464b445c79805a9987475f862357ce7f49d",
+    "go": "1.26"
   },
   "readline": {
     "license": "GPL-3.0-or-later",

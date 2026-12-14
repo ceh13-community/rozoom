@@ -165,8 +165,13 @@ export function readme({ appVersion, doggo, buildInfo, readline }) {
     `  commit ${doggo.commit}\n` +
     "  vendor/ holds every Go module linked into the shipped binary\n" +
     "  (checked against its build info).\n" +
-    `  The shipped binary was built upstream with ${buildInfo.go}, CGO_ENABLED=${buildInfo.settings.CGO_ENABLED ?? "?"},\n` +
-    `  ldflags ${buildInfo.settings["-ldflags"] ?? "none"}: go build ./cmd/doggo\n\n`;
+    `  The shipped binary was built upstream with ${buildInfo.go}: go build ./cmd/doggo\n` +
+    "  (.goreleaser.yml in the tree), with these build settings from its build info:\n" +
+    Object.entries(buildInfo.settings)
+      .filter(([key]) => key !== "vcs" && !key.startsWith("vcs."))
+      .map(([key, value]) => `    ${key}=${value}\n`)
+      .join("") +
+    "\n";
   if (readline) {
     text +=
       `readline/${readline.package}\n` +
@@ -208,7 +213,8 @@ async function main() {
 
   const pins = readJson(PINS_FILE);
   const manifest = readJson(MANIFEST).tools ?? {};
-  const appVersion = readJson(path.join(APP_DIR, "package.json")).version;
+  // The release workflow and finalize-release-asset-names.sh name the release after this one.
+  const appVersion = readJson(path.join(APP_DIR, "src-tauri", "tauri.conf.json")).version;
   const problems = [];
 
   const doggoEntry = manifest.doggo;
@@ -272,7 +278,7 @@ async function main() {
       readme({ appVersion, doggo: pins.doggo, buildInfo, readline }),
     );
 
-    // Reproducible archive: fixed order, owner and timestamps, gzip without a name or time.
+    // Reproducible archive: fixed order, owner, modes and timestamps, gzip without a name or time.
     const epoch = process.env.SOURCE_DATE_EPOCH ?? "0";
     const tarFile = path.join(stage, `${top}.tar`);
     run("tar", [
@@ -281,6 +287,8 @@ async function main() {
       "--owner=0",
       "--group=0",
       "--numeric-owner",
+      "--mode=go-w,a+rX",
+      "--format=gnu",
       "-C",
       stage,
       "-cf",

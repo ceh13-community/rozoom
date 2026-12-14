@@ -350,7 +350,9 @@ jobs:
         if: runner.os == 'Linux'
         uses: actions/setup-go@v5
         with:
-          go-version: stable
+          # Pinned with the doggo source pin (third-party/sources.json "go"): vendor/modules.txt
+          # may differ between Go versions, and doggo's go.mod sets the minimum.
+          go-version: "1.26.x"
           cache: false
 
       # Corresponding source of the GPL components (doggo with vendor/, the

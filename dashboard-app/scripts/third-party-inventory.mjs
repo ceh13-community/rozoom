@@ -15,16 +15,21 @@
  *     source pinned (the readline pin is checked by third-party-sources.mjs).
  *   - az-dist: every Python package is classified from its metadata
  *     (License-Expression, License, the License classifiers) and the titles of
- *     its license files. A GPL package fails; an LGPL package must be listed in
+ *     its license files (LICENSE*, COPYING* and the License-File entries; NOTICE
+ *     files list other people's code and are not read). A license file can only
+ *     make a package stricter (GPL, LGPL) or name the license when the metadata
+ *     is silent; it never turns a proprietary or unrecognized package into a
+ *     permissive one. A GPL package fails; an LGPL package must be listed in
  *     "embedded" at the same version; a package with no recognizable license
  *     must be reviewed by hand and recorded in "azReviewed". A native library
  *     that is not a Python extension module fails.
  *
  * Usage (release build, after download-binaries): node scripts/third-party-inventory.mjs
- * A tool that is not in the install manifest (not bundled on this platform) is skipped.
+ * A tool that is not in the install manifest (not bundled on this platform) is
+ * skipped; a tool in the manifest without its distribution directory fails.
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PINS_FILE } from "./third-party-sources.mjs";
@@ -39,6 +44,8 @@ const LGPL =
 const GPL = /\bA?GPL|GNU General Public|GNU Affero|\bGeneral Public License/i;
 const PERMISSIVE =
   /\b(MIT|BSD|Apache|ISC|PSF|PSFL|Python Software Foundation|Python-2\.0|MPL|Mozilla Public|Unlicense|Zlib|Public Domain|CC0|0BSD|HPND|Historical Permission|Expat)\b/i;
+// Metadata that says the package is not under an open license, whatever else it mentions.
+const PROPRIETARY = /\bProprietary\b|^\s*Commercial\b/i;
 
 // Opening words of common license texts, for packages whose metadata says nothing useful.
 const TEXT_TITLES = [
@@ -60,10 +67,17 @@ export function normalizeName(name) {
     .replace(/[-_.]+/g, "-");
 }
 
-/** Title of a license text: GPL, LGPL, a permissive family, or "" when not recognized. */
+/**
+ * Title of a license text: GPL or LGPL (with "-3.0" for version 3), a permissive
+ * family, or "" when not recognized.
+ */
 export function licenseTextTitle(text) {
   const head = text.slice(0, 1500);
-  for (const [pattern, title] of TEXT_TITLES) if (pattern.test(head)) return title;
+  for (const [pattern, title] of TEXT_TITLES) {
+    if (!pattern.test(head)) continue;
+    if ((title === "GPL" || title === "LGPL") && /\bVersion 3\b/i.test(head)) return `${title}-3.0`;
+    return title;
+  }
   return "";
 }
 
@@ -85,6 +99,23 @@ export function classifyLicense(statements) {
   if (gpl) return "gpl";
   if (lgpl) return "lgpl";
   return permissive ? "permissive" : "unknown";
+}
+
+/**
+ * Classifies a Python package from its metadata and the titles of its license files.
+ * The metadata decides; a license file may make the package GPL or LGPL, and names
+ * the license only when the metadata gives none. Proprietary metadata stays unknown.
+ * @param {{ statements: string[], titles?: string[] }} pkg
+ * @returns {"gpl" | "lgpl" | "permissive" | "unknown"}
+ */
+export function classifyPackage({ statements, titles = [] }) {
+  const fromMetadata = classifyLicense(statements);
+  const fromFiles = classifyLicense(titles);
+  if (fromMetadata === "gpl" || fromFiles === "gpl") return "gpl";
+  if (statements.some((s) => s && PROPRIETARY.test(s))) return "unknown";
+  if (fromMetadata === "lgpl" || fromFiles === "lgpl") return "lgpl";
+  if (fromMetadata === "permissive") return "permissive";
+  return fromFiles;
 }
 
 /** Parses the RFC 822 header of METADATA / PKG-INFO. */
@@ -163,7 +194,7 @@ export function checkAwsLibraries(libraries, pins) {
 }
 
 /**
- * @param {{ name: string, version: string, statements: string[], hasNative?: boolean }[]} packages
+ * @param {{ name: string, version: string, statements: string[], titles?: string[] }[]} packages
  */
 export function checkAzPackages(packages, pins) {
   const lgplListed = new Map(
@@ -179,9 +210,7 @@ export function checkAzPackages(packages, pins) {
   for (const pkg of packages) {
     const key = normalizeName(pkg.name);
     seen.add(key);
-    const kind = reviewed.has(key)
-      ? classifyLicense([reviewed.get(key)])
-      : classifyLicense(pkg.statements);
+    const kind = reviewed.has(key) ? classifyLicense([reviewed.get(key)]) : classifyPackage(pkg);
     if (kind === "gpl")
       problems.push(
         `az-dist: ${pkg.name} ${pkg.version} is GPL; it cannot ship without its source`,
@@ -203,6 +232,26 @@ export function checkAzPackages(packages, pins) {
   return problems;
 }
 
+/**
+ * License files of a dist-info: LICENSE* and COPYING* anywhere inside it, plus the
+ * License-File entries of METADATA (PEP 639 puts them under licenses/). NOTICE
+ * files are left out: they list third-party code, not the package's license.
+ */
+function licenseFiles(dir, declared) {
+  const files = new Set();
+  walk(dir, (f, n) => {
+    if (/^(LICEN[CS]E|COPYING)/i.test(n)) files.add(f);
+  });
+  for (const entry of declared) {
+    for (const candidate of [path.join(dir, "licenses", entry), path.join(dir, entry)]) {
+      const inside = !path.relative(dir, candidate).startsWith("..");
+      if (inside && existsSync(candidate) && !/^NOTICE/i.test(path.basename(candidate)))
+        files.add(candidate);
+    }
+  }
+  return [...files];
+}
+
 /** Reads every *.dist-info / *.egg-info of a Python tree. */
 export function scanPythonPackages(root) {
   const packages = [];
@@ -211,19 +260,18 @@ export function scanPythonPackages(root) {
     if (!/\.(dist|egg)-info$/.test(dir) || (name !== "METADATA" && name !== "PKG-INFO")) return;
     const meta = parseMetadata(readFileSync(file, "utf8"));
     const statements = [meta["license-expression"], meta.license, ...meta.classifiers];
-    const licenseFiles = [];
-    walk(dir, (f, n) => {
-      if (/^(LICEN[CS]E|COPYING|NOTICE)/i.test(n)) licenseFiles.push(f);
-    });
-    const titles = licenseFiles.map((f) => licenseTextTitle(readFileSync(f, "utf8")));
-    // LGPL-3.0 section 4(b) has the GPL text ship next to the LGPL one: that GPL
-    // file belongs to the LGPL license, it does not make the package GPL.
-    const lgplText = titles.includes("LGPL");
-    statements.push(...titles.filter((t) => !(lgplText && t === "GPL")));
+    const titles = licenseFiles(dir, meta.licenseFiles).map((f) =>
+      licenseTextTitle(readFileSync(f, "utf8")),
+    );
+    // LGPL-3.0 section 4(b) has the GPL-3.0 text ship next to the LGPL-3.0 one:
+    // that GPL file belongs to the LGPL license, it does not make the package GPL.
+    // LGPL-2.1 asks for no such file, so a GPL text next to it stays GPL.
+    const lgpl3Text = titles.includes("LGPL-3.0");
     packages.push({
       name: meta.name ?? path.basename(dir),
       version: meta.version ?? "",
       statements,
+      titles: titles.filter((t) => !(lgpl3Text && t === "GPL-3.0")),
     });
   });
   return packages;
@@ -232,7 +280,7 @@ export function scanPythonPackages(root) {
 function sharedLibraries(root) {
   const libraries = [];
   walk(root, (file, name) => {
-    if (isSharedLibrary(name) && !statSync(file).isSymbolicLink())
+    if (isSharedLibrary(name))
       libraries.push({ relative: path.relative(root, file).split(path.sep).join("/"), name });
   });
   return libraries;
@@ -245,13 +293,17 @@ function main() {
   let scanned = 0;
 
   const awsDir = path.join(BIN_DIR, "aws-dist");
+  const azDir = path.join(BIN_DIR, "az-dist");
+  if (manifest.aws && !existsSync(awsDir))
+    problems.push("aws is in the install manifest, but aws-dist is missing");
+  if (manifest.az && !existsSync(azDir))
+    problems.push("az is in the install manifest, but az-dist is missing");
   if (manifest.aws && existsSync(awsDir)) {
     const libs = sharedLibraries(awsDir);
     problems.push(...checkAwsLibraries(libs, pins));
     console.log(`aws-dist: ${libs.length} shared libraries checked`);
     scanned++;
   }
-  const azDir = path.join(BIN_DIR, "az-dist");
   if (manifest.az && existsSync(azDir)) {
     const packages = scanPythonPackages(azDir);
     problems.push(...checkAzPackages(packages, pins));
@@ -263,7 +315,8 @@ function main() {
     console.log(`az-dist: ${packages.length} Python packages checked`);
     scanned++;
   }
-  if (!scanned) console.log("no AWS or Azure CLI in this build; nothing to scan");
+  if (!scanned && !problems.length)
+    console.log("no AWS or Azure CLI in this build; nothing to scan");
   if (problems.length) {
     for (const p of problems) console.error(`::error::${p}`);
     process.exitCode = 1;
