@@ -64,6 +64,9 @@ Velero-based backup management:
 - Auto-refresh with page visibility gating
 - Velero profile detection (bundled CLI)
 
+Install Velero (Helm) installs chart `vmware-tanzu/velero` 12.2.5 (Velero 1.18.2), a fixed
+version. The form fields reach helm in a values file, exactly as typed.
+
 **Supported cloud providers for backup storage:**
 
 | Provider                 | Plugin                                    | Storage        | Snapshots       | Auth                                      |
