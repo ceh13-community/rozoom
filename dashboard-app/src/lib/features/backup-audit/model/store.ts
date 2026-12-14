@@ -571,7 +571,14 @@ export async function runBackupAudit(
       metadata: latest,
       source: options?.source ?? "auto",
     };
-    const nextHistory = [run, ...(currentState?.history ?? [])].slice(0, MAX_HISTORY);
+    // A row keeps the backup it saw at check time; a backup still running then would stay
+    // InProgress forever beside its own Completed state. Refresh rows whose backup is listed.
+    const freshById = new Map(metadata.map((item) => [item.id, item]));
+    const previousRuns = (currentState?.history ?? []).map((previous) => {
+      const fresh = previous.metadata ? freshById.get(previous.metadata.id) : undefined;
+      return fresh ? { ...previous, metadata: fresh } : previous;
+    });
+    const nextHistory = [run, ...previousRuns].slice(0, MAX_HISTORY);
 
     backupAuditState.update((state) => ({
       ...state,
