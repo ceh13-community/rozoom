@@ -60,6 +60,12 @@ function helmCall(sub: string): string[] {
   return call[1];
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- chart values are free-form JSON
+function writtenValues(): any {
+  expect(writeTextFile).toHaveBeenCalledTimes(1);
+  return JSON.parse(vi.mocked(writeTextFile).mock.calls[0][1] as string);
+}
+
 function valuesPathOf(args: string[]): string {
   const index = args.indexOf("--values");
   expect(index).toBeGreaterThan(-1);
@@ -157,7 +163,10 @@ describe("installVelero cloud credentials", () => {
       expect(path).toMatch(/^\/mock\/app\/data\/helm-values-[a-z0-9]+\.yaml$/);
       expect(writeTextFile).toHaveBeenCalledWith(path, expect.any(String), { mode: 0o600 });
       const written = vi.mocked(writeTextFile).mock.calls[0][1] as string;
-      expect(JSON.parse(written)).toEqual({ credentials: { secretContents: { cloud } } });
+      expect(JSON.parse(written).credentials).toEqual({
+        useSecret: true,
+        secretContents: { cloud },
+      });
 
       expect(remove).toHaveBeenCalledWith(path);
       expect(timeline).toEqual(["install closed", "values removed"]);
@@ -205,14 +214,41 @@ describe("installVelero cloud credentials", () => {
 
       await installVelero(clusterId, "velero", options);
 
-      const args = helmCall("install");
-      const at = args.indexOf("snapshotsEnabled=false");
-      expect(at).toBeGreaterThan(0);
-      // The chart schema types snapshotsEnabled as boolean: --set-string makes it "false" and
-      // helm refuses the install.
-      expect(args[at - 1]).toBe("--set");
+      // The chart schema types snapshotsEnabled as boolean: a string "false" fails the install.
+      expect(writtenValues().snapshotsEnabled).toBe(false);
+      expect(writtenValues().configuration.backupStorageLocation[0].config).toEqual({
+        region: options.region,
+        s3ForcePathStyle: "true",
+        s3Url: options.s3Url,
+        checksumAlgorithm: "",
+      });
     },
   );
+
+  it("passes form fields as typed, commas and backslashes included, and no --set at all", async () => {
+    mockHelm();
+
+    await installVelero(clusterId, "velero", {
+      ...CASES[1].options,
+      s3Url: "https://s3.example.com/a,snapshotsEnabled=true",
+      region: "eu\\central",
+    });
+
+    const args = helmCall("install");
+    expect(args).not.toContain("--set");
+    expect(args).not.toContain("--set-string");
+    const values = writtenValues();
+    const bsl = values.configuration.backupStorageLocation[0];
+    expect(bsl.config.s3Url).toBe("https://s3.example.com/a,snapshotsEnabled=true");
+    expect(bsl.config.region).toBe("eu\\central");
+    expect(values.snapshotsEnabled).toBe(false);
+    expect(Object.keys(values).sort()).toEqual([
+      "configuration",
+      "credentials",
+      "initContainers",
+      "snapshotsEnabled",
+    ]);
+  });
 
   it("installs and upgrades the pinned chart version", async () => {
     mockHelm({ code: 1, stderr: "Error: cannot re-use a name that is still in use" });
@@ -226,7 +262,7 @@ describe("installVelero cloud credentials", () => {
     }
   });
 
-  it("writes no values file without secret credentials (IRSA)", async () => {
+  it("puts the IRSA role on the service account without a credentials secret", async () => {
     mockHelm();
 
     const result = await installVelero(clusterId, "velero", {
@@ -234,7 +270,52 @@ describe("installVelero cloud credentials", () => {
       bucket: "backups",
       region: "eu-central-1",
       awsIamRoleArn: "arn:aws:iam::123456789012:role/velero",
+      forcePathStyle: false,
     });
+
+    expect(result).toEqual({ success: true });
+    const values = writtenValues();
+    expect(values.serviceAccount).toEqual({
+      server: {
+        annotations: { "eks.amazonaws.com/role-arn": "arn:aws:iam::123456789012:role/velero" },
+      },
+    });
+    expect(values.credentials).toEqual({ useSecret: false });
+    expect(values.initContainers[0].name).toBe("velero-plugin-for-aws");
+    expect(values.configuration.backupStorageLocation[0].config.s3ForcePathStyle).toBe("false");
+    expect(values.configuration.volumeSnapshotLocation).toEqual([
+      { name: "default", provider: "aws", config: { region: "eu-central-1" } },
+    ]);
+  });
+
+  it("sets the GKE workload identity annotation for a GCP service account", async () => {
+    mockHelm();
+    const gsa = "velero@my-prod-project.iam.gserviceaccount.com";
+
+    const result = await installVelero(clusterId, "velero", {
+      provider: "gcp",
+      bucket: "velero-gcs-bucket",
+      gcpServiceAccount: gsa,
+    });
+
+    expect(result.success).toBe(true);
+    const values = writtenValues();
+    expect(values.serviceAccount).toEqual({
+      server: { annotations: { "iam.gke.io/gcp-service-account": gsa } },
+    });
+    expect(values.configuration.backupStorageLocation[0]).toEqual({
+      name: "default",
+      provider: "gcp",
+      bucket: "velero-gcs-bucket",
+      config: { serviceAccount: gsa },
+    });
+    expect(values.credentials).toEqual({ useSecret: false });
+  });
+
+  it("writes no values file when there is no storage to configure", async () => {
+    mockHelm();
+
+    const result = await installVelero(clusterId, "velero");
 
     expect(result).toEqual({ success: true });
     expect(helmCall("install")).not.toContain("--values");

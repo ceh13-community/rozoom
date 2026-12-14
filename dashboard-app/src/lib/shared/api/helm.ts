@@ -421,6 +421,26 @@ export type HelmListedRelease = HelmRelease;
 export type HelmListedRepo = HelmRepo;
 export type HelmReleaseHistoryEntry = HelmHistoryEntry;
 export type VeleroCloudProvider = "aws" | "azure" | "gcp" | "do" | "hetzner";
+type VeleroLocation = {
+  name: string;
+  provider: string;
+  bucket?: string;
+  config?: Record<string, string>;
+};
+type VeleroChartValues = {
+  initContainers?: Array<{
+    name: string;
+    image: string;
+    volumeMounts: Array<{ mountPath: string; name: string }>;
+  }>;
+  configuration?: {
+    backupStorageLocation: VeleroLocation[];
+    volumeSnapshotLocation?: VeleroLocation[];
+  };
+  snapshotsEnabled?: boolean;
+  serviceAccount?: { server: { annotations: Record<string, string> } };
+  credentials?: { useSecret: boolean; secretContents?: { cloud: string } };
+};
 export type HelmReleaseLookup = {
   installed: boolean;
   release?: HelmListedRelease;
@@ -1641,8 +1661,7 @@ export async function installVelero(
   if (!repoResult.success) return repoResult;
 
   const kubeconfigPath = await getKubeconfigPath(clusterId);
-  const installArgs = [
-    "install",
+  const releaseArgs = [
     VELERO_RELEASE,
     VELERO_CHART,
     "--version",
@@ -1693,9 +1712,6 @@ export async function installVelero(
   const gcpCredentialsJson = options?.gcpCredentialsJson?.trim();
   const hasGcpStorageConfig = Boolean(bucket);
   const hasGcpSecretCredentials = Boolean(gcpCredentialsJson);
-  // Contents of the chart's cloud credentials Secret. Goes to helm in a values
-  // file, never as --set: argv is visible on screen, in Copy and in ps.
-  let cloudCredentials: string | null = null;
 
   if (provider === "do" && !hasDoStorageConfig) {
     return {
@@ -1736,188 +1752,126 @@ export async function installVelero(
     };
   }
 
+  // Chart values go to helm in one owner-only values file, never as --set: form fields keep
+  // commas and backslashes as typed (strvals splits --set on them), booleans stay booleans for
+  // the chart schema, and the credentials stay off argv (screen, Copy, ps).
+  const values: VeleroChartValues = {};
+  const pluginInitContainer = (name: string, image: string) => [
+    { name, image, volumeMounts: [{ mountPath: "/target", name: "plugins" }] },
+  ];
+  const withAnnotation = (key: string, value: string) => {
+    values.serviceAccount = { server: { annotations: { [key]: value } } };
+  };
+
   if (provider === "aws" || provider === "do" || provider === "hetzner") {
     if (hasAwsStorageConfig) {
-      installArgs.push(
-        "--set-string",
-        "initContainers[0].name=velero-plugin-for-aws",
-        "--set-string",
-        "initContainers[0].image=velero/velero-plugin-for-aws:v1.13.1",
-        "--set-string",
-        "initContainers[0].volumeMounts[0].mountPath=/target",
-        "--set-string",
-        "initContainers[0].volumeMounts[0].name=plugins",
-        "--set-string",
-        "configuration.backupStorageLocation[0].name=default",
-        "--set-string",
-        "configuration.backupStorageLocation[0].provider=aws",
-        "--set-string",
-        `configuration.backupStorageLocation[0].bucket=${bucket}`,
-        "--set-string",
-        `configuration.backupStorageLocation[0].config.region=${region}`,
-        "--set-string",
-        `configuration.backupStorageLocation[0].config.s3ForcePathStyle=${String(forcePathStyle)}`,
-        "--set",
-        `credentials.useSecret=${hasAwsSecretCredentials}`,
-      );
-
-      if (provider === "aws") {
-        installArgs.push(
-          "--set-string",
-          "configuration.volumeSnapshotLocation[0].name=default",
-          "--set-string",
-          "configuration.volumeSnapshotLocation[0].provider=aws",
-          "--set-string",
-          `configuration.volumeSnapshotLocation[0].config.region=${region}`,
-        );
-      } else {
-        // DO/Hetzner use S3-compatible object store with AWS plugin; disable cloud volume snapshots.
-        installArgs.push("--set", "snapshotsEnabled=false");
-      }
-
-      if (awsIamRoleArn) {
-        installArgs.push(
-          "--set-string",
-          `serviceAccount.server.annotations.eks\\.amazonaws\\.com/role-arn=${awsIamRoleArn}`,
-        );
-      }
-      if (hasAwsSecretCredentials) {
-        const cloudIni = [
-          "[default]",
-          `aws_access_key_id=${awsAccessKeyId}`,
-          `aws_secret_access_key=${awsSecretAccessKey}`,
-        ].join("\n");
-        installArgs.push("--set", "credentials.useSecret=true");
-        cloudCredentials = cloudIni;
-      }
-      if (s3Url) {
-        installArgs.push(
-          "--set-string",
-          `configuration.backupStorageLocation[0].config.s3Url=${s3Url}`,
-        );
-      }
+      const config: Record<string, string> = {
+        region: region ?? "",
+        // BackupStorageLocation config is a map of strings.
+        s3ForcePathStyle: String(forcePathStyle),
+      };
+      if (s3Url) config.s3Url = s3Url;
       if (provider === "do" || provider === "hetzner") {
         // S3-compatible providers don't support aws-chunked transfer encoding
         // introduced in aws-sdk-go-v2; disable CRC32 checksums.
-        installArgs.push(
-          "--set-string",
-          `configuration.backupStorageLocation[0].config.checksumAlgorithm=`,
-        );
+        config.checksumAlgorithm = "";
+      }
+      values.initContainers = pluginInitContainer(
+        "velero-plugin-for-aws",
+        "velero/velero-plugin-for-aws:v1.13.1",
+      );
+      values.configuration = {
+        backupStorageLocation: [{ name: "default", provider: "aws", bucket: bucket ?? "", config }],
+      };
+      if (provider === "aws") {
+        values.configuration.volumeSnapshotLocation = [
+          { name: "default", provider: "aws", config: { region: region ?? "" } },
+        ];
+      } else {
+        // DO/Hetzner use S3-compatible object store with AWS plugin; disable cloud volume snapshots.
+        values.snapshotsEnabled = false;
+      }
+      if (awsIamRoleArn) withAnnotation("eks.amazonaws.com/role-arn", awsIamRoleArn);
+      values.credentials = { useSecret: hasAwsSecretCredentials };
+      if (hasAwsSecretCredentials) {
+        values.credentials.secretContents = {
+          cloud: [
+            "[default]",
+            `aws_access_key_id=${awsAccessKeyId}`,
+            `aws_secret_access_key=${awsSecretAccessKey}`,
+          ].join("\n"),
+        };
       }
     }
   } else if (provider === "azure") {
     if (hasAzureStorageConfig) {
-      installArgs.push(
-        "--set-string",
-        "initContainers[0].name=velero-plugin-for-microsoft-azure",
-        "--set-string",
-        "initContainers[0].image=velero/velero-plugin-for-microsoft-azure:v1.13.0",
-        "--set-string",
-        "initContainers[0].volumeMounts[0].mountPath=/target",
-        "--set-string",
-        "initContainers[0].volumeMounts[0].name=plugins",
-        "--set-string",
-        "configuration.backupStorageLocation[0].name=default",
-        "--set-string",
-        "configuration.backupStorageLocation[0].provider=azure",
-        "--set-string",
-        `configuration.backupStorageLocation[0].bucket=${bucket}`,
-        "--set-string",
-        "configuration.backupStorageLocation[0].config.useAAD=true",
-        "--set-string",
-        `configuration.backupStorageLocation[0].config.resourceGroup=${azureResourceGroup}`,
-        "--set-string",
-        `configuration.backupStorageLocation[0].config.storageAccount=${azureStorageAccount}`,
-        "--set-string",
-        "configuration.volumeSnapshotLocation[0].name=default",
-        "--set-string",
-        "configuration.volumeSnapshotLocation[0].provider=azure",
-        "--set-string",
-        `configuration.volumeSnapshotLocation[0].config.resourceGroup=${azureResourceGroup}`,
-        "--set",
-        `credentials.useSecret=${hasAzureSecretCredentials}`,
-      );
-
+      const bslConfig: Record<string, string> = {
+        useAAD: "true",
+        resourceGroup: azureResourceGroup ?? "",
+        storageAccount: azureStorageAccount ?? "",
+      };
+      const vslConfig: Record<string, string> = { resourceGroup: azureResourceGroup ?? "" };
       if (azureSubscriptionId) {
-        installArgs.push(
-          "--set-string",
-          `configuration.backupStorageLocation[0].config.subscriptionId=${azureSubscriptionId}`,
-          "--set-string",
-          `configuration.volumeSnapshotLocation[0].config.subscriptionId=${azureSubscriptionId}`,
-        );
+        bslConfig.subscriptionId = azureSubscriptionId;
+        vslConfig.subscriptionId = azureSubscriptionId;
       }
-      if (azureStorageAccountUri) {
-        installArgs.push(
-          "--set-string",
-          `configuration.backupStorageLocation[0].config.storageAccountURI=${azureStorageAccountUri}`,
-        );
-      }
+      if (azureStorageAccountUri) bslConfig.storageAccountURI = azureStorageAccountUri;
+      values.initContainers = pluginInitContainer(
+        "velero-plugin-for-microsoft-azure",
+        "velero/velero-plugin-for-microsoft-azure:v1.13.0",
+      );
+      values.configuration = {
+        backupStorageLocation: [
+          { name: "default", provider: "azure", bucket: bucket ?? "", config: bslConfig },
+        ],
+        volumeSnapshotLocation: [{ name: "default", provider: "azure", config: vslConfig }],
+      };
+      values.credentials = { useSecret: hasAzureSecretCredentials };
       if (hasAzureSecretCredentials) {
-        const azureCreds = [
-          `AZURE_SUBSCRIPTION_ID=${azureSubscriptionId}`,
-          `AZURE_RESOURCE_GROUP=${azureResourceGroup}`,
-          `AZURE_CLOUD_NAME=${azureCloudName}`,
-          `AZURE_CLIENT_ID=${azureClientId}`,
-          `AZURE_CLIENT_SECRET=${azureClientSecret}`,
-          `AZURE_TENANT_ID=${azureTenantId}`,
-        ].join("\n");
-        cloudCredentials = azureCreds;
+        values.credentials.secretContents = {
+          cloud: [
+            `AZURE_SUBSCRIPTION_ID=${azureSubscriptionId}`,
+            `AZURE_RESOURCE_GROUP=${azureResourceGroup}`,
+            `AZURE_CLOUD_NAME=${azureCloudName}`,
+            `AZURE_CLIENT_ID=${azureClientId}`,
+            `AZURE_CLIENT_SECRET=${azureClientSecret}`,
+            `AZURE_TENANT_ID=${azureTenantId}`,
+          ].join("\n"),
+        };
       }
     }
   } else {
     if (hasGcpStorageConfig) {
-      installArgs.push(
-        "--set-string",
-        "initContainers[0].name=velero-plugin-for-gcp",
-        "--set-string",
-        "initContainers[0].image=velero/velero-plugin-for-gcp:v1.13.0",
-        "--set-string",
-        "initContainers[0].volumeMounts[0].mountPath=/target",
-        "--set-string",
-        "initContainers[0].volumeMounts[0].name=plugins",
-        "--set-string",
-        "configuration.backupStorageLocation[0].name=default",
-        "--set-string",
-        "configuration.backupStorageLocation[0].provider=gcp",
-        "--set-string",
-        `configuration.backupStorageLocation[0].bucket=${bucket}`,
-        "--set-string",
-        "configuration.volumeSnapshotLocation[0].name=default",
-        "--set-string",
-        "configuration.volumeSnapshotLocation[0].provider=gcp",
-        "--set",
-        `credentials.useSecret=${hasGcpSecretCredentials}`,
+      const bsl: VeleroLocation = { name: "default", provider: "gcp", bucket: bucket ?? "" };
+      if (gcpServiceAccount) bsl.config = { serviceAccount: gcpServiceAccount };
+      const vsl: VeleroLocation = { name: "default", provider: "gcp" };
+      if (gcpProject) vsl.config = { project: gcpProject };
+      values.initContainers = pluginInitContainer(
+        "velero-plugin-for-gcp",
+        "velero/velero-plugin-for-gcp:v1.13.0",
       );
-      if (gcpProject) {
-        installArgs.push(
-          "--set-string",
-          `configuration.volumeSnapshotLocation[0].config.project=${gcpProject}`,
-        );
-      }
-      if (gcpServiceAccount) {
-        installArgs.push(
-          "--set-string",
-          `configuration.backupStorageLocation[0].config.serviceAccount=${gcpServiceAccount}`,
-          "--set-string",
-          `serviceAccount.server.annotations.iam\\.gke\\.io/gcp-service-account=${gcpServiceAccount}`,
-        );
-      }
-      if (hasGcpSecretCredentials) {
-        cloudCredentials = gcpCredentialsJson ?? null;
+      values.configuration = { backupStorageLocation: [bsl], volumeSnapshotLocation: [vsl] };
+      if (gcpServiceAccount) withAnnotation("iam.gke.io/gcp-service-account", gcpServiceAccount);
+      values.credentials = { useSecret: hasGcpSecretCredentials };
+      if (hasGcpSecretCredentials && gcpCredentialsJson) {
+        values.credentials.secretContents = { cloud: gcpCredentialsJson };
       }
     }
   }
 
-  const credentialsFile = cloudCredentials
-    ? await writePrivateHelmValuesFile(
-        // JSON is valid YAML and quotes the multi-line ini / env / JSON contents safely.
-        JSON.stringify({ credentials: { secretContents: { cloud: cloudCredentials } } }),
-      )
-    : null;
-  if (credentialsFile) installArgs.push("--values", credentialsFile.path);
+  const valuesFile =
+    Object.keys(values).length > 0
+      ? // JSON is valid YAML and quotes every value, multi-line contents included.
+        await writePrivateHelmValuesFile(JSON.stringify(values))
+      : null;
+  const valuesArgs = valuesFile ? ["--values", valuesFile.path] : [];
 
   try {
-    const installResult = await runHelmCommand(installArgs, undefined, onOutput);
+    const installResult = await runHelmCommand(
+      ["install", ...releaseArgs, ...valuesArgs],
+      undefined,
+      onOutput,
+    );
 
     if (installResult.success) {
       return { success: true };
@@ -1928,34 +1882,14 @@ export async function installVelero(
       return { success: false, error: formatHelmError(installResult, "Helm install failed") };
     }
 
-    const upgradeArgs = [
-      "upgrade",
-      "--install",
-      VELERO_RELEASE,
-      VELERO_CHART,
-      "--version",
-      VELERO_CHART_VERSION,
-      "--namespace",
-      namespace,
-      "--create-namespace",
-      "--wait=watcher",
-      "--rollback-on-failure",
-      "--timeout",
-      "10m",
-      "--kubeconfig",
-      kubeconfigPath,
-    ];
-    const firstSetFlagIndex = installArgs.findIndex(
-      (arg) => arg === "--set" || arg === "--set-string" || arg === "--values",
-    );
-    upgradeArgs.push(
-      ...installArgs.slice(firstSetFlagIndex > -1 ? firstSetFlagIndex : installArgs.length),
-    );
-
     // await: the values file must outlive the upgrade, not just its start.
-    return await runHelm(upgradeArgs, undefined, onOutput);
+    return await runHelm(
+      ["upgrade", "--install", ...releaseArgs, ...valuesArgs],
+      undefined,
+      onOutput,
+    );
   } finally {
-    await credentialsFile?.cleanup();
+    await valuesFile?.cleanup();
   }
 }
 
