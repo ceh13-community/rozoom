@@ -51,8 +51,10 @@ export function sha256(buffer) {
   return createHash("sha256").update(buffer).digest("hex");
 }
 
+export const ARCHIVE_PATTERN = "rozoom-<version>-third-party-sources.tar.gz";
+
 export function archiveName(appVersion) {
-  return `rozoom-${appVersion}-third-party-sources.tar.gz`;
+  return ARCHIVE_PATTERN.replace("<version>", appVersion);
 }
 
 function bareVersion(version) {

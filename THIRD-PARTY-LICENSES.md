@@ -2683,13 +2683,13 @@ SOFTWARE.
 
 ## GPL and LGPL components
 
-The complete corresponding source of the GPL components is attached to the release as [rozoom-0.26.9-third-party-sources.tar.gz](https://github.com/ceh13-community/rozoom/releases/download/app-v0.26.9/rozoom-0.26.9-third-party-sources.tar.gz): doggo at its release commit with every Go module linked into the binary, and GNU readline as the source package of the exact build the AWS CLI carries. The LGPL packages of the Azure CLI are Python source files and ship as source inside the distribution. The texts of the GNU GPL and LGPL are under License texts.
+The complete corresponding source of the GPL components is attached to every [release](https://github.com/ceh13-community/rozoom/releases) as `rozoom-<version>-third-party-sources.tar.gz`: doggo at its release commit with every Go module linked into the binary, and GNU readline as the source package of the exact build the AWS CLI carries. The LGPL packages of the Azure CLI are Python source files and ship as source inside the distribution. The texts of the GNU GPL and LGPL are under License texts.
 
 Components inside the bundled distributions:
 
 | Component | Version | Inside | License | Source |
 | --- | --- | --- | --- | --- |
-| GNU readline | 6.2-11.el7 | AWS CLI v2 | GPL-3.0-or-later | [source archive](https://github.com/ceh13-community/rozoom/releases/download/app-v0.26.9/rozoom-0.26.9-third-party-sources.tar.gz) |
+| GNU readline | 6.2-11.el7 | AWS CLI v2 | GPL-3.0-or-later | source archive of the release |
 | chardet | 5.2.0 | Azure CLI | LGPL-2.1-or-later | Python source inside the distribution |
 | paramiko | 5.0.0 | Azure CLI | LGPL-2.1-or-later | Python source inside the distribution |
 | scp | 0.13.2 | Azure CLI | LGPL-2.1-or-later | Python source inside the distribution |
