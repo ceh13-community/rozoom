@@ -678,6 +678,8 @@ describe("helm api", () => {
         "install",
         "velero",
         "vmware-tanzu/velero",
+        "--version",
+        "12.2.5",
         "--namespace",
         "velero-system",
         "--create-namespace",

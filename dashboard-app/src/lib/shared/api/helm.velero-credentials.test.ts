@@ -214,6 +214,18 @@ describe("installVelero cloud credentials", () => {
     },
   );
 
+  it("installs and upgrades the pinned chart version", async () => {
+    mockHelm({ code: 1, stderr: "Error: cannot re-use a name that is still in use" });
+
+    await installVelero(clusterId, "velero", CASES[0].options);
+
+    for (const args of [helmCall("install"), helmCall("upgrade")]) {
+      const at = args.indexOf("--version");
+      expect(at).toBeGreaterThan(-1);
+      expect(args[at + 1]).toBe("12.2.5");
+    }
+  });
+
   it("writes no values file without secret credentials (IRSA)", async () => {
     mockHelm();
 

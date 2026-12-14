@@ -36,6 +36,9 @@ const PLUTO_RELEASE = "pluto";
 const VELERO_REPO_NAME = "vmware-tanzu";
 const VELERO_REPO_URL = "https://vmware-tanzu.github.io/helm-charts";
 const VELERO_CHART = `${VELERO_REPO_NAME}/velero`;
+// Pinned: an unpinned install takes the newest chart, and a schema change there broke installs
+// in the field. Move it on purpose, after a live install of the new version.
+const VELERO_CHART_VERSION = "12.2.5";
 const VELERO_RELEASE = "velero";
 const VELERO_NAMESPACE = "velero";
 const PROM_STACK_RELEASE = "kube-prometheus-stack";
@@ -1642,6 +1645,8 @@ export async function installVelero(
     "install",
     VELERO_RELEASE,
     VELERO_CHART,
+    "--version",
+    VELERO_CHART_VERSION,
     "--namespace",
     namespace,
     "--create-namespace",
@@ -1928,6 +1933,8 @@ export async function installVelero(
       "--install",
       VELERO_RELEASE,
       VELERO_CHART,
+      "--version",
+      VELERO_CHART_VERSION,
       "--namespace",
       namespace,
       "--create-namespace",
