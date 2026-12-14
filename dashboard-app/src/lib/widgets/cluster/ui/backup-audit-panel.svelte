@@ -268,7 +268,6 @@
     return match?.[1] ?? "unknown";
   }
 
-
   async function loadVeleroProfile() {
     const profile = await readVeleroInstallProfile(clusterId);
     veleroNamespaceDraft = profile.namespace || "velero";
@@ -775,6 +774,21 @@
     policyFormInitialized = true;
   });
 
+  // Velero is looked up once per opened cluster even with monitoring off; otherwise the
+  // page says Not installed and offers Install while Velero is there. Not reactive on purpose.
+  let veleroCheckedForCluster: string | null = null;
+  const monitoringRuns = $derived(backupPolicyEnabled && autoDiagnosticsEnabled && pageVisible);
+
+  $effect(() => {
+    if (!clusterId || !isPrefsLoaded || offline) return;
+    // While monitoring runs, the effect below refreshes Velero.
+    if (monitoringRuns) return;
+    if (veleroCheckedForCluster === clusterId) return;
+    veleroCheckedForCluster = clusterId;
+    void loadVeleroProfile();
+    void refreshVeleroStatus();
+  });
+
   $effect(() => {
     if (!clusterId) return;
     if (!isPrefsLoaded) return;
@@ -807,6 +821,7 @@
     }
 
     startBackupAuditPolling(clusterId);
+    veleroCheckedForCluster = clusterId;
     void loadVeleroProfile();
     void refreshVeleroStatus();
 
