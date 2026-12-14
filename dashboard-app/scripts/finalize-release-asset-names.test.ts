@@ -89,6 +89,8 @@ const slimAssets = [
   "ROZOOM_1.0.0_x64_slim_en-US.msi",
   "latest.json",
   "latest-slim.json",
+  "rozoom-1.0.0-third-party-sources.tar.gz",
+  "rozoom-1.0.0-third-party-sources.tar.gz.sha256",
 ];
 
 describe("finalize-release-asset-names.sh", () => {
@@ -103,6 +105,33 @@ describe("finalize-release-asset-names.sh", () => {
       expect(finalNames).toContain(fullOffline(name));
       expect(latest).toContain(fullOffline(name));
     }
+  });
+
+  it("leaves the source archive named as it is", () => {
+    const assets = [...Object.values(FULL), ...slimAssets].map((name, index) => ({
+      id: index + 1,
+      name,
+    }));
+    const { output, finalNames } = runFinalize(assets);
+    expect(finalNames).toContain("rozoom-1.0.0-third-party-sources.tar.gz");
+    expect(finalNames).toContain("rozoom-1.0.0-third-party-sources.tar.gz.sha256");
+    expect(output).not.toContain("matches no naming rule");
+    expect(output).toContain("OK: rozoom-1.0.0-third-party-sources.tar.gz is attached");
+  });
+
+  it("fails the release when the source archive is missing", () => {
+    const assets = [...Object.values(FULL), ...slimAssets]
+      .filter((name) => name !== "rozoom-1.0.0-third-party-sources.tar.gz")
+      .map((name, index) => ({ id: index + 1, name }));
+    let failure = "";
+    try {
+      runFinalize(assets);
+    } catch (error) {
+      failure = String((error as { stderr?: string }).stderr ?? error);
+    }
+    expect(failure).toContain(
+      "release app-v1.0.0 has no rozoom-1.0.0-third-party-sources.tar.gz: the GPL components would ship without their source",
+    );
   });
 
   it("replaces the previous run's _full-offline assets in a reused draft", () => {

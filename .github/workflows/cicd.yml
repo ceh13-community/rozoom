@@ -339,6 +339,30 @@ jobs:
         working-directory: ./dashboard-app
         run: pnpm run licenses:write
 
+      # The AWS and Azure CLI follow upstream "latest", so their contents change
+      # without a change here. A GPL or LGPL part that third-party/sources.json
+      # does not account for would ship without its source or license text.
+      - name: Gate GPL and LGPL components of the bundled tools
+        working-directory: ./dashboard-app
+        run: node ./scripts/third-party-inventory.mjs
+
+      - name: Setup Go for the third-party source archive
+        if: runner.os == 'Linux'
+        uses: actions/setup-go@v5
+        with:
+          # Pinned with the doggo source pin (third-party/sources.json "go"): vendor/modules.txt
+          # may differ between Go versions, and doggo's go.mod sets the minimum.
+          go-version: "1.26.x"
+          cache: false
+
+      # Corresponding source of the GPL components (doggo with vendor/, the
+      # readline source RPM), built from pinned inputs only. No token in this
+      # step; the upload to the draft is a separate step after the build.
+      - name: Build third-party source archive
+        if: runner.os == 'Linux'
+        working-directory: ./dashboard-app
+        run: node ./scripts/third-party-sources.mjs --out "$RUNNER_TEMP/third-party-sources"
+
       - name: Sanitize version for MSI compatibility
         if: runner.os == 'Windows'
         shell: bash
@@ -415,6 +439,23 @@ jobs:
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+
+      # Delete, then upload: --clobber can leave the public download URL at 404,
+      # and a second run into the same draft finds the previous archive there.
+      - name: Attach third-party source archive to the draft release
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: app-v${{ env.APP_VERSION }}
+        run: |
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/third-party-sources/*)
+          [[ ${#files[@]} -eq 2 ]] || { echo "::error::expected the archive and its .sha256, found ${#files[@]} files" >&2; exit 1; }
+          for f in "${files[@]}"; do
+            gh release delete-asset "$TAG" "$(basename "$f")" -y 2>/dev/null || true
+            gh release upload "$TAG" "$f"
+          done
 
       # Release gate: the installer carries THIRD-PARTY-LICENSES.md and that
       # copy names the bundled kubectl and helm versions.

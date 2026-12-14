@@ -40,6 +40,7 @@ full_offline_name() {
   case "$n" in
     latest*.json) return 0 ;;
     *_slim*|*_full-offline*) return 0 ;;
+    *-third-party-sources.tar.gz|*-third-party-sources.tar.gz.sha256) return 0 ;;
   esac
   if [[ "$n" == *.sig ]]; then base="${n%.sig}"; sig=".sig"; else base="$n"; fi
   local out=""
@@ -141,4 +142,16 @@ verify_manifest() {
 
 verify_manifest "latest.json" "_full-offline"
 verify_manifest "latest-slim.json" "_slim"
+
+# 4. The full bundle carries GPL components (doggo, readline inside the AWS CLI);
+#    their corresponding source ships with the release (third-party-sources.mjs,
+#    attached by the Linux full build). No archive, no release.
+sources="rozoom-${TAG#app-v}-third-party-sources.tar.gz"
+for asset in "$sources" "$sources.sha256"; do
+  if ! grep -qxF "$asset" "$tmp/final-assets.txt"; then
+    echo "::error::release $TAG has no $asset: the GPL components would ship without their source" >&2
+    exit 1
+  fi
+done
+echo "OK: $sources is attached"
 echo "release $TAG finalized"

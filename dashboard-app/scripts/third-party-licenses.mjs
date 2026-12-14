@@ -34,6 +34,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ARCHIVE_PATTERN, PINS_FILE } from "./third-party-sources.mjs";
 
 // Not URL.pathname: on Windows that is "/D:/a/..." and path.resolve turns it
 // into a path on the wrong drive.
@@ -47,6 +48,7 @@ const MANIFEST = path.join(APP_DIR, "static", "binaries", "install-manifest.json
 const TOOLS_TABLE = path.join(REPO_DIR, "third-party", "tools.json");
 const TOOLS_DIR = path.join(REPO_DIR, "third-party", "tools");
 const SPDX_DIR = path.join(REPO_DIR, "third-party", "spdx");
+const RELEASES = "https://github.com/ceh13-community/rozoom/releases";
 const CARGO_START = "<!-- cargo:start -->";
 const CARGO_END = "<!-- cargo:end -->";
 
@@ -209,6 +211,42 @@ function toolsSection(strict) {
   );
 }
 
+/**
+ * GPL and LGPL parts that the bundled tools carry inside themselves
+ * (third-party/sources.json, "embedded"), with doggo, and where their source is.
+ * Only the components of tools this build actually bundles are listed. The text
+ * names no app version, so a version bump does not change the committed file.
+ * @returns {{ text: string, licenses: string[] }}
+ */
+function embeddedSection(manifest) {
+  const tools = readJson(TOOLS_TABLE).tools;
+  const shipped = (readJson(PINS_FILE).embedded ?? []).filter((c) => manifest[c.in]);
+  if (!manifest.doggo && !shipped.length) return { text: "", licenses: [] };
+  const rows = shipped.map((c) => [
+    c.name,
+    c.version,
+    tools[c.in]?.name ?? c.in,
+    c.license,
+    c.source === "archive"
+      ? "source archive of the release"
+      : "Python source inside the distribution",
+  ]);
+  const licenses = shipped.map((c) => c.license);
+  // LGPL-3.0 section 4(b): the combined work comes with the GNU GPL text too.
+  if (licenses.some((l) => l.startsWith("LGPL-3.0"))) licenses.push("GPL-3.0-or-later");
+  const text =
+    "## GPL and LGPL components\n\n" +
+    `The complete corresponding source of the GPL components is attached to every [release](${RELEASES}) as \`${ARCHIVE_PATTERN}\`: ` +
+    "doggo at its release commit with every Go module linked into the binary, and GNU readline as the source package of the exact build the AWS CLI carries. " +
+    "The LGPL packages of the Azure CLI are Python source files and ship as source inside the distribution. " +
+    "The texts of the GNU GPL and LGPL are under License texts.\n\n" +
+    (rows.length
+      ? "Components inside the bundled distributions:\n\n" +
+        table(["Component", "Version", "Inside", "License", "Source"], rows)
+      : "");
+  return { text, licenses };
+}
+
 /* -------------------------------------------------------------------------- */
 /* npm                                                                         */
 /* -------------------------------------------------------------------------- */
@@ -335,7 +373,7 @@ function spdxSection(expressions) {
   }
   let out =
     "## License texts\n\n" +
-    "Standard texts of the licenses named in the package and crate tables above, by SPDX identifier. " +
+    "Standard texts of the licenses named in the component, package and crate tables above, by SPDX identifier. " +
     "The copyright holders are the ones named in each table row.\n\n";
   for (const id of sorted) {
     out += `### ${id}\n\n${fence(readFileSync(path.join(SPDX_DIR, `${id}.txt`), "utf8"))}\n`;
@@ -350,8 +388,13 @@ function spdxSection(expressions) {
 function generate({ skipCargo, existing, strict }) {
   const packages = npmPackages();
   const cargo = skipCargo ? carriedCargoSection(existing) : cargoSection(cargoCrates());
-  const expressions = [...packages.map((p) => p.license), ...licensesInTable(cargo)];
   const manifest = readJson(MANIFEST).tools ?? {};
+  const embedded = embeddedSection(manifest);
+  const expressions = [
+    ...packages.map((p) => p.license),
+    ...licensesInTable(cargo),
+    ...embedded.licenses,
+  ];
   const snapshot = Object.values(manifest)
     .map((t) => t.updatedAt ?? "")
     .sort()
@@ -367,6 +410,7 @@ function generate({ skipCargo, existing, strict }) {
     "the release build regenerates this file after downloading the binaries, so the copy inside the installer names the bundled versions.\n\n" +
     toolsSection(strict) +
     "\n" +
+    (embedded.text ? embedded.text + "\n" : "") +
     npmSection(packages) +
     "\n" +
     cargo +

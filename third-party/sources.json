@@ -1,0 +1,80 @@
+{
+  "$comment": "Pinned corresponding source for the GPL parts of the full bundle. Read by dashboard-app/scripts/third-party-sources.mjs, which builds the source archive attached to every release. A pin that no longer matches the bundled binary fails the release: update the pin together with the binary.",
+  "doggo": {
+    "license": "GPL-3.0-only",
+    "version": "1.1.7",
+    "repository": "https://github.com/mr-karan/doggo",
+    "tag": "v1.1.7",
+    "commit": "b400c464b445c79805a9987475f862357ce7f49d",
+    "go": "1.26"
+  },
+  "readline": {
+    "license": "GPL-3.0-or-later",
+    "usedBy": "aws",
+    "library": "libreadline.so.6",
+    "librarySha256": "2c5f7b8d6d8a257f08a05f931d6f2c0806dacb368755083f203149ea45222140",
+    "package": "readline-6.2-11.el7.src.rpm",
+    "url": "https://vault.centos.org/7.9.2009/os/Source/SPackages/readline-6.2-11.el7.src.rpm",
+    "sha256": "9678eb2f67b1784e5fba3ed0d59cba3ce6f3a3936936dfae956f7aed44b4cbf0",
+    "note": "The AWS CLI distribution carries the CentOS 7 build of GNU readline 6.2 (byte-identical to libreadline.so.6.2 from readline-6.2-11.el7.x86_64.rpm). Its corresponding source is that source RPM, which applies Red Hat patches on top of GNU readline 6.2."
+  },
+  "embedded": [
+    {
+      "in": "aws",
+      "name": "GNU readline",
+      "version": "6.2-11.el7",
+      "license": "GPL-3.0-or-later",
+      "source": "archive",
+      "path": "aws-dist/libreadline.so.6"
+    },
+    {
+      "in": "az",
+      "name": "chardet",
+      "version": "5.2.0",
+      "license": "LGPL-2.1-or-later",
+      "source": "python"
+    },
+    {
+      "in": "az",
+      "name": "paramiko",
+      "version": "5.0.0",
+      "license": "LGPL-2.1-or-later",
+      "source": "python"
+    },
+    {
+      "in": "az",
+      "name": "scp",
+      "version": "0.13.2",
+      "license": "LGPL-2.1-or-later",
+      "source": "python"
+    },
+    {
+      "in": "az",
+      "name": "PyGithub",
+      "version": "1.55",
+      "license": "LGPL-3.0-or-later",
+      "source": "python"
+    },
+    {
+      "in": "az",
+      "name": "autocommand",
+      "version": "2.2.2",
+      "license": "LGPL-3.0-or-later",
+      "source": "python",
+      "path": "vendored in setuptools"
+    }
+  ],
+  "awsNativeLibraries": {
+    "libbz2.so.1.0": "bzip2-1.0.6",
+    "libffi.so.*": "MIT",
+    "liblzma.so.5": "0BSD OR public domain (xz)",
+    "libpython3.*.so.1.0": "Python-2.0",
+    "libreadline.so.6": "GPL-3.0-or-later",
+    "libsqlite3.so*": "blessing (public domain)",
+    "libtinfo.so.5": "X11 (ncurses)",
+    "libuuid.so.1": "BSD-3-Clause (util-linux libuuid)",
+    "libz.so.1": "Zlib"
+  },
+  "awsExtensionModules": ["_awscrt", "_ruamel_yaml"],
+  "azReviewed": {}
+}

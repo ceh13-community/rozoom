@@ -43,7 +43,7 @@
       "license": "Apache-2.0",
       "variants": ["full"],
       "bundledAs": "resources/binaries/aws-dist",
-      "note": "Shipped as the upstream self-contained distribution. It embeds a Python runtime and Python packages; each package keeps its own license file inside the aws-dist directory."
+      "note": "Shipped as the upstream self-contained distribution. It embeds a Python runtime and Python packages; each package keeps its own license file inside the aws-dist directory. It also carries GNU readline (GPL-3.0-or-later), whose source is in the source archive of the release (see GPL and LGPL components)."
     },
     "kustomize": {
       "name": "Kustomize",
@@ -111,7 +111,7 @@
       "sourceUrl": "https://github.com/mr-karan/doggo/tree/{version}",
       "license": "GPL-3.0-only",
       "variants": ["full"],
-      "note": "Distributed unmodified as a separate executable; the app runs it as a subprocess. The complete corresponding source is at the source URL above."
+      "note": "Distributed unmodified as a separate executable; the app runs it as a subprocess. The complete corresponding source, with every Go module linked into the binary, is in the source archive of the release (see GPL and LGPL components)."
     },
     "grpcurl": {
       "name": "grpcurl",
