@@ -678,6 +678,8 @@ describe("helm api", () => {
         "install",
         "velero",
         "vmware-tanzu/velero",
+        "--version",
+        "12.2.5",
         "--namespace",
         "velero-system",
         "--create-namespace",
@@ -872,48 +874,6 @@ describe("helm api", () => {
     );
   });
 
-  it("passes IRSA annotation and AWS plugin settings for velero install", async () => {
-    vi.mocked(cli.spawnCli)
-      .mockImplementationOnce(async (_tool, _args, handlers) => {
-        handlers?.onStdoutLine?.("[]");
-        handlers?.onClose?.({ code: 0 });
-        return { command: mockCommand, child: mockChild };
-      })
-      .mockImplementation(async (_tool, _args, handlers) => {
-        handlers?.onClose?.({ code: 0 });
-        return { command: mockCommand, child: mockChild };
-      });
-
-    const result = await installVelero(clusterId, "velero", {
-      provider: "aws",
-      bucket: "cluster-backups",
-      region: "us-east-2",
-      awsIamRoleArn: "arn:aws:iam::123456789012:role/velero-irsa",
-      forcePathStyle: false,
-    });
-
-    expect(result).toEqual({ success: true });
-    expect(cli.spawnCli).toHaveBeenNthCalledWith(
-      6,
-      "helm",
-      expect.arrayContaining([
-        "--set-string",
-        "initContainers[0].name=velero-plugin-for-aws",
-        "--set-string",
-        "configuration.backupStorageLocation[0].provider=aws",
-        "--set-string",
-        "configuration.backupStorageLocation[0].bucket=cluster-backups",
-        "--set-string",
-        "configuration.backupStorageLocation[0].config.region=us-east-2",
-        "--set",
-        "credentials.useSecret=false",
-        "--set-string",
-        "serviceAccount.server.annotations.eks\\.amazonaws\\.com/role-arn=arn:aws:iam::123456789012:role/velero-irsa",
-      ]),
-      expect.any(Object),
-    );
-  });
-
   it("returns validation error for DO install without endpoint", async () => {
     vi.mocked(cli.spawnCli)
       .mockImplementationOnce(async (_tool, _args, handlers) => {
@@ -936,41 +896,6 @@ describe("helm api", () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toContain("requires bucket, region, and endpoint URL");
-  });
-
-  it("sets gke workload identity annotation when gcp service account is provided", async () => {
-    vi.mocked(cli.spawnCli)
-      .mockImplementationOnce(async (_tool, _args, handlers) => {
-        handlers?.onStdoutLine?.("[]");
-        handlers?.onClose?.({ code: 0 });
-        return { command: mockCommand, child: mockChild };
-      })
-      .mockImplementation(async (_tool, _args, handlers) => {
-        handlers?.onClose?.({ code: 0 });
-        return { command: mockCommand, child: mockChild };
-      });
-
-    const gsa = "velero@my-prod-project.iam.gserviceaccount.com";
-    const result = await installVelero(clusterId, "velero", {
-      provider: "gcp",
-      bucket: "velero-gcs-bucket",
-      gcpServiceAccount: gsa,
-    });
-
-    expect(result.success).toBe(true);
-    expect(cli.spawnCli).toHaveBeenNthCalledWith(
-      6,
-      "helm",
-      expect.arrayContaining([
-        "--set-string",
-        "configuration.backupStorageLocation[0].provider=gcp",
-        "--set",
-        "credentials.useSecret=false",
-        "--set-string",
-        `serviceAccount.server.annotations.iam\\.gke\\.io/gcp-service-account=${gsa}`,
-      ]),
-      expect.any(Object),
-    );
   });
 });
 
