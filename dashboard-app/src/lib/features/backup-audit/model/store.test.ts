@@ -121,6 +121,84 @@ describe("backup audit store", () => {
     expect(run?.metadata?.includedNamespaces).toEqual(["default", "kube-system"]);
   });
 
+  it("marks an older row failed when its backup ends PartiallyFailed", async () => {
+    const backup = (status: Record<string, string>) => ({
+      code: 0,
+      stdout: JSON.stringify({
+        items: [
+          {
+            metadata: { uid: "u-1", name: "b-1", creationTimestamp: "2026-02-16T11:59:00Z" },
+            spec: { storageLocation: "default" },
+            status,
+          },
+        ],
+      }),
+      stderr: "",
+    });
+
+    vi.mocked(execCli).mockResolvedValueOnce(backup({ phase: "InProgress" }));
+    await runBackupAudit("cluster-a", { force: true, source: "manual" });
+    expect(get(backupAuditState)["cluster-a"]?.history[0]?.status).toBe("ok");
+
+    vi.setSystemTime(new Date("2026-02-16T12:05:00Z"));
+    vi.mocked(execCli).mockResolvedValueOnce(
+      backup({ phase: "PartiallyFailed", completionTimestamp: "2026-02-16T12:02:00Z" }),
+    );
+    await runBackupAudit("cluster-a", { force: true, source: "manual" });
+
+    const history = get(backupAuditState)["cluster-a"]?.history ?? [];
+    expect(history.map((run) => [run.metadata?.phase, run.status])).toEqual([
+      ["PartiallyFailed", "failed"],
+      ["PartiallyFailed", "failed"],
+    ]);
+  });
+
+  it("brings older rows up to date when their backup has moved on", async () => {
+    const veleroList = (items: unknown[]) => ({
+      code: 0,
+      stdout: JSON.stringify({ items }),
+      stderr: "",
+    });
+    const full = (status: Record<string, string>) => ({
+      metadata: { uid: "u-full", name: "full-1", creationTimestamp: "2026-02-16T12:00:00Z" },
+      spec: { storageLocation: "default" },
+      status,
+    });
+    const scoped = {
+      metadata: { uid: "u-ns", name: "ns-1", creationTimestamp: "2026-02-16T12:03:00Z" },
+      spec: { storageLocation: "default", includedNamespaces: ["app"] },
+      status: { phase: "Completed", completionTimestamp: "2026-02-16T12:04:00Z" },
+    };
+
+    vi.mocked(execCli).mockResolvedValueOnce(veleroList([full({ phase: "InProgress" })]));
+    await runBackupAudit("cluster-a", { force: true, source: "manual" });
+
+    vi.setSystemTime(new Date("2026-02-16T12:05:00Z"));
+    vi.mocked(execCli).mockResolvedValueOnce(
+      veleroList([
+        full({ phase: "Completed", completionTimestamp: "2026-02-16T12:02:00Z" }),
+        scoped,
+      ]),
+    );
+    await runBackupAudit("cluster-a", { force: true, source: "manual" });
+
+    const history = get(backupAuditState)["cluster-a"]?.history ?? [];
+    expect(history.map((run) => [run.metadata?.name, run.metadata?.phase])).toEqual([
+      ["ns-1", "Completed"],
+      ["full-1", "Completed"],
+    ]);
+    expect(history[1]?.metadata?.completedAt).toBe("2026-02-16T12:02:00.000Z");
+    expect(history[1]?.runAt).toBe("2026-02-16T12:00:00.000Z");
+
+    // A backup that is gone from Velero keeps the row as it was last seen.
+    vi.setSystemTime(new Date("2026-02-16T12:10:00Z"));
+    vi.mocked(execCli).mockResolvedValueOnce(veleroList([scoped]));
+    await runBackupAudit("cluster-a", { force: true, source: "manual" });
+    const after = get(backupAuditState)["cluster-a"]?.history ?? [];
+    expect(after[2]?.metadata?.name).toBe("full-1");
+    expect(after[2]?.metadata?.phase).toBe("Completed");
+  });
+
   it("falls back to velero crd when velero binary is unavailable", async () => {
     vi.mocked(execCli).mockResolvedValueOnce({
       code: 1,
