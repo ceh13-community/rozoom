@@ -62,5 +62,18 @@
       "source": "python",
       "path": "vendored in setuptools"
     }
-  ]
+  ],
+  "awsNativeLibraries": {
+    "libbz2.so.1.0": "bzip2-1.0.6",
+    "libffi.so.*": "MIT",
+    "liblzma.so.5": "0BSD OR public domain (xz)",
+    "libpython3.*.so.1.0": "Python-2.0",
+    "libreadline.so.6": "GPL-3.0-or-later",
+    "libsqlite3.so*": "blessing (public domain)",
+    "libtinfo.so.5": "X11 (ncurses)",
+    "libuuid.so.1": "BSD-3-Clause (util-linux libuuid)",
+    "libz.so.1": "Zlib"
+  },
+  "awsExtensionModules": ["_awscrt", "_ruamel_yaml"],
+  "azReviewed": {}
 }
