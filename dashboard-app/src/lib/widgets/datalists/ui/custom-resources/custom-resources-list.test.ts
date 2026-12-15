@@ -26,6 +26,7 @@ vi.mock("$features/namespace-management", async (importOriginal) => {
 
 describe("custom resources list", () => {
   beforeEach(() => {
+    window.localStorage.clear();
     fetchNamespacedSnapshotItems.mockReset();
     kubectlRawArgsFront.mockReset();
     kubectlRawArgsFront.mockResolvedValue({
@@ -257,6 +258,81 @@ describe("custom resources list", () => {
 
     await waitFor(() => {
       expect(view.getByText("v2")).toBeInTheDocument();
+    });
+  });
+
+  describe("instances sorted problems first", () => {
+    const widgetsCrd = {
+      metadata: { name: "widgets.example.com", uid: "crd-1" },
+      spec: {
+        group: "example.com",
+        scope: "Namespaced",
+        names: { plural: "widgets" },
+        versions: [{ name: "v1", storage: true, served: true }],
+      },
+    };
+    const instance = (name: string, status: Record<string, unknown>) => ({
+      apiVersion: "example.com/v1",
+      kind: "Widget",
+      metadata: { name, namespace: "apps", uid: `widget-${name}` },
+      status,
+    });
+
+    async function openInstances() {
+      fetchNamespacedSnapshotItems.mockResolvedValue([
+        instance("alpha", { phase: "Ready" }),
+        instance("broken", { conditions: [{ type: "Ready", status: "False" }] }),
+        instance("waiting", { phase: "Pending" }),
+      ]);
+      const view = render(CustomResourcesList, {
+        props: {
+          data: {
+            title: "Custom Resource Definitions - Cluster: minikube",
+            slug: "minikube",
+            workload: "customresourcedefinitions",
+            sort_field: null,
+            workloadKey: "customresourcedefinitions",
+            items: [widgetsCrd],
+          },
+        },
+      });
+      await fireEvent.click(view.getByText("widgets.example.com"));
+      await fireEvent.click(view.getByLabelText("Browse custom resource instances"));
+      await view.findByText("broken");
+      return view;
+    }
+
+    function instanceOrder(container: HTMLElement) {
+      return ["alpha", "broken", "waiting"]
+        .map((name) => ({
+          name,
+          top: [...container.querySelectorAll("div")].findIndex(
+            (element) => element.textContent?.trim() === name,
+          ),
+        }))
+        .sort((left, right) => left.top - right.top)
+        .map((entry) => entry.name);
+    }
+
+    it("lists a failing instance first, then a waiting one", async () => {
+      const { container, queryByText } = await openInstances();
+      expect(instanceOrder(container)).toEqual(["broken", "waiting", "alpha"]);
+      expect(queryByText("Default sort")).not.toBeInTheDocument();
+    });
+
+    it("keeps a picked sort for the next visit, and Default sort brings problems back", async () => {
+      const first = await openInstances();
+      await fireEvent.click(first.getAllByText("Name")[1]);
+      expect(instanceOrder(first.container)).toEqual(["alpha", "broken", "waiting"]);
+      first.unmount();
+
+      const second = await openInstances();
+      expect(instanceOrder(second.container)).toEqual(["alpha", "broken", "waiting"]);
+      await fireEvent.click(second.getByText("Default sort"));
+      expect(instanceOrder(second.container)).toEqual(["broken", "waiting", "alpha"]);
+      expect(window.localStorage.getItem("dashboard.table-sort.v1:customresource-instances")).toBe(
+        null,
+      );
     });
   });
 });
