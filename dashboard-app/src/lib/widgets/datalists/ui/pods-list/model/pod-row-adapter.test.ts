@@ -32,6 +32,8 @@ describe("pod row adapter", () => {
       age: "5m",
       ageSeconds: expect.any(Number),
       startedAt: "2026-03-08T10:00:00.000Z",
+      // Running with a container not ready (80), one waiting (90), 3 restarts (3 x 35).
+      problemScore: 275,
       name: "api-0",
       namespace: "prod",
       node: "node-a",

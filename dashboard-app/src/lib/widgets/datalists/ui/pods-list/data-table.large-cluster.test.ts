@@ -31,6 +31,7 @@ function buildLargeClusterRows(): PodListRow[] {
     status: "Running",
     readyContainers: 1,
     totalContainers: 1,
+    problemScore: 0,
     restarts: 0,
     node: `node-${index % 3}`,
     age: "5m",
@@ -168,7 +169,10 @@ describe("pods data-table on a 492-pod cluster", () => {
 
     await rerender({ rows: filterPodListRows(rows, "pod-01") });
     await waitFor(() => {
-      expect(lastIds()).toEqual(Array.from({ length: 10 }, (_, index) => `pod-${10 + index}`));
+      // Which pods, not their order: the list sorts problems first.
+      expect([...lastIds()].sort()).toEqual(
+        Array.from({ length: 10 }, (_, index) => `pod-${10 + index}`),
+      );
     });
 
     await rerender({ rows });

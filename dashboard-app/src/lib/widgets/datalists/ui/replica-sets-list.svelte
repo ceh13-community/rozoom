@@ -2300,6 +2300,7 @@
     clusterName={resolvePageClusterName(data)}
     data={rows}
     initialNameFilter={listFocus.initialQuery}
+    sortPreferenceKey="replicasets"
     {columns}
     isRowSelected={(row) => isReplicaSetSelected(row.uid)}
     onToggleGroupSelection={toggleGroupSelection}

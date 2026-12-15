@@ -1,5 +1,5 @@
 import { fireEvent, render } from "@testing-library/svelte";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import DataTable from "./data-table.svelte";
 import type { PodListRow } from "./model/pod-list-row";
 
@@ -10,6 +10,10 @@ function getRenderedPodNames(container: HTMLElement) {
 }
 
 describe("pods data-table", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
   const baseProps = {
     query: "",
     onQueryChange: vi.fn(),
@@ -60,6 +64,7 @@ describe("pods data-table", () => {
         status: "Running",
         readyContainers: 1,
         totalContainers: 1,
+        problemScore: 0,
         restarts: 0,
         node: "minikube",
         age: "5m",
@@ -93,6 +98,7 @@ describe("pods data-table", () => {
         status: "Running",
         readyContainers: 1,
         totalContainers: 1,
+        problemScore: 0,
         restarts: 0,
         node: "minikube",
         age: "5m",
@@ -105,6 +111,7 @@ describe("pods data-table", () => {
         status: "Running",
         readyContainers: 1,
         totalContainers: 1,
+        problemScore: 0,
         restarts: 0,
         node: "minikube",
         age: "5m",
@@ -142,6 +149,7 @@ describe("pods data-table", () => {
         status: "Running",
         readyContainers: 1,
         totalContainers: 1,
+        problemScore: 0,
         restarts: 0,
         node: "minikube",
         age: "5m",
@@ -165,6 +173,7 @@ describe("pods data-table", () => {
         status: "Running",
         readyContainers: 1,
         totalContainers: 1,
+        problemScore: 0,
         restarts: 0,
         node: "node-a",
         age: "5m",
@@ -177,6 +186,7 @@ describe("pods data-table", () => {
         status: "Running",
         readyContainers: 1,
         totalContainers: 1,
+        problemScore: 0,
         restarts: 0,
         node: "node-b",
         age: "3m",
@@ -209,6 +219,7 @@ describe("pods data-table", () => {
         status: "Running",
         readyContainers: 1,
         totalContainers: 1,
+        problemScore: 0,
         restarts: 5,
         node: "node-a",
         age: "5m",
@@ -221,6 +232,7 @@ describe("pods data-table", () => {
         status: "Running",
         readyContainers: 1,
         totalContainers: 1,
+        problemScore: 0,
         restarts: 1,
         node: "node-b",
         age: "3m",
@@ -238,5 +250,57 @@ describe("pods data-table", () => {
     await fireEvent.click(getByRole("button", { name: "Restarts" }));
 
     expect(getRenderedPodNames(container)).toEqual(["worker-0", "api-0"]);
+  });
+
+  function sortRows(): PodListRow[] {
+    const base = {
+      status: "Running",
+      readyContainers: 1,
+      totalContainers: 1,
+      restarts: 0,
+      node: "node-a",
+      age: "5m",
+      ageSeconds: 300,
+      problemScore: 0,
+    };
+    return [
+      { ...base, uid: "a", name: "api-0", namespace: "default" },
+      {
+        ...base,
+        uid: "c",
+        name: "zz-crash",
+        namespace: "default",
+        status: "CrashLoopBackOff",
+        readyContainers: 0,
+        restarts: 12,
+        problemScore: 590,
+      },
+      { ...base, uid: "b", name: "billing-0", namespace: "default" },
+    ];
+  }
+
+  it("puts problem pods first, healthy ones by name", () => {
+    const { container, queryByRole } = render(DataTable, {
+      props: { rows: sortRows(), ...baseProps },
+    });
+
+    expect(getRenderedPodNames(container)).toEqual(["zz-crash", "api-0", "billing-0"]);
+    expect(queryByRole("button", { name: "Default sort" })).toBeNull();
+  });
+
+  it("keeps a picked sort for the next Pods page, and Default sort brings problems back", async () => {
+    const first = render(DataTable, { props: { rows: sortRows(), ...baseProps } });
+    await fireEvent.click(first.getByRole("button", { name: "Name" }));
+    expect(getRenderedPodNames(first.container)).toEqual(["api-0", "billing-0", "zz-crash"]);
+    first.unmount();
+
+    // Another page and back, another cluster or a restart: a new table on Pods.
+    const second = render(DataTable, { props: { rows: sortRows(), ...baseProps } });
+    expect(getRenderedPodNames(second.container)).toEqual(["api-0", "billing-0", "zz-crash"]);
+
+    await fireEvent.click(second.getByRole("button", { name: "Default sort" }));
+    expect(getRenderedPodNames(second.container)).toEqual(["zz-crash", "api-0", "billing-0"]);
+    expect(second.queryByRole("button", { name: "Default sort" })).toBeNull();
+    expect(window.localStorage.getItem("dashboard.table-sort.v1:pods")).toBeNull();
   });
 });

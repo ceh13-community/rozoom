@@ -268,6 +268,38 @@ describe("configuration-list", () => {
     expect(firstRow?.textContent?.trim()).toBe("aaa-healthy");
   });
 
+  it("keeps a sort per page type across clusters and returns to problems first", async () => {
+    window.localStorage.setItem(
+      "dashboard.table-sort.v1:configmaps",
+      JSON.stringify({ column: "name", direction: "asc" }),
+    );
+
+    const { container, getByRole, queryByRole } = render(ConfigurationList, {
+      props: {
+        data: {
+          title: "ConfigMaps - Cluster: other",
+          slug: "other",
+          uuid: "cluster-b",
+          workload: "configmaps",
+          sort_field: null,
+          workloadKey: "configmaps",
+          items: [
+            { metadata: { name: "zzz-problem", namespace: "default" }, data: {} },
+            { metadata: { name: "aaa-healthy", namespace: "default" }, data: { key: "ok" } },
+          ],
+        },
+      },
+    });
+    const firstName = () =>
+      container.querySelector("tbody tr td:nth-child(3)")?.textContent?.trim();
+
+    expect(firstName()).toBe("aaa-healthy");
+    await fireEvent.click(getByRole("button", { name: "Default sort" }));
+    expect(firstName()).toBe("zzz-problem");
+    expect(queryByRole("button", { name: "Default sort" })).toBeNull();
+    expect(window.localStorage.getItem("dashboard.table-sort.v1:configmaps")).toBeNull();
+  });
+
   it("hides Problems-first preset for name-first workloads", () => {
     const { queryByLabelText, queryByRole } = render(ConfigurationList, {
       props: {

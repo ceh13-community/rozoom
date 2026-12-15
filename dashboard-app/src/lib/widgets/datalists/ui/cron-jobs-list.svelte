@@ -2434,6 +2434,7 @@
     clusterName={resolvePageClusterName(data)}
     data={rows}
     initialNameFilter={listFocus.initialQuery}
+    sortPreferenceKey="cronjobs"
     {columns}
     isRowSelected={(row) => isCronJobSelected(row.uid)}
     onToggleGroupSelection={toggleGroupSelection}

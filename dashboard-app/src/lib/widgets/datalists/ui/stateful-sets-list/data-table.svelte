@@ -1,5 +1,10 @@
 <script lang="ts" generics="TData extends { uid: string; name: string; namespace: string }">
   import { untrack } from "svelte";
+  import {
+    hasColumnDef,
+    readTableSortPreference,
+    saveTableSortPreference,
+  } from "../common/table-sort-preference";
   import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import {
     type ColumnDef,
@@ -42,6 +47,8 @@
     onRowClick: (row: TData) => void;
     /** Search text the list starts with, from a link that names one object. */
     initialNameFilter?: string;
+    /** Page type the chosen sort is kept for; without it the sort is not kept. */
+    sortPreferenceKey?: string;
     isRowSelected?: (row: TData) => boolean;
     onToggleGroupSelection?: (groupKey: string, next: boolean, rowIds: string[]) => void;
     watcherEnabled: boolean;
@@ -60,6 +67,7 @@
     columns,
     onRowClick,
     initialNameFilter = "",
+    sortPreferenceKey = "",
     isRowSelected = () => false,
     onToggleGroupSelection = () => {},
     watcherEnabled,
@@ -74,7 +82,34 @@
 
   let paginationPageIndex = $state(0);
   let paginationPageSize = $state(100);
-  let sorting = $state<SortingState>([{ id: "problemScore", desc: true }]);
+  // Problems first unless the person picked another sort on this page type before: the
+  // choice survives page and cluster switches and a restart.
+  const PROBLEMS_FIRST = { column: "problemScore", direction: "desc" } as const;
+  const storedSort = untrack(() =>
+    readTableSortPreference(sortPreferenceKey, (column) => hasColumnDef(columns, column)),
+  );
+  let sorting = $state<SortingState>([
+    storedSort
+      ? { id: storedSort.column, desc: storedSort.direction === "desc" }
+      : { id: PROBLEMS_FIRST.column, desc: true },
+  ]);
+  const sortIsDefault = $derived(
+    sorting.length === 1 && sorting[0]?.id === PROBLEMS_FIRST.column && sorting[0].desc,
+  );
+  $effect(() => {
+    const first = sorting[0];
+    // No sort at all (a third click on a header) is not kept.
+    if (!first) return;
+    saveTableSortPreference(
+      untrack(() => sortPreferenceKey),
+      { column: first.id, direction: first.desc ? "desc" : "asc" },
+      PROBLEMS_FIRST,
+    );
+  });
+
+  function resetSort() {
+    sorting = [{ id: PROBLEMS_FIRST.column, desc: true }];
+  }
   // A link that names one object (Global Triage) opens the list already filtered to it.
   const startNameFilter = untrack(() => initialNameFilter.trim());
   let columnFilters = $state<ColumnFiltersState>(
@@ -349,6 +384,16 @@
     />
   {/snippet}
   {#snippet actions()}
+    {#if !sortIsDefault}
+      <Button
+        variant="outline"
+        size="sm"
+        onclick={resetSort}
+        title="Sort problems first, as the page does by default"
+      >
+        Default sort
+      </Button>
+    {/if}
     <TableChecklistDropdown
       label={`NS (${selectedNamespaces.size}/${getAvailableNamespaces().length})`}
       entries={getNamespaceEntries()}

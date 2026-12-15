@@ -32,6 +32,7 @@
   import { saveCsvExport, saveTextExport } from "$shared/lib/save-export";
   import { csvCell as toCsvCell } from "$shared/lib/csv";
   import { readJsonFromStorage, writeJsonToStorage } from "$shared/lib/local-storage";
+  import { readTableSortPreference, saveTableSortPreference } from "./common/table-sort-preference";
   import {
     dashboardDataProfile,
     getDashboardDataProfileDisplayName,
@@ -913,6 +914,10 @@
   let quickFilter = $state<QuickFilterId>("all");
   let sortBy = $state<SortBy>(getDefaultSortForWorkload().by);
   let sortDirection = $state<SortDirection>(getDefaultSortForWorkload().direction);
+  const sortIsDefault = $derived.by(() => {
+    const defaults = getDefaultSortForWorkload();
+    return sortBy === defaults.by && sortDirection === defaults.direction;
+  });
   let selectedRowIds = $state(new Set<string>());
   let selectedDetail = $state<ConfigurationRow | null>(null);
   let detailsOpen = $state(false);
@@ -3247,13 +3252,21 @@
         sortDirection: SortDirection;
         quickFilter: QuickFilterId;
       }>;
-      if (Object.keys(parsed).length === 0) return;
-      if (typeof parsed.sortBy === "string") {
+      // The sort is kept per page type, not per cluster: a sort picked on Secrets of one
+      // cluster is the sort of Secrets on every cluster. A sort older versions kept for this
+      // cluster is taken over once when the page type has none yet; the next save moves it.
+      const keptSort = readTableSortPreference(workloadKey, () => true);
+      if (keptSort) {
+        sortBy = keptSort.column as SortBy;
+        sortDirection = keptSort.direction;
+      } else if (
+        typeof parsed.sortBy === "string" &&
+        (parsed.sortDirection === "asc" || parsed.sortDirection === "desc")
+      ) {
         sortBy = parsed.sortBy;
-      }
-      if (parsed.sortDirection === "asc" || parsed.sortDirection === "desc") {
         sortDirection = parsed.sortDirection;
       }
+      if (Object.keys(parsed).length === 0) return;
       if (typeof parsed.quickFilter === "string") {
         quickFilter = parsed.quickFilter;
       }
@@ -3266,11 +3279,13 @@
 
   function persistTableState() {
     if (typeof window === "undefined") return;
-    writeJsonToStorage(tableStateStorageKey, {
-      sortBy,
-      sortDirection,
-      quickFilter,
-    });
+    writeJsonToStorage(tableStateStorageKey, { quickFilter });
+    const defaults = getDefaultSortForWorkload();
+    saveTableSortPreference(
+      workloadKey,
+      { column: sortBy, direction: sortDirection },
+      { column: defaults.by, direction: defaults.direction },
+    );
   }
 
   function applyWatcherMode() {
@@ -5358,6 +5373,20 @@ spec:
       />
     {/snippet}
     {#snippet actions()}
+      {#if !sortIsDefault}
+        <Button
+          variant="outline"
+          size="sm"
+          onclick={() => {
+            applySortPreset("default");
+          }}
+          title={supportsProblemSortPreset()
+            ? "Sort problems first, as the page does by default"
+            : "Sort as the page does by default"}
+        >
+          Default sort
+        </Button>
+      {/if}
       {#if !isNamespacesWorkload}
         <TableChecklistDropdown
           label={`NS (${selectedNamespaces.size}/${availableNamespaces.length})`}

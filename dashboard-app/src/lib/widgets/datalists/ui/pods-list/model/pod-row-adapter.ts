@@ -10,6 +10,8 @@ export type PodListRow = {
   name: string;
   namespace: string;
   node: string;
+  /** Higher = more wrong with the pod; the list sorts by it unless the person picked a column. */
+  problemScore: number;
   readyContainers: number;
   restarts: number;
   status: string;
@@ -63,9 +65,38 @@ export function getPodReadySummary(pod: Partial<PodItem>) {
   };
 }
 
+/**
+ * How wrong a pod looks, with the weights Global Triage uses for pods, plus a pod that runs
+ * with containers not ready (a failing readiness probe). Terminating, not Running or Succeeded,
+ * a waiting container (CrashLoopBackOff, ImagePullBackOff) and restarts all raise it. A healthy
+ * pod scores 0, so ties fall back to namespace and name.
+ */
+export function getPodProblemScore(
+  pod: Partial<PodItem>,
+  readyContainers: number,
+  totalContainers: number,
+  restarts: number,
+): number {
+  const phase = (pod.status?.phase ?? "Unknown").toLowerCase();
+  const settled = phase === "running" || phase === "succeeded";
+  // Pods from the cache or a partial watch event may lack a container's state.
+  const waiting = (pod.status?.containerStatuses ?? []).some((container) => {
+    const state = container.state as { waiting?: unknown } | undefined;
+    return Boolean(state?.waiting);
+  });
+  return (
+    (settled ? 0 : 220) +
+    restarts * 35 +
+    (waiting ? 90 : 0) +
+    (phase === "running" && readyContainers < totalContainers ? 80 : 0) +
+    (pod.metadata?.deletionTimestamp ? 260 : 0)
+  );
+}
+
 export function buildPodListRow(pod: Partial<PodItem>): PodListRow {
   const ageSeconds = getPodAgeSeconds(pod.status?.startTime);
   const { readyContainers, totalContainers } = getPodReadySummary(pod);
+  const restarts = getPodRestarts(pod);
 
   return {
     age: pod.status?.startTime ? getTimeDifference(pod.status.startTime) : "-",
@@ -74,8 +105,9 @@ export function buildPodListRow(pod: Partial<PodItem>): PodListRow {
     name: pod.metadata?.name ?? "",
     namespace: pod.metadata?.namespace ?? "default",
     node: pod.spec?.nodeName ?? "-",
+    problemScore: getPodProblemScore(pod, readyContainers, totalContainers, restarts),
     readyContainers,
-    restarts: getPodRestarts(pod),
+    restarts,
     status: getStringPodStatus(pod as PodItem),
     totalContainers,
     uid: getPodUid(pod),
