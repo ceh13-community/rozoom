@@ -268,6 +268,99 @@ describe("configuration-list", () => {
     expect(firstRow?.textContent?.trim()).toBe("aaa-healthy");
   });
 
+  it("keeps a sort per page type across clusters and returns to problems first", async () => {
+    window.localStorage.setItem(
+      "dashboard.table-sort.v1:configmaps",
+      JSON.stringify({ column: "name", direction: "asc" }),
+    );
+
+    const { container, getByRole, queryByRole } = render(ConfigurationList, {
+      props: {
+        data: {
+          title: "ConfigMaps - Cluster: other",
+          slug: "other",
+          uuid: "cluster-b",
+          workload: "configmaps",
+          sort_field: null,
+          workloadKey: "configmaps",
+          items: [
+            { metadata: { name: "zzz-problem", namespace: "default" }, data: {} },
+            { metadata: { name: "aaa-healthy", namespace: "default" }, data: { key: "ok" } },
+          ],
+        },
+      },
+    });
+    const firstName = () =>
+      container.querySelector("tbody tr td:nth-child(3)")?.textContent?.trim();
+
+    expect(firstName()).toBe("aaa-healthy");
+    await fireEvent.click(getByRole("button", { name: "Default sort" }));
+    expect(firstName()).toBe("zzz-problem");
+    expect(queryByRole("button", { name: "Default sort" })).toBeNull();
+    expect(window.localStorage.getItem("dashboard.table-sort.v1:configmaps")).toBeNull();
+  });
+
+  it("takes an old per-cluster sort over once per page type, not again after Default sort", async () => {
+    const legacy = (cluster: string) =>
+      window.localStorage.setItem(
+        `dashboard.configuration.table.state.v1:${cluster}:configmaps`,
+        JSON.stringify({ sortBy: "name", sortDirection: "asc", quickFilter: "all" }),
+      );
+    const data = (uuid: string) => ({
+      title: "ConfigMaps - Cluster: minikube",
+      slug: uuid,
+      uuid,
+      workload: "configmaps",
+      sort_field: null,
+      workloadKey: "configmaps",
+      items: [
+        { metadata: { name: "zzz-problem", namespace: "default" }, data: {} },
+        { metadata: { name: "aaa-healthy", namespace: "default" }, data: { key: "ok" } },
+      ],
+    });
+    legacy("cluster-a");
+    legacy("cluster-b");
+
+    const first = render(ConfigurationList, { props: { data: data("cluster-a") } });
+    const firstName = (container: HTMLElement) =>
+      container.querySelector("tbody tr td:nth-child(3)")?.textContent?.trim();
+    expect(firstName(first.container)).toBe("aaa-healthy");
+    await fireEvent.click(first.getByRole("button", { name: "Default sort" }));
+    expect(firstName(first.container)).toBe("zzz-problem");
+    first.unmount();
+
+    const second = render(ConfigurationList, { props: { data: data("cluster-b") } });
+    expect(firstName(second.container)).toBe("zzz-problem");
+    expect(window.localStorage.getItem("dashboard.table-sort.v1:configmaps")).toBeNull();
+  });
+
+  it("ignores a stored sort column the page does not have", () => {
+    window.localStorage.setItem(
+      "dashboard.table-sort.v1:configmaps",
+      JSON.stringify({ column: "constructor", direction: "asc" }),
+    );
+    const { container, queryByRole } = render(ConfigurationList, {
+      props: {
+        data: {
+          title: "ConfigMaps - Cluster: minikube",
+          slug: "minikube",
+          uuid: "cluster-a",
+          workload: "configmaps",
+          sort_field: null,
+          workloadKey: "configmaps",
+          items: [
+            { metadata: { name: "aaa-healthy", namespace: "default" }, data: { key: "ok" } },
+            { metadata: { name: "zzz-problem", namespace: "default" }, data: {} },
+          ],
+        },
+      },
+    });
+    expect(container.querySelector("tbody tr td:nth-child(3)")?.textContent?.trim()).toBe(
+      "zzz-problem",
+    );
+    expect(queryByRole("button", { name: "Default sort" })).toBeNull();
+  });
+
   it("hides Problems-first preset for name-first workloads", () => {
     const { queryByLabelText, queryByRole } = render(ConfigurationList, {
       props: {

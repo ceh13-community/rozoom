@@ -4009,6 +4009,7 @@
     clusterName={resolvePageClusterName(data)}
     data={rows}
     initialNameFilter={listFocus.initialQuery}
+    sortPreferenceKey="deployments"
     {columns}
     {watcherEnabled}
     {watcherRefreshSeconds}

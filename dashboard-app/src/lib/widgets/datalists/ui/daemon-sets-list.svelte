@@ -3348,6 +3348,7 @@
   clusterName={resolvePageClusterName(data)}
   data={rows}
   initialNameFilter={listFocus.initialQuery}
+  sortPreferenceKey="daemonsets"
   {columns}
   isRowSelected={(row) => isDaemonSetSelected(row.uid)}
   onToggleGroupSelection={toggleGroupSelection}

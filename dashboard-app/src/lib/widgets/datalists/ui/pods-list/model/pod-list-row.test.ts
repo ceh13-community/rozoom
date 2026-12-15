@@ -15,6 +15,7 @@ vi.mock("./pod-row-adapter", () => ({
     restarts: 0,
     status: "Running",
     totalContainers: 1,
+    problemScore: 0,
     uid: `${pod.metadata?.namespace ?? "default"}/${pod.metadata?.name ?? "unknown"}`,
   }),
 }));
@@ -41,6 +42,7 @@ describe("pod list row model", () => {
         restarts: 0,
         status: "Running",
         totalContainers: 1,
+        problemScore: 0,
         uid: "prod/api-0",
       },
     ]);
@@ -58,6 +60,7 @@ describe("pod list row model", () => {
         restarts: 0,
         status: "Running",
         totalContainers: 1,
+        problemScore: 0,
         uid: "prod/api-0",
       },
       {
@@ -70,6 +73,7 @@ describe("pod list row model", () => {
         restarts: 0,
         status: "Pending",
         totalContainers: 1,
+        problemScore: 0,
         uid: "batch/jobs-0",
       },
     ];

@@ -56,6 +56,7 @@ describe("pod runtime ui", () => {
         restarts: 0,
         status: "Completed",
         totalContainers: 1,
+        problemScore: 0,
         uid: "uid-1",
       }),
     ).toBe(false);
@@ -71,6 +72,7 @@ describe("pod runtime ui", () => {
         restarts: 0,
         status: "Running",
         totalContainers: 1,
+        problemScore: 0,
         uid: "uid-2",
       }),
     ).toBe(true);
@@ -93,6 +95,7 @@ describe("pod runtime ui", () => {
           restarts: 0,
           status: "Running",
           totalContainers: 1,
+          problemScore: 0,
           uid: "uid-1",
         },
         {
@@ -105,6 +108,7 @@ describe("pod runtime ui", () => {
           restarts: 0,
           status: "Completed",
           totalContainers: 1,
+          problemScore: 0,
           uid: "uid-2",
         },
       ],

@@ -1736,6 +1736,7 @@
     clusterName={resolvePageClusterName(data)}
     data={allNodeData}
     initialNameFilter={listFocus.initialQuery}
+    sortPreferenceKey="nodesstatus"
     {columns}
     {watcherEnabled}
     {watcherRefreshSeconds}

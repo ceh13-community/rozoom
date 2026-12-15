@@ -2648,6 +2648,7 @@
     clusterName={resolvePageClusterName(data)}
     data={rows}
     initialNameFilter={listFocus.initialQuery}
+    sortPreferenceKey="statefulsets"
     {columns}
     isRowSelected={(row) => isStatefulSetSelected(row.uid)}
     onToggleGroupSelection={toggleGroupSelection}

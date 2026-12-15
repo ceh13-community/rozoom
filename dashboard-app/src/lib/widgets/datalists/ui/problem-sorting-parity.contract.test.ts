@@ -29,9 +29,12 @@ describe("problem sorting parity", () => {
       const absolute = resolve("src/lib/widgets/datalists/ui", relativePath);
       const source = readFileSync(absolute, "utf8");
 
+      // Problems first unless a sort picked on this page type before is kept.
       expect(source).toContain(
-        'let sorting = $state<SortingState>([{ id: "problemScore", desc: true }])',
+        'const PROBLEMS_FIRST = { column: "problemScore", direction: "desc" } as const;',
       );
+      expect(source).toContain(": { id: PROBLEMS_FIRST.column, desc: true }");
+      expect(source).toContain("readTableSortPreference(sortPreferenceKey");
       expect(source).toContain("problemScore: false");
       expect(source).toContain('["problemScore", "select", "actions"]');
     }

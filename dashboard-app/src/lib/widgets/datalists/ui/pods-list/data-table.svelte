@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { untrack } from "svelte";
+  import {
+    readTableSortPreference,
+    saveTableSortPreference,
+  } from "../common/table-sort-preference";
   import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { Button, SortingButton } from "$shared/ui/button";
   import { Input } from "$shared/ui/input";
@@ -139,8 +144,36 @@
   }: DataTableProps = $props();
 
   let viewMode = $state<ViewMode>("flat");
-  let sortColumn = $state<ColumnId>("name");
-  let sortDirection = $state<SortDirection>("asc");
+  type SortColumn = ColumnId | "problemScore";
+  const SORT_COLUMNS: readonly SortColumn[] = [
+    "problemScore",
+    "name",
+    "namespace",
+    "status",
+    "ready",
+    "cpu",
+    "memory",
+    "restarts",
+    "node",
+    "age",
+  ];
+  // Problems first (CrashLoopBackOff, not Ready, restarts) unless the person picked another
+  // column on Pods before: the choice survives page and cluster switches and a restart.
+  const PROBLEMS_FIRST = { column: "problemScore", direction: "desc" } as const;
+  const storedSort = untrack(() =>
+    readTableSortPreference("pods", (column) => SORT_COLUMNS.includes(column as SortColumn)),
+  );
+  let sortColumn = $state<SortColumn>((storedSort?.column as SortColumn | undefined) ?? "problemScore");
+  let sortDirection = $state<SortDirection>(storedSort?.direction ?? "desc");
+  const sortIsDefault = $derived(sortColumn === "problemScore" && sortDirection === "desc");
+  $effect(() => {
+    saveTableSortPreference("pods", { column: sortColumn, direction: sortDirection }, PROBLEMS_FIRST);
+  });
+
+  function resetSort() {
+    sortColumn = "problemScore";
+    sortDirection = "desc";
+  }
   let collapsedGroups = $state(new Set<string>());
   let selectedNamespaces = $state(new Set<string>());
   let namespacesInitialized = false;
@@ -212,7 +245,8 @@
   // built at different moments would sort by stale ages. One clock per sort.
   let sortNow = Date.now();
 
-  function getSortValue(row: PodListRow, column: ColumnId) {
+  function getSortValue(row: PodListRow, column: SortColumn) {
+    if (column === "problemScore") return row.problemScore;
     if (column === "name") return row.name;
     if (column === "namespace") return row.namespace;
     if (column === "status") return row.status;
@@ -230,16 +264,15 @@
     const leftValue = getSortValue(left, sortColumn);
     const rightValue = getSortValue(right, sortColumn);
 
-    let result =
+    const result =
       typeof leftValue === "number" && typeof rightValue === "number"
         ? leftValue - rightValue
         : compareText(String(leftValue), String(rightValue));
 
-    if (result === 0) {
-      result = compareText(left.namespace, right.namespace) || compareText(left.name, right.name);
-    }
-
-    return sortDirection === "asc" ? result : result * -1;
+    if (result !== 0) return sortDirection === "asc" ? result : result * -1;
+    // Ties read A to Z in either direction: with problems first, the many healthy pods that
+    // all score 0 stay in namespace and name order instead of reversed.
+    return compareText(left.namespace, right.namespace) || compareText(left.name, right.name);
   }
 
   const sortedRows = $derived.by(() => {
@@ -511,6 +544,16 @@
       />
     {/snippet}
     {#snippet actions()}
+      {#if !sortIsDefault}
+        <Button
+          variant="outline"
+          size="sm"
+          onclick={resetSort}
+          title="Sort problems first, as the page does by default"
+        >
+          Default sort
+        </Button>
+      {/if}
       <TableChecklistDropdown
         label={`NS (${selectedNamespaces.size}/${getAvailableNamespaces().length})`}
         entries={getNamespaceEntries()}

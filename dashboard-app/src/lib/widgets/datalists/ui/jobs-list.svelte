@@ -2214,6 +2214,7 @@
     clusterName={resolvePageClusterName(data)}
     data={rows}
     initialNameFilter={listFocus.initialQuery}
+    sortPreferenceKey="jobs"
     {columns}
     isRowSelected={(row) => isJobSelected(row.uid)}
     onToggleGroupSelection={toggleGroupSelection}
