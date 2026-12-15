@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  claimLegacyTableSort,
   hasColumnDef,
   readTableSortPreference,
   saveTableSortPreference,
@@ -50,5 +51,12 @@ describe("table sort preference", () => {
     expect(hasColumnDef(columns, "problemScore")).toBe(true);
     expect(hasColumnDef(columns, "name")).toBe(true);
     expect(hasColumnDef(columns, "age")).toBe(false);
+  });
+
+  it("lets the old per-cluster sort be taken over once per page type", () => {
+    expect(claimLegacyTableSort("configmaps")).toBe(true);
+    expect(claimLegacyTableSort("configmaps")).toBe(false);
+    expect(claimLegacyTableSort("secrets")).toBe(true);
+    expect(claimLegacyTableSort("")).toBe(false);
   });
 });

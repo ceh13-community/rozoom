@@ -62,14 +62,28 @@ export function saveTableSortPreference(
   writeJsonToStorage(storageKey(page), { column: next.column, direction: next.direction });
 }
 
-export function isDefaultTableSort(current: TableSortPreference, defaults: TableSortPreference) {
-  return current.column === defaults.column && current.direction === defaults.direction;
-}
-
 /** Whether a column list (TanStack column defs) has a column with this id or accessor key. */
 export function hasColumnDef(columns: readonly unknown[], column: string): boolean {
   return columns.some((def) => {
     const record = def as { id?: unknown; accessorKey?: unknown };
     return record.id === column || record.accessorKey === column;
   });
+}
+
+/**
+ * True the first time it is called for `page`, false after that (kept in local storage).
+ * Pages that kept their sort per cluster before take one of those sorts over once; without
+ * the mark, "never picked a sort" and "picked Default sort" look the same, and an old sort of
+ * another cluster would come back after Default sort.
+ */
+export function claimLegacyTableSort(page: string): boolean {
+  if (!page || typeof window === "undefined") return false;
+  const key = `${PREFIX}:legacy-taken:${page}`;
+  try {
+    if (window.localStorage.getItem(key)) return false;
+    window.localStorage.setItem(key, "1");
+    return true;
+  } catch {
+    return false;
+  }
 }
