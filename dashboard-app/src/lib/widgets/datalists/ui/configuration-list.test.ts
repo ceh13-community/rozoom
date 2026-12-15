@@ -8,6 +8,7 @@ import * as kubectlProxy from "$shared/api/kubectl-proxy";
 
 vi.mock("$shared/api/kubectl-proxy", () => ({
   kubectlJson: vi.fn().mockResolvedValue({ items: [] }),
+  kubectlJsonArgs: vi.fn().mockResolvedValue({ items: [] }),
   kubectlRawArgsFront: vi
     .fn()
     .mockResolvedValue({ code: 0, output: "apiVersion: v1\nkind: ConfigMap\n", errors: "" }),
@@ -266,6 +267,59 @@ describe("configuration-list", () => {
     expect(queryByLabelText("Sort preset")).not.toBeInTheDocument();
     const firstRow = container.querySelector("tbody tr td:nth-child(3)");
     expect(firstRow?.textContent?.trim()).toBe("aaa-healthy");
+  });
+
+  it("puts a webhook whose Service is gone on top and says why", async () => {
+    vi.mocked(kubectlProxy.kubectlJsonArgs).mockImplementation((args: string[]) =>
+      Promise.resolve(
+        args.includes("policy")
+          ? {
+              items: [
+                { kind: "Service", metadata: { namespace: "policy", name: "gate" }, spec: {} },
+                {
+                  kind: "EndpointSlice",
+                  metadata: {
+                    namespace: "policy",
+                    labels: { "kubernetes.io/service-name": "gate" },
+                  },
+                  endpoints: [{ addresses: ["10.0.0.9"], conditions: { ready: true } }],
+                },
+              ],
+            }
+          : "Error from server (Forbidden): services is forbidden",
+      ),
+    );
+    const hook = (name: string, namespace: string, service: string) => ({
+      metadata: { name, uid: name },
+      webhooks: [
+        { name: `${name}.example.test`, clientConfig: { service: { namespace, name: service } } },
+      ],
+    });
+    const { container, findByText } = render(ConfigurationList, {
+      props: {
+        data: {
+          title: "Validating Webhooks - Cluster: minikube",
+          slug: "minikube",
+          uuid: "cluster-w",
+          workload: "validatingwebhookconfigurations",
+          sort_field: null,
+          workloadKey: "validatingwebhookconfigurations",
+          items: [
+            hook("aaa-healthy", "policy", "gate"),
+            hook("bbb-unreadable", "locked", "hidden"),
+            hook("zzz-broken", "policy", "removed"),
+          ],
+        },
+      },
+    });
+
+    expect(await findByText("Service policy/removed missing, failurePolicy Fail")).toBeTruthy();
+    const names = [...container.querySelectorAll("tbody tr")].map(
+      (row) => row.querySelector("td:nth-child(3)")?.textContent?.trim(),
+    );
+    expect(names[0]).toBe("zzz-broken");
+    expect(await findByText("Not checked")).toBeTruthy();
+    expect(await findByText("OK")).toBeTruthy();
   });
 
   it("keeps a sort per page type across clusters and returns to problems first", async () => {

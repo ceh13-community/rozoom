@@ -146,6 +146,12 @@
     renderConfigurationSummary,
   } from "./configuration-list/model/resource-renderers";
   import { type QuickFilterId } from "./configuration-list/model/quick-filters";
+  import {
+    buildWebhookBackendIndex,
+    evaluateWebhookBackends,
+    listWebhookServiceNamespaces,
+    type WebhookBackendIndex,
+  } from "./configuration-list/model/webhook-backends";
   import { computeConfigurationRows } from "./configuration-list/model/rows-query";
   import TableChecklistDropdown from "./table-checklist-dropdown.svelte";
   import ConfigurationSelectionCheckbox from "./configuration-list/configuration-selection-checkbox.svelte";
@@ -539,6 +545,8 @@
     "volumesnapshots",
     "csistoragecapacities",
   ]);
+  const WEBHOOK_BACKEND_RECHECK_MS = 60_000;
+  const WEBHOOK_BACKEND_NAMESPACE_LIMIT = 10;
   const problemFirstWorkloads = new Set<WorkloadType>([
     "replicationcontrollers",
     "configmaps",
@@ -562,14 +570,14 @@
     "clusterroles",
     "clusterrolebindings",
     "networkpolicies",
+    "mutatingwebhookconfigurations",
+    "validatingwebhookconfigurations",
   ]);
   const nameFirstWorkloads = new Set<WorkloadType>([
     "resourcequotas",
     "limitranges",
     "runtimeclasses",
     "leases",
-    "mutatingwebhookconfigurations",
-    "validatingwebhookconfigurations",
     "customresourcedefinitions",
     "ingressclasses",
     "gatewayclasses",
@@ -717,6 +725,7 @@
         workloadKey === "mutatingwebhookconfigurations" ||
         workloadKey === "validatingwebhookconfigurations",
       status:
+        isWebhookWorkloadKey(workloadKey) ||
         workloadKey === "replicationcontrollers" ||
         workloadKey === "namespaces" ||
         workloadKey === "horizontalpodautoscalers" ||
@@ -817,6 +826,48 @@
     };
   }
 
+  function isWebhookWorkloadKey(key: WorkloadType) {
+    return key === "mutatingwebhookconfigurations" || key === "validatingwebhookconfigurations";
+  }
+
+  // One read of services and endpoint slices per called namespace, at most once a minute per
+  // page; a namespace that cannot be read leaves its Services unknown, never "missing".
+  async function refreshWebhookBackends(items: GenericItem[]) {
+    if (!isWebhookWorkloadKey(workloadKey) || !clusterId) return;
+    const scope = `${clusterId}|${workloadKey}`;
+    if (scope !== webhookBackendScope) {
+      webhookBackendScope = scope;
+      webhookBackendIndex = null;
+      webhookBackendCheckedAt = 0;
+    }
+    if (Date.now() - webhookBackendCheckedAt < WEBHOOK_BACKEND_RECHECK_MS) return;
+    webhookBackendCheckedAt = Date.now();
+    const token = ++webhookBackendToken;
+    const cluster = clusterId;
+    const objects: GenericItem[] = [];
+    const listed = new Set<string>();
+    for (const namespace of listWebhookServiceNamespaces(items).slice(
+      0,
+      WEBHOOK_BACKEND_NAMESPACE_LIMIT,
+    )) {
+      try {
+        const response = await kubectlJsonArgs<{ items?: GenericItem[] }>(
+          ["get", "services,endpointslices.discovery.k8s.io", "-n", namespace],
+          { clusterId: cluster },
+        );
+        if (typeof response === "string") continue;
+        objects.push(...(Array.isArray(response.items) ? response.items : []));
+        listed.add(namespace);
+      } catch {
+        // Unknown stays unknown.
+      }
+      if (token !== webhookBackendToken) return;
+    }
+    if (token !== webhookBackendToken || scope !== `${clusterId}|${workloadKey}`) return;
+    webhookBackendIndex = buildWebhookBackendIndex(items, objects, listed);
+    rowsSnapshot = items.map((item, index) => toRow(item, index));
+  }
+
   function getDefaultSortForWorkload(): { by: SortBy; direction: SortDirection } {
     if (workloadKey === "priorityclasses") {
       return { by: "value", direction: "desc" };
@@ -869,6 +920,11 @@
   }
 
   let rowsSnapshot = $state<ConfigurationRow[]>([]);
+  // Webhook pages: which called Services are missing or have no ready endpoints.
+  let webhookBackendIndex = $state<WebhookBackendIndex | null>(null);
+  let webhookBackendScope = "";
+  let webhookBackendCheckedAt = 0;
+  let webhookBackendToken = 0;
   const rowsSnapshotByUid = $derived.by(() => new Map(rowsSnapshot.map((row) => [row.uid, row])));
   let watcherEnabled = $state(DEFAULT_WATCHER_SETTINGS.enabled);
   let watcherRefreshSeconds = $state(DEFAULT_WATCHER_SETTINGS.refreshSeconds);
@@ -1236,8 +1292,18 @@
       "true";
     const csiStorageClass = String(item.storageClassName ?? spec.storageClassName ?? "-");
     const csiCapacity = String(item.maximumVolumeSize ?? item.capacity ?? "-");
-    const workloadStatus =
-      workloadKey === "horizontalpodautoscalers"
+    const webhookBackends = isWebhookWorkloadKey(workloadKey)
+      ? evaluateWebhookBackends(
+          item,
+          // Untracked: rows rebuilt inside an effect must not rerun it when the check lands.
+          untrack(() =>
+            webhookBackendScope === `${clusterId}|${workloadKey}` ? webhookBackendIndex : null,
+          ),
+        )
+      : null;
+    const workloadStatus = webhookBackends
+      ? webhookBackends.status
+      : workloadKey === "horizontalpodautoscalers"
         ? hpaStatus
         : workloadKey === "replicationcontrollers"
           ? String(status.readyReplicas ?? spec.replicas ?? "0")
@@ -1276,7 +1342,11 @@
     const driftDetected = hasLastAppliedDrift(item);
     return {
       uid: uidCandidate || `${namespace}/${name}/${index}`,
-      problemScore: buildConfigurationProblemScore(item) + (driftDetected ? 90 : 0) + rbacRiskScore,
+      problemScore:
+        buildConfigurationProblemScore(item) +
+        (driftDetected ? 90 : 0) +
+        rbacRiskScore +
+        (webhookBackends?.scoreDelta ?? 0),
       name,
       namespace,
       createdAt: getCreatedAt(item),
@@ -1377,6 +1447,7 @@
   function loadRowsFromProps() {
     const items = Array.isArray(data.items) ? data.items : [];
     rowsSnapshot = items.map((item, index) => toRow(item, index));
+    void refreshWebhookBackends(items);
     if (clusterId && workloadKey) {
       lastWatcherSuccessAt = Date.now();
       markConfigurationSyncSuccess(clusterId, workloadKey);
@@ -1385,6 +1456,7 @@
 
   function applyItemsSnapshot(items: GenericItem[]) {
     rowsSnapshot = items.map((item, index) => toRow(item, index));
+    void refreshWebhookBackends(items);
     if (clusterId && workloadKey) {
       lastWatcherSuccessAt = Date.now();
       markConfigurationSyncSuccess(clusterId, workloadKey);
@@ -3172,6 +3244,7 @@
         response && typeof response === "object" ? (response as { items?: GenericItem[] }) : {};
       const items = Array.isArray(payload.items) ? payload.items : [];
       rowsSnapshot = items.map((item: GenericItem, index: number) => toRow(item, index));
+      void refreshWebhookBackends(items);
       if (source === "manual") {
         actionNotification = notifySuccess(`${tableTitle} refreshed`);
       }
@@ -4303,6 +4376,7 @@ spec:
       workloadKey === "validatingwebhookconfigurations"
     ) {
       entries.push({ id: "webhooks", label: "WebHooks", checked: columnsVisible.webhooks });
+      entries.push({ id: "status", label: "Status", checked: columnsVisible.status });
     }
     if (
       workloadKey === "namespaces" ||
