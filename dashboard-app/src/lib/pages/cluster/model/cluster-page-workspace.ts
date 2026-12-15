@@ -1,5 +1,6 @@
 import type { WorkloadType } from "$shared/model/workloads";
 import { toWorkloadLabel } from "./cluster-page-workload-config";
+import { appendListFocusParams } from "$features/workloads-management/model/list-focus-route";
 
 export type PinnedClusterTab = {
   id: string;
@@ -192,10 +193,12 @@ export function toClusterWorkloadHref(
   workload: WorkloadType,
   sort: string,
   clusterId: string,
+  focus?: { name: string; namespace?: string | null },
 ): string {
   const params = new URLSearchParams();
   params.set("workload", workload);
   if (sort) params.set("sort_field", sort);
+  if (focus?.name) appendListFocusParams(params, focus);
   return `/dashboard/clusters/${encodeURIComponent(clusterId)}?${params.toString()}`;
 }
 

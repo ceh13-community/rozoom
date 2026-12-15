@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createListFocusOpener } from "$features/workloads-management/model/list-focus-route";
   import { parseKubeEvents } from "$shared/lib/kube-events";
   import { registerUnsavedWork } from "$shared/lib/unsaved-work";
   import {
@@ -697,6 +698,20 @@
       // Ignore localStorage failures.
     }
   }
+
+  // Global Triage links here with the object's name: its details open once it is listed.
+  const listFocus = createListFocusOpener(
+    "deployments",
+    untrack(() => data.slug),
+  );
+  $effect(() => {
+    listFocus.consume(
+      deploymentsSnapshot,
+      (item) => item.metadata?.name,
+      (item) => item.metadata?.namespace,
+      (item) => openSheet(item),
+    );
+  });
 
   function openSheet(item: DeploymentItem) {
     selectedItem = { ...item, uuid: data.slug };
@@ -3993,6 +4008,7 @@
   <DataTable
     clusterName={resolvePageClusterName(data)}
     data={rows}
+    initialNameFilter={listFocus.initialQuery}
     {columns}
     {watcherEnabled}
     {watcherRefreshSeconds}

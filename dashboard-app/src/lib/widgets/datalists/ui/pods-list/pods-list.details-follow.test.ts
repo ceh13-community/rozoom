@@ -306,3 +306,61 @@ describe("pod details follow the list", () => {
     });
   });
 });
+
+// Global Triage links to Pods with the pod's name: the search starts with it and its details
+// open without a click.
+describe("pod named by a Global Triage link", () => {
+  beforeEach(() => {
+    selectedNamespace.set("all");
+    setInitialPods(CLUSTER, []);
+    snapshotHang.on = false;
+    snapshotFetch.mockReset();
+    snapshotFetch.mockImplementation(() => Promise.resolve(firstSnapshot));
+  });
+
+  afterEach(() => {
+    setInitialPods(CLUSTER, []);
+    window.localStorage.clear();
+    window.history.replaceState(null, "", "/");
+  });
+
+  function renderAt(search: string) {
+    window.history.replaceState(null, "", `/dashboard/clusters/${CLUSTER}${search}`);
+    return render(PodsList, {
+      props: { data: { slug: CLUSTER, title: `Pods - Cluster: ${CLUSTER}` } as never },
+    });
+  }
+
+  it("fills the search and opens the pod's details", async () => {
+    const view = renderAt("?workload=pods&q=checkout-0&focus=checkout-0&focus_ns=shop");
+    expect(view.getByPlaceholderText("Filter pods...")).toHaveValue("checkout-0");
+    const panel = await waitFor(() => {
+      const sheet = panelOpen();
+      if (!sheet) throw new Error("no details panel yet");
+      return sheet as HTMLElement;
+    });
+    expect(panel.textContent).toContain("checkout-0");
+    // Opened once: the address keeps the search, not the request to open.
+    expect(window.location.search).toBe("?workload=pods&q=checkout-0");
+  });
+
+  it("ignores a link for the same pod on another cluster (a workspace pane)", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/dashboard/clusters/prod-a?workload=pods&q=checkout-0&focus=checkout-0&focus_ns=shop",
+    );
+    const view = render(PodsList, {
+      props: { data: { slug: CLUSTER, title: `Pods - Cluster: ${CLUSTER}` } as never },
+    });
+    expect((await view.findAllByText("checkout-0")).length).toBeGreaterThan(0);
+    expect(view.getByPlaceholderText("Filter pods...")).toHaveValue("");
+    expect(panelOpen()).toBeNull();
+  });
+
+  it("opens nothing for a pod of the same name in another namespace", async () => {
+    const view = renderAt("?workload=pods&q=checkout-0&focus=checkout-0&focus_ns=other");
+    expect((await view.findAllByText("checkout-0")).length).toBeGreaterThan(0);
+    expect(panelOpen()).toBeNull();
+  });
+});

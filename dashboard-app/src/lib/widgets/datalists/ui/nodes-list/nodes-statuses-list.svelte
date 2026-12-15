@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createListFocusOpener } from "$features/workloads-management/model/list-focus-route";
   import { liveNowMs } from "$shared/lib/live-age.svelte";
   import { registerUnsavedWork } from "$shared/lib/unsaved-work";
   import { createWorkbenchReveal } from "../common/workbench-reveal.svelte";
@@ -6,7 +7,7 @@
   import { expandWorkbenchOnRealtimeSwitch } from "../common/realtime-expand.svelte";
   import { yamlApplyError } from "../common/yaml-apply-guard";
   import ActionNotificationBar from "$shared/ui/action-notification-bar.svelte";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { writable, readable, type Readable } from "svelte/store";
   import { path } from "@tauri-apps/api";
   import { BaseDirectory, mkdir, remove, writeTextFile } from "@tauri-apps/plugin-fs";
@@ -489,6 +490,20 @@
       undefined
     );
   }
+
+  // Global Triage links here with the object's name: its details open once it is listed.
+  const listFocus = createListFocusOpener(
+    "nodesstatus",
+    untrack(() => data.slug),
+  );
+  $effect(() => {
+    listFocus.consume(
+      ($clusterNodes as NodeItem[]),
+      (node) => node.metadata?.name,
+      (node) => node.metadata?.namespace,
+      (node) => openSheet(node),
+    );
+  });
 
   function openSheet(node: NodeItem, section: "top" | "events" | null = null) {
     selectedNode.set(node);
@@ -1720,6 +1735,7 @@
   <DataTable
     clusterName={resolvePageClusterName(data)}
     data={allNodeData}
+    initialNameFilter={listFocus.initialQuery}
     {columns}
     {watcherEnabled}
     {watcherRefreshSeconds}

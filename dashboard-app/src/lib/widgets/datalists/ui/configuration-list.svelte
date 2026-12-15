@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createListFocusOpener } from "$features/workloads-management/model/list-focus-route";
   import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { describeListError } from "$shared/lib/list-error";
   import { toKubeEvent, type KubeEventJson } from "$shared/lib/kube-events";
@@ -3058,6 +3059,21 @@
     selectedRowIds = updated;
   }
 
+  // Global Triage links here with the object's name: the search comes from `q` (read on mount
+  // below), and the object's details open once it is listed.
+  const listFocus = createListFocusOpener(
+    untrack(() => workloadKey),
+    untrack(() => data.slug),
+  );
+  $effect(() => {
+    listFocus.consume(
+      rowsSnapshot,
+      (row) => row.name,
+      (row) => row.namespace,
+      (row) => showDetails(row),
+    );
+  });
+
   function showDetails(row: ConfigurationRow) {
     selectedDetail = row;
     detailsOpen = true;
@@ -4691,10 +4707,11 @@ spec:
     loadSavedViewsForScope();
 
     if (typeof window !== "undefined") {
-      const routeState = decodeWorkbenchRouteState(window.location.search);
-      if (routeState.query) {
-        searchInput = routeState.query;
-        search = routeState.query;
+      // The search from the address (`q`) only when the address is this list's own page: a
+      // workspace pane with another cluster or type does not take the main page's search.
+      if (listFocus.initialQuery) {
+        searchInput = listFocus.initialQuery;
+        search = listFocus.initialQuery;
       }
       const url = new URL(window.location.href);
       const sort = url.searchParams.get("sort");

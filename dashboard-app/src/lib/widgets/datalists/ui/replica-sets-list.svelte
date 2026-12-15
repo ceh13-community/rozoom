@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createListFocusOpener } from "$features/workloads-management/model/list-focus-route";
   import { parseKubeEvents } from "$shared/lib/kube-events";
   import { registerUnsavedWork } from "$shared/lib/unsaved-work";
   import { isLiveItemGone, pickLiveItem } from "./common/workload-details-model";
@@ -441,6 +442,20 @@
     statefulSetsTableViewMode === "namespace" ? "By namespace" : "Flat",
   );
   const paneIndexes = $derived(getPaneIndexes());
+
+  // Global Triage links here with the object's name: its details open once it is listed.
+  const listFocus = createListFocusOpener(
+    "replicasets",
+    untrack(() => data.slug),
+  );
+  $effect(() => {
+    listFocus.consume(
+      replicaSets,
+      (item) => item.metadata?.name,
+      (item) => item.metadata?.namespace,
+      (item) => openSheet(item),
+    );
+  });
 
   function openSheet(item: ReplicaSetItem) {
     selectedItem.set(item);
@@ -2287,6 +2302,7 @@
   <DataTable
     clusterName={resolvePageClusterName(data)}
     data={rows}
+    initialNameFilter={listFocus.initialQuery}
     {columns}
     isRowSelected={(row) => isReplicaSetSelected(row.uid)}
     onToggleGroupSelection={toggleGroupSelection}

@@ -4,6 +4,7 @@
   import { onDestroy, untrack } from "svelte";
   import { resolvePageClusterName, type PageData } from "$entities/cluster";
   import { toClusterWorkloadHref } from "$pages/cluster/model/cluster-page-workspace";
+  import { readTriageView, saveTriageView } from "./triage-view-cache";
   import { kubectlJson } from "$shared/api/kubectl-proxy";
   import { Input } from "$shared/ui/input";
   import { Button, SortingButton } from "$shared/ui/button";
@@ -49,6 +50,24 @@
   let pageSize = $state(100);
   let currentPage = $state(0);
   let groupBy = $state<"none" | "workload" | "namespace" | "severity">("none");
+  // When the last full scan finished; null until one has. Only a finished scan is kept for
+  // the way back from a clicked problem.
+  let scannedAt: number | null = null;
+  const restoredView = untrack(() => readTriageView(clusterId));
+  if (restoredView) {
+    resources = restoredView.resources;
+    supportedResourceTypes = restoredView.supportedResourceTypes;
+    unsupportedResourceTypes = restoredView.unsupportedResourceTypes;
+    failedResourceTypes = restoredView.failedResourceTypes;
+    search = restoredView.search;
+    sortBy = restoredView.sortBy;
+    sortDirection = restoredView.sortDirection;
+    pageSize = restoredView.pageSize;
+    currentPage = restoredView.currentPage;
+    groupBy = restoredView.groupBy;
+    scannedAt = restoredView.savedAt;
+    loading = false;
+  }
   const triageManifest = getGlobalTriageManifest();
   const MAX_CONCURRENCY = 3;
   let refreshToken = 0;
@@ -169,6 +188,10 @@
       failedResourceTypes = nextFailed;
       resources = nextResources;
       currentPage = 0;
+      // A scan where no resource type could be read is not kept: coming back must scan again
+      // and show the error, not an empty "No problems found." (a user allowed only in their
+      // own namespace gets forbidden on every --all-namespaces list).
+      scannedAt = nextSupported > 0 ? Date.now() : null;
 
       if (nextSupported === 0 && (nextFailed > 0 || nextUnsupported > 0)) {
         errorMessage =
@@ -288,11 +311,27 @@
   // Leaving the page ends the scan: without this the rest of the resource types were still
   // read from the cluster after the panel was gone.
   onDestroy(() => {
+    if (scannedAt !== null) {
+      saveTriageView(clusterId, {
+        resources,
+        supportedResourceTypes,
+        unsupportedResourceTypes,
+        failedResourceTypes,
+        search,
+        sortBy,
+        sortDirection,
+        pageSize,
+        currentPage,
+        groupBy,
+        savedAt: scannedAt,
+      });
+    }
     refreshToken += 1;
     scanAbort?.abort();
   });
 
-  let hasRefreshed = false;
+  // Back from a clicked problem: the kept scan is shown, no new one starts.
+  let hasRefreshed = restoredView !== null;
   $effect(() => {
     if (hasRefreshed) return;
     if (!clusterId) return;
@@ -312,7 +351,10 @@
     <Table.Cell>
       <a
         class="font-medium text-foreground underline-offset-4 hover:underline"
-        href={toClusterWorkloadHref(item.workloadKey, "name", clusterId)}
+        href={toClusterWorkloadHref(item.workloadKey, "name", clusterId, {
+          name: item.name,
+          namespace: item.namespace && item.namespace !== "cluster" ? item.namespace : null,
+        })}
       >
         {item.name}
       </a>

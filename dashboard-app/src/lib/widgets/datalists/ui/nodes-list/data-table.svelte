@@ -1,4 +1,5 @@
 <script lang="ts" generics="TData extends NodesStatusesData, TValue">
+  import { untrack } from "svelte";
   import {
     type ColumnDef,
     type PaginationState,
@@ -32,6 +33,8 @@
     columns: ColumnDef<T>[];
     data: T[];
     onRowClick?: (row: T) => void;
+    /** Search text the list starts with, from a link that names one object. */
+    initialNameFilter?: string;
     watcherEnabled: boolean;
     watcherRefreshSeconds: number;
     watcherError: string | null;
@@ -45,6 +48,7 @@
     data,
     columns,
     onRowClick,
+    initialNameFilter = "",
     watcherEnabled,
     watcherRefreshSeconds,
     watcherError,
@@ -57,7 +61,11 @@
   let paginationPageIndex = $state(0);
   let paginationPageSize = $state(100);
   let sorting = $state<SortingState>([{ id: "problemScore", desc: true }]);
-  let columnFilters = $state<ColumnFiltersState>([]);
+  // A link that names one object (Global Triage) opens the list already filtered to it.
+  const startNameFilter = untrack(() => initialNameFilter.trim());
+  let columnFilters = $state<ColumnFiltersState>(
+    startNameFilter ? [{ id: "name", value: startNameFilter }] : [],
+  );
   let columnVisibility = $state<VisibilityState>({ problemScore: false });
 
   const table = createSvelteTable({

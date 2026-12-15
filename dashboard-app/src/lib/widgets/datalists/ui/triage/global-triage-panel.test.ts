@@ -2,6 +2,7 @@ import { fireEvent, render, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetTriageDiscoveryCache } from "$features/workloads-management";
 import GlobalTriagePanel from "./global-triage-panel.svelte";
+import { clearTriageViews } from "./triage-view-cache";
 
 const mockKubectlJson = vi.hoisted(() => vi.fn());
 const mockKubectlRawArgsFront = vi.hoisted(() => vi.fn());
@@ -14,6 +15,7 @@ vi.mock("$shared/api/kubectl-proxy", () => ({
 describe("global-triage-panel", () => {
   beforeEach(() => {
     resetTriageDiscoveryCache();
+    clearTriageViews();
     mockKubectlJson.mockReset();
     mockKubectlRawArgsFront.mockReset();
   });
@@ -54,8 +56,80 @@ describe("global-triage-panel", () => {
     expect(await findByText("Pods")).toBeInTheDocument();
     expect(await findByRole("link", { name: "pod-a" })).toHaveAttribute(
       "href",
-      "/dashboard/clusters/cluster-a?workload=pods&sort_field=name",
+      "/dashboard/clusters/cluster-a?workload=pods&sort_field=name&q=pod-a&focus=pod-a&focus_ns=default",
     );
+  });
+
+  it("shows the kept scan with its search on the way back instead of scanning again", async () => {
+    mockKubectlRawArgsFront.mockResolvedValue({ output: "pods\nnodes\n", errors: "", code: 0 });
+    mockKubectlJson.mockImplementation((command: string) => {
+      if (command.includes("get pods")) {
+        return Promise.resolve({
+          items: [
+            {
+              metadata: { name: "pod-a", namespace: "default" },
+              status: { phase: "Pending", containerStatuses: [{ restartCount: 2 }] },
+            },
+            {
+              metadata: { name: "pod-b", namespace: "default" },
+              status: { phase: "Pending", containerStatuses: [{ restartCount: 2 }] },
+            },
+          ],
+        });
+      }
+      return Promise.resolve({ items: [] });
+    });
+    const props = {
+      data: {
+        title: "Global Triage",
+        slug: "cluster-a",
+        workload: "globaltriage",
+        sort_field: null,
+      },
+    };
+
+    const first = render(GlobalTriagePanel, { props });
+    expect(await first.findByRole("link", { name: "pod-b" })).toBeInTheDocument();
+    await fireEvent.input(first.getByPlaceholderText(/name, ns, workload/), {
+      target: { value: "pod-b" },
+    });
+    await waitFor(() => {
+      expect(first.queryByRole("link", { name: "pod-a" })).toBeNull();
+    });
+    const callsAfterScan = mockKubectlJson.mock.calls.length;
+    first.unmount();
+
+    const second = render(GlobalTriagePanel, { props });
+    expect(await second.findByRole("link", { name: "pod-b" })).toBeInTheDocument();
+    expect(second.queryByRole("link", { name: "pod-a" })).toBeNull();
+    expect(second.getByPlaceholderText(/name, ns, workload/)).toHaveValue("pod-b");
+    expect(mockKubectlJson.mock.calls.length).toBe(callsAfterScan);
+  });
+
+  it("scans again on the way back when no resource type could be read, and shows the error", async () => {
+    mockKubectlRawArgsFront.mockResolvedValue({ output: "pods\nnodes\n", errors: "", code: 0 });
+    mockKubectlJson.mockRejectedValue(new Error("connection refused"));
+    const props = {
+      data: {
+        title: "Global Triage",
+        slug: "cluster-a",
+        workload: "globaltriage",
+        sort_field: null,
+      },
+    };
+
+    const first = render(GlobalTriagePanel, { props });
+    expect(
+      await first.findByText("Failed to load all supported triage resource types."),
+    ).toBeInTheDocument();
+    const callsAfterFirst = mockKubectlJson.mock.calls.length;
+    first.unmount();
+
+    const second = render(GlobalTriagePanel, { props });
+    expect(
+      await second.findByText("Failed to load all supported triage resource types."),
+    ).toBeInTheDocument();
+    expect(mockKubectlJson.mock.calls.length).toBeGreaterThan(callsAfterFirst);
   });
 
   it("reads CustomResourceDefinitions without their schemas and still flags a broken one", async () => {
