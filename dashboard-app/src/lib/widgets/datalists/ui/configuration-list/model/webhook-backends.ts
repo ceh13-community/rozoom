@@ -43,6 +43,14 @@ export function listWebhookServiceRefs(
   return refs;
 }
 
+export function listWebhookServiceKeys(items: GenericItem[]): string[] {
+  const keys = new Set<string>();
+  for (const item of items) {
+    for (const ref of listWebhookServiceRefs(item)) keys.add(webhookServiceKey(ref.service));
+  }
+  return [...keys].sort();
+}
+
 export function listWebhookServiceNamespaces(items: GenericItem[]): string[] {
   const namespaces = new Set<string>();
   for (const item of items) {

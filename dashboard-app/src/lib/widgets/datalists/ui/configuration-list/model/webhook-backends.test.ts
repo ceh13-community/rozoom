@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildWebhookBackendIndex,
   evaluateWebhookBackends,
+  listWebhookServiceKeys,
   listWebhookServiceNamespaces,
   WEBHOOK_BACKEND_FAIL_SCORE,
   WEBHOOK_BACKEND_IGNORE_SCORE,
@@ -55,6 +56,14 @@ describe("webhook backends", () => {
 
   it("lists the namespaces of the services the webhooks call, once each", () => {
     expect(listWebhookServiceNamespaces(items)).toEqual(["certs", "policy"]);
+  });
+
+  it("lists the services the webhooks call, once each", () => {
+    expect(listWebhookServiceKeys(items)).toEqual([
+      "certs/cert-webhook",
+      "policy/gate",
+      "policy/removed",
+    ]);
   });
 
   it("passes a service with a ready endpoint", () => {

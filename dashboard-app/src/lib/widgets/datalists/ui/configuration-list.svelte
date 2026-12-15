@@ -149,6 +149,7 @@
   import {
     buildWebhookBackendIndex,
     evaluateWebhookBackends,
+    listWebhookServiceKeys,
     listWebhookServiceNamespaces,
     type WebhookBackendIndex,
   } from "./configuration-list/model/webhook-backends";
@@ -546,6 +547,7 @@
     "csistoragecapacities",
   ]);
   const WEBHOOK_BACKEND_RECHECK_MS = 60_000;
+  const WEBHOOK_BACKEND_TICK_MS = 15_000;
   const WEBHOOK_BACKEND_NAMESPACE_LIMIT = 10;
   const problemFirstWorkloads = new Set<WorkloadType>([
     "replicationcontrollers",
@@ -831,17 +833,29 @@
   }
 
   // One read of services and endpoint slices per called namespace, at most once a minute per
-  // page; a namespace that cannot be read leaves its Services unknown, never "missing".
-  async function refreshWebhookBackends(items: GenericItem[]) {
+  // page, on a list change and on a timer while the page is visible; a Service no check has
+  // covered yet skips the wait. A namespace that cannot be read leaves its Services unknown,
+  // never "missing". Rows are always rebuilt from the list on screen when the read lands, never
+  // from the list the check started with.
+  async function refreshWebhookBackends() {
     if (!isWebhookWorkloadKey(workloadKey) || !clusterId) return;
     const scope = `${clusterId}|${workloadKey}`;
     if (scope !== webhookBackendScope) {
       webhookBackendScope = scope;
       webhookBackendIndex = null;
       webhookBackendCheckedAt = 0;
+      webhookBackendCheckedKeys = new Set();
     }
-    if (Date.now() - webhookBackendCheckedAt < WEBHOOK_BACKEND_RECHECK_MS) return;
+    // Untracked: callers run inside effects, and a tracked read here would make every later
+    // rows write re-run them.
+    const items = untrack(() => rowsSnapshot.map((row) => row.raw));
+    const serviceKeys = listWebhookServiceKeys(items);
+    const hasUncheckedService = serviceKeys.some((key) => !webhookBackendCheckedKeys.has(key));
+    if (!hasUncheckedService && Date.now() - webhookBackendCheckedAt < WEBHOOK_BACKEND_RECHECK_MS) {
+      return;
+    }
     webhookBackendCheckedAt = Date.now();
+    webhookBackendCheckedKeys = new Set(serviceKeys);
     const token = ++webhookBackendToken;
     const cluster = clusterId;
     const objects: GenericItem[] = [];
@@ -864,8 +878,9 @@
       if (token !== webhookBackendToken) return;
     }
     if (token !== webhookBackendToken || scope !== `${clusterId}|${workloadKey}`) return;
-    webhookBackendIndex = buildWebhookBackendIndex(items, objects, listed);
-    rowsSnapshot = items.map((item, index) => toRow(item, index));
+    const current = rowsSnapshot.map((row) => row.raw);
+    webhookBackendIndex = buildWebhookBackendIndex(current, objects, listed);
+    rowsSnapshot = current.map((item, index) => toRow(item, index));
   }
 
   function getDefaultSortForWorkload(): { by: SortBy; direction: SortDirection } {
@@ -924,7 +939,9 @@
   let webhookBackendIndex = $state<WebhookBackendIndex | null>(null);
   let webhookBackendScope = "";
   let webhookBackendCheckedAt = 0;
+  let webhookBackendCheckedKeys = new Set<string>();
   let webhookBackendToken = 0;
+  let webhookBackendTimer: ReturnType<typeof setInterval> | null = null;
   const rowsSnapshotByUid = $derived.by(() => new Map(rowsSnapshot.map((row) => [row.uid, row])));
   let watcherEnabled = $state(DEFAULT_WATCHER_SETTINGS.enabled);
   let watcherRefreshSeconds = $state(DEFAULT_WATCHER_SETTINGS.refreshSeconds);
@@ -1447,7 +1464,7 @@
   function loadRowsFromProps() {
     const items = Array.isArray(data.items) ? data.items : [];
     rowsSnapshot = items.map((item, index) => toRow(item, index));
-    void refreshWebhookBackends(items);
+    void refreshWebhookBackends();
     if (clusterId && workloadKey) {
       lastWatcherSuccessAt = Date.now();
       markConfigurationSyncSuccess(clusterId, workloadKey);
@@ -1456,7 +1473,7 @@
 
   function applyItemsSnapshot(items: GenericItem[]) {
     rowsSnapshot = items.map((item, index) => toRow(item, index));
-    void refreshWebhookBackends(items);
+    void refreshWebhookBackends();
     if (clusterId && workloadKey) {
       lastWatcherSuccessAt = Date.now();
       markConfigurationSyncSuccess(clusterId, workloadKey);
@@ -3244,7 +3261,7 @@
         response && typeof response === "object" ? (response as { items?: GenericItem[] }) : {};
       const items = Array.isArray(payload.items) ? payload.items : [];
       rowsSnapshot = items.map((item: GenericItem, index: number) => toRow(item, index));
-      void refreshWebhookBackends(items);
+      void refreshWebhookBackends();
       if (source === "manual") {
         actionNotification = notifySuccess(`${tableTitle} refreshed`);
       }
@@ -3343,11 +3360,18 @@
         (SORT_COLUMNS as readonly string[]).includes(column);
       const keptSort = readTableSortPreference(workloadKey, isSortColumn);
       const takeLegacySort = claimLegacyTableSort(workloadKey);
+      // Older versions wrote the sort on a plain visit, so a kept name/asc on the webhook pages
+      // is their old default, not a pick: the problems-first default wins over it.
+      const isOldWebhookDefault =
+        isWebhookWorkloadKey(workloadKey) &&
+        parsed.sortBy === "name" &&
+        parsed.sortDirection === "asc";
       if (keptSort) {
         sortBy = keptSort.column as SortBy;
         sortDirection = keptSort.direction;
       } else if (
         takeLegacySort &&
+        !isOldWebhookDefault &&
         typeof parsed.sortBy === "string" &&
         isSortColumn(parsed.sortBy) &&
         (parsed.sortDirection === "asc" || parsed.sortDirection === "desc")
@@ -3925,12 +3949,7 @@
       const response = await kubectlRawArgsFront(["apply", "-f", absolutePath], { clusterId });
       if (response.errors || response.code !== 0) {
         if (
-          await showApplyConflictAsDrift(
-            tabId,
-            response.errors,
-            latestArgs,
-            fresh.yamlOriginalText,
-          )
+          await showApplyConflictAsDrift(tabId, response.errors, latestArgs, fresh.yamlOriginalText)
         )
           return;
         updateYamlTab(tabId, (value) => ({
@@ -4828,6 +4847,14 @@ spec:
     freshnessTimer = setInterval(() => {
       freshnessNow = Date.now();
     }, 10000);
+    // A live watch only brings webhook configuration events, not Service or EndpointSlice
+    // ones: the backends are re-read on a timer too. The tick is shorter than the minute so a
+    // check is never skipped by a few milliseconds; refreshWebhookBackends keeps the minute and
+    // returns at once on any other page type.
+    webhookBackendTimer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      void refreshWebhookBackends();
+    }, WEBHOOK_BACKEND_TICK_MS);
     if (!watcherSettingsLoaded) {
       watcherSettingsLoaded = true;
     }
@@ -4938,6 +4965,10 @@ spec:
     if (freshnessTimer) {
       clearInterval(freshnessTimer);
       freshnessTimer = null;
+    }
+    if (webhookBackendTimer) {
+      clearInterval(webhookBackendTimer);
+      webhookBackendTimer = null;
     }
     if (clusterId && workloadKey) {
       if (activeConfigurationSyncScopeKey === `${clusterId}:${workloadKey}`) {
