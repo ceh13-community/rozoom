@@ -344,6 +344,20 @@ describe("pod named by a Global Triage link", () => {
     expect(window.location.search).toBe("?workload=pods&q=checkout-0");
   });
 
+  it("ignores a link for the same pod on another cluster (a workspace pane)", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/dashboard/clusters/prod-a?workload=pods&q=checkout-0&focus=checkout-0&focus_ns=shop",
+    );
+    const view = render(PodsList, {
+      props: { data: { slug: CLUSTER, title: `Pods - Cluster: ${CLUSTER}` } as never },
+    });
+    expect((await view.findAllByText("checkout-0")).length).toBeGreaterThan(0);
+    expect(view.getByPlaceholderText("Filter pods...")).toHaveValue("");
+    expect(panelOpen()).toBeNull();
+  });
+
   it("opens nothing for a pod of the same name in another namespace", async () => {
     const view = renderAt("?workload=pods&q=checkout-0&focus=checkout-0&focus_ns=other");
     expect((await view.findAllByText("checkout-0")).length).toBeGreaterThan(0);

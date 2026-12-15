@@ -24,8 +24,12 @@ export const TRIAGE_VIEW_MAX_AGE_MS = 5 * 60_000;
 
 const views = new Map<string, TriageViewSnapshot>();
 
-export function saveTriageView(clusterId: string, view: TriageViewSnapshot) {
+export function saveTriageView(clusterId: string, view: TriageViewSnapshot, now = Date.now()) {
   if (!clusterId) return;
+  // Scans of clusters nobody came back to (or that were removed) go once they are stale.
+  for (const [key, kept] of views) {
+    if (now - kept.savedAt > TRIAGE_VIEW_MAX_AGE_MS) views.delete(key);
+  }
   views.set(clusterId, view);
 }
 

@@ -4,6 +4,7 @@ import {
   clearListFocusOpenParams,
   createListFocusOpener,
   findListFocusTarget,
+  isListFocusCluster,
   readListFocusRoute,
 } from "./list-focus-route";
 
@@ -107,7 +108,7 @@ describe("createListFocusOpener", () => {
       "",
       "/dashboard/clusters/c1?workload=pods&q=api-0&focus=api-0&focus_ns=prod",
     );
-    const opener = createListFocusOpener("pods");
+    const opener = createListFocusOpener("pods", "c1");
     const open = vi.fn();
     expect(opener.initialQuery).toBe("api-0");
 
@@ -124,8 +125,12 @@ describe("createListFocusOpener", () => {
   });
 
   it("does nothing for a list the link is not for", () => {
-    window.history.replaceState(null, "", "/x?workload=pods&q=api-0&focus=api-0");
-    const opener = createListFocusOpener("deployments");
+    window.history.replaceState(
+      null,
+      "",
+      "/dashboard/clusters/c1?workload=pods&q=api-0&focus=api-0",
+    );
+    const opener = createListFocusOpener("deployments", "c1");
     const open = vi.fn();
     expect(opener.initialQuery).toBe("");
     expect(opener.consume([{ name: "api-0" }], name, namespace, open)).toBe(false);
@@ -133,9 +138,37 @@ describe("createListFocusOpener", () => {
     expect(window.location.search).toBe("?workload=pods&q=api-0&focus=api-0");
   });
 
+  it("does nothing for a list of another cluster (a workspace pane)", () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/dashboard/clusters/prod-a?workload=pods&q=api-0&focus=api-0&focus_ns=prod",
+    );
+    const opener = createListFocusOpener("pods", "prod-b");
+    const open = vi.fn();
+    expect(opener.initialQuery).toBe("");
+    expect(opener.consume([{ name: "api-0", namespace: "prod" }], name, namespace, open)).toBe(
+      false,
+    );
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it("leaves an address without focus untouched", () => {
     window.history.replaceState(null, "", "/x?workload=pods&q=a#top");
     clearListFocusOpenParams();
     expect(`${window.location.search}${window.location.hash}`).toBe("?workload=pods&q=a#top");
+  });
+});
+
+describe("isListFocusCluster", () => {
+  it("matches the cluster page of that cluster only", () => {
+    expect(isListFocusCluster("/dashboard/clusters/c1", "c1")).toBe(true);
+    expect(isListFocusCluster("/dashboard/clusters/c1/", "c1")).toBe(true);
+    expect(isListFocusCluster("/dashboard/clusters/my%20cluster", "my cluster")).toBe(true);
+    expect(isListFocusCluster("/dashboard/clusters/c1", "c2")).toBe(false);
+    expect(isListFocusCluster("/dashboard/clusters/c1/extra", "c1")).toBe(false);
+    expect(isListFocusCluster("/dashboard", "c1")).toBe(false);
+    expect(isListFocusCluster("/dashboard/clusters/c1", "")).toBe(false);
+    expect(isListFocusCluster("/dashboard/clusters/%E0%A4%A", "c1")).toBe(false);
   });
 });

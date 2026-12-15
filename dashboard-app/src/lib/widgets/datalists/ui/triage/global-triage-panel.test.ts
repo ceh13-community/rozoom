@@ -106,6 +106,32 @@ describe("global-triage-panel", () => {
     expect(mockKubectlJson.mock.calls.length).toBe(callsAfterScan);
   });
 
+  it("scans again on the way back when no resource type could be read, and shows the error", async () => {
+    mockKubectlRawArgsFront.mockResolvedValue({ output: "pods\nnodes\n", errors: "", code: 0 });
+    mockKubectlJson.mockRejectedValue(new Error("connection refused"));
+    const props = {
+      data: {
+        title: "Global Triage",
+        slug: "cluster-a",
+        workload: "globaltriage",
+        sort_field: null,
+      },
+    };
+
+    const first = render(GlobalTriagePanel, { props });
+    expect(
+      await first.findByText("Failed to load all supported triage resource types."),
+    ).toBeInTheDocument();
+    const callsAfterFirst = mockKubectlJson.mock.calls.length;
+    first.unmount();
+
+    const second = render(GlobalTriagePanel, { props });
+    expect(
+      await second.findByText("Failed to load all supported triage resource types."),
+    ).toBeInTheDocument();
+    expect(mockKubectlJson.mock.calls.length).toBeGreaterThan(callsAfterFirst);
+  });
+
   it("reads CustomResourceDefinitions without their schemas and still flags a broken one", async () => {
     mockKubectlRawArgsFront.mockImplementation((args: string[]) => {
       if (args[0] === "api-resources") {

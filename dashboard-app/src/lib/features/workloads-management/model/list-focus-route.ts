@@ -35,9 +35,30 @@ export function readListFocusRoute(search: string, workload: string): ListFocusR
   return { query: query || name || "", name, namespace };
 }
 
-/** Same as readListFocusRoute, from the address the window shows now. */
-export function readCurrentListFocusRoute(workload: string): ListFocusRoute | null {
+/**
+ * Whether the address is a cluster page of `clusterId` (/dashboard/clusters/<id>). Workspace
+ * panes show lists of other clusters next to the main page; a link for one cluster must not
+ * search or open anything in the list of another, where an object with the same name and
+ * namespace may exist (coredns, kube-proxy, the same app in staging and prod).
+ */
+export function isListFocusCluster(pathname: string, clusterId: string): boolean {
+  if (!clusterId) return false;
+  const match = /^\/dashboard\/clusters\/([^/]+)\/?$/.exec(pathname);
+  if (!match?.[1]) return false;
+  try {
+    return decodeURIComponent(match[1]) === clusterId;
+  } catch {
+    return false;
+  }
+}
+
+/** Same as readListFocusRoute, from the address the window shows now, for that cluster only. */
+export function readCurrentListFocusRoute(
+  workload: string,
+  clusterId: string,
+): ListFocusRoute | null {
   if (typeof window === "undefined") return null;
+  if (!isListFocusCluster(window.location.pathname, clusterId)) return null;
   return readListFocusRoute(window.location.search, workload);
 }
 
@@ -92,8 +113,8 @@ export function clearListFocusOpenParams() {
  * the first time it is found, then never again for this list instance. A focus that never
  * matches (the object is gone) leaves only the search, which shows the empty result.
  */
-export function createListFocusOpener(workload: string) {
-  const focus = readCurrentListFocusRoute(workload);
+export function createListFocusOpener(workload: string, clusterId: string) {
+  const focus = readCurrentListFocusRoute(workload, clusterId);
   let done = !focus?.name;
   return {
     focus,

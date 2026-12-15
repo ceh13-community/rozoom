@@ -483,7 +483,10 @@
   const paneIndexes = $derived(getPaneIndexes());
 
   // Global Triage links here with the object's name: its details open once it is listed.
-  const listFocus = createListFocusOpener("cronjobs");
+  const listFocus = createListFocusOpener(
+    "cronjobs",
+    untrack(() => data.slug),
+  );
   $effect(() => {
     listFocus.consume(
       cronJobs,
