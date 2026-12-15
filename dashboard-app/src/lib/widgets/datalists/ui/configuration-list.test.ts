@@ -1,5 +1,6 @@
 import { fireEvent, render, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setInitialConfigurationItems } from "$features/check-health";
 import { setSelectedNamespace } from "$features/namespace-management";
 import { showRuntimeDiagnostics } from "$features/check-health/model/runtime-diagnostics-preferences";
 import { setDashboardDataProfile } from "$shared/lib/dashboard-data-profile.svelte";
@@ -8,6 +9,7 @@ import * as kubectlProxy from "$shared/api/kubectl-proxy";
 
 vi.mock("$shared/api/kubectl-proxy", () => ({
   kubectlJson: vi.fn().mockResolvedValue({ items: [] }),
+  kubectlJsonArgs: vi.fn().mockResolvedValue({ items: [] }),
   kubectlRawArgsFront: vi
     .fn()
     .mockResolvedValue({ code: 0, output: "apiVersion: v1\nkind: ConfigMap\n", errors: "" }),
@@ -266,6 +268,204 @@ describe("configuration-list", () => {
     expect(queryByLabelText("Sort preset")).not.toBeInTheDocument();
     const firstRow = container.querySelector("tbody tr td:nth-child(3)");
     expect(firstRow?.textContent?.trim()).toBe("aaa-healthy");
+  });
+
+  it("puts a webhook whose Service is gone on top and says why", async () => {
+    vi.mocked(kubectlProxy.kubectlJsonArgs).mockImplementation((args: string[]) =>
+      Promise.resolve(
+        args.includes("policy")
+          ? {
+              items: [
+                { kind: "Service", metadata: { namespace: "policy", name: "gate" }, spec: {} },
+                {
+                  kind: "EndpointSlice",
+                  metadata: {
+                    namespace: "policy",
+                    labels: { "kubernetes.io/service-name": "gate" },
+                  },
+                  endpoints: [{ addresses: ["10.0.0.9"], conditions: { ready: true } }],
+                },
+              ],
+            }
+          : "Error from server (Forbidden): services is forbidden",
+      ),
+    );
+    const hook = (name: string, namespace: string, service: string) => ({
+      metadata: { name, uid: name },
+      webhooks: [
+        { name: `${name}.example.test`, clientConfig: { service: { namespace, name: service } } },
+      ],
+    });
+    const { container, findByText } = render(ConfigurationList, {
+      props: {
+        data: {
+          title: "Validating Webhooks - Cluster: minikube",
+          slug: "minikube",
+          uuid: "cluster-w",
+          workload: "validatingwebhookconfigurations",
+          sort_field: null,
+          workloadKey: "validatingwebhookconfigurations",
+          items: [
+            hook("aaa-healthy", "policy", "gate"),
+            hook("bbb-unreadable", "locked", "hidden"),
+            hook("zzz-broken", "policy", "removed"),
+          ],
+        },
+      },
+    });
+
+    expect(await findByText("Service policy/removed missing, failurePolicy Fail")).toBeTruthy();
+    const names = [...container.querySelectorAll("tbody tr")].map((row) =>
+      row.querySelector("td:nth-child(3)")?.textContent?.trim(),
+    );
+    expect(names[0]).toBe("zzz-broken");
+    expect(await findByText("Not checked")).toBeTruthy();
+    expect(await findByText("OK")).toBeTruthy();
+  });
+
+  describe("webhook Service checks", () => {
+    const hook = (name: string, service: string) => ({
+      metadata: { name, uid: name },
+      webhooks: [
+        {
+          name: `${name}.example.test`,
+          clientConfig: { service: { namespace: "policy", name: service } },
+        },
+      ],
+    });
+    const webhookData = (items: Record<string, unknown>[]) => ({
+      title: "Validating Webhooks - Cluster: minikube",
+      slug: "minikube",
+      uuid: "cluster-w",
+      workload: "validatingwebhookconfigurations",
+      sort_field: null,
+      workloadKey: "validatingwebhookconfigurations" as const,
+      items,
+    });
+    const readyGate = {
+      items: [
+        { kind: "Service", metadata: { namespace: "policy", name: "gate" }, spec: {} },
+        {
+          kind: "EndpointSlice",
+          metadata: { namespace: "policy", labels: { "kubernetes.io/service-name": "gate" } },
+          endpoints: [{ addresses: ["10.0.0.9"], conditions: { ready: true } }],
+        },
+      ],
+    };
+    const rowNames = (container: HTMLElement) =>
+      [...container.querySelectorAll("tbody tr")].map((row) =>
+        row.querySelector("td:nth-child(3)")?.textContent?.trim(),
+      );
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("keeps the newer list when a check started on an older one lands", async () => {
+      let land: (value: { items: unknown[] }) => void = () => {};
+      vi.mocked(kubectlProxy.kubectlJsonArgs).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            land = resolve as typeof land;
+          }),
+      );
+      const { container } = render(ConfigurationList, {
+        props: { data: webhookData([hook("old-a", "gate"), hook("deleted-b", "gate")]) },
+      });
+      await waitFor(() => expect(kubectlProxy.kubectlJsonArgs).toHaveBeenCalledTimes(1));
+
+      setInitialConfigurationItems("cluster-w", "validatingwebhookconfigurations", [
+        hook("new-hook", "gate"),
+      ]);
+      await waitFor(() => expect(rowNames(container)).toEqual(["new-hook"]));
+
+      land({ items: [] });
+      await waitFor(() =>
+        expect(container.textContent).toContain("Service policy/gate missing, failurePolicy Fail"),
+      );
+      expect(rowNames(container)).toEqual(["new-hook"]);
+      expect(kubectlProxy.kubectlJsonArgs).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps a polled list when a check started on the page's first list lands", async () => {
+      setDashboardDataProfile("low_load");
+      let land: (value: { items: unknown[] }) => void = () => {};
+      vi.mocked(kubectlProxy.kubectlJsonArgs).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            land = resolve as typeof land;
+          }),
+      );
+      vi.mocked(kubectlProxy.kubectlJson).mockResolvedValue({ items: [hook("new-hook", "gate")] });
+      try {
+        const { container } = render(ConfigurationList, {
+          props: { data: webhookData([hook("old-a", "gate"), hook("deleted-b", "gate")]) },
+        });
+        await waitFor(() => expect(rowNames(container)).toEqual(["new-hook"]));
+        expect(kubectlProxy.kubectlJsonArgs).toHaveBeenCalledTimes(1);
+
+        land({ items: [] });
+        await waitFor(() =>
+          expect(container.textContent).toContain(
+            "Service policy/gate missing, failurePolicy Fail",
+          ),
+        );
+        expect(rowNames(container)).toEqual(["new-hook"]);
+      } finally {
+        setDashboardDataProfile("balanced");
+      }
+    });
+
+    it("checks a webhook with a Service no check has covered at once", async () => {
+      vi.mocked(kubectlProxy.kubectlJsonArgs).mockResolvedValue(readyGate);
+      const { findByText } = render(ConfigurationList, {
+        props: { data: webhookData([hook("aaa-healthy", "gate")]) },
+      });
+      expect(await findByText("OK")).toBeTruthy();
+
+      setInitialConfigurationItems("cluster-w", "validatingwebhookconfigurations", [
+        hook("aaa-healthy", "gate"),
+        hook("zzz-new", "removed"),
+      ]);
+      expect(await findByText("Service policy/removed missing, failurePolicy Fail")).toBeTruthy();
+      expect(kubectlProxy.kubectlJsonArgs).toHaveBeenCalledTimes(2);
+    });
+
+    it("re-reads the Services on a timer while the list itself does not change", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+      vi.mocked(kubectlProxy.kubectlJsonArgs).mockResolvedValueOnce({ items: [] });
+      vi.mocked(kubectlProxy.kubectlJsonArgs).mockResolvedValue(readyGate);
+      const { findByText, queryByText } = render(ConfigurationList, {
+        props: { data: webhookData([hook("aaa-hook", "gate")]) },
+      });
+      expect(await findByText("Service policy/gate missing, failurePolicy Fail")).toBeTruthy();
+
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(kubectlProxy.kubectlJsonArgs).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await findByText("OK")).toBeTruthy();
+      expect(queryByText("Service policy/gate missing, failurePolicy Fail")).toBeNull();
+      expect(kubectlProxy.kubectlJsonArgs).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not take the name sort older versions wrote on a plain visit as a pick", async () => {
+      // The exact record 0.26.9 leaves after opening Validating Webhooks without a click.
+      window.localStorage.setItem(
+        "dashboard.configuration.table.state.v1:cluster-w:validatingwebhookconfigurations",
+        JSON.stringify({ sortBy: "name", sortDirection: "asc", quickFilter: "all" }),
+      );
+      vi.mocked(kubectlProxy.kubectlJsonArgs).mockResolvedValue(readyGate);
+      const { container, findByText, queryByRole } = render(ConfigurationList, {
+        props: { data: webhookData([hook("aaa-healthy", "gate"), hook("zzz-broken", "removed")]) },
+      });
+
+      expect(await findByText("Service policy/removed missing, failurePolicy Fail")).toBeTruthy();
+      expect(rowNames(container)).toEqual(["zzz-broken", "aaa-healthy"]);
+      expect(queryByRole("button", { name: "Default sort" })).toBeNull();
+      expect(
+        window.localStorage.getItem("dashboard.table-sort.v1:validatingwebhookconfigurations"),
+      ).toBeNull();
+    });
   });
 
   it("keeps a sort per page type across clusters and returns to problems first", async () => {

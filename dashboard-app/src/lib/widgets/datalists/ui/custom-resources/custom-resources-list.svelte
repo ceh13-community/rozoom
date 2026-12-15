@@ -62,6 +62,10 @@
   } from "./model/custom-resource-instance-row";
   import type { CustomResourceRow } from "./model/custom-resources-row-adapter";
   import TableToolbarShell from "../table-toolbar-shell.svelte";
+  import {
+    readTableSortPreference,
+    saveTableSortPreference,
+  } from "../common/table-sort-preference";
   import ResourceSummaryStrip from "../common/resource-summary-strip.svelte";
   import SectionRuntimeStatus from "../common/section-runtime-status.svelte";
   import WatcherToolbarControls from "../watcher-toolbar-controls.svelte";
@@ -140,8 +144,33 @@
     "problemScore" | "name" | "group" | "version" | "scope" | "resource" | "summary" | "age"
   >("problemScore");
   let sortDirection = $state<"asc" | "desc">("desc");
-  let instanceSortBy = $state<"name" | "namespace" | "status" | "age">("name");
-  let instanceSortDirection = $state<"asc" | "desc">("asc");
+  // Instances of every custom resource share one kept sort: problems first by default.
+  const INSTANCE_SORT_PAGE = "customresource-instances";
+  const INSTANCE_SORT_COLUMNS = ["problemScore", "name", "namespace", "status", "age"] as const;
+  type InstanceSortColumn = (typeof INSTANCE_SORT_COLUMNS)[number];
+  const INSTANCE_PROBLEMS_FIRST = { column: "problemScore", direction: "desc" } as const;
+  const isInstanceSortColumn = (column: string): column is InstanceSortColumn =>
+    (INSTANCE_SORT_COLUMNS as readonly string[]).includes(column);
+  const storedInstanceSort = readTableSortPreference(INSTANCE_SORT_PAGE, isInstanceSortColumn);
+  let instanceSortBy = $state<InstanceSortColumn>(
+    storedInstanceSort && isInstanceSortColumn(storedInstanceSort.column)
+      ? storedInstanceSort.column
+      : INSTANCE_PROBLEMS_FIRST.column,
+  );
+  let instanceSortDirection = $state<"asc" | "desc">(
+    storedInstanceSort?.direction ?? INSTANCE_PROBLEMS_FIRST.direction,
+  );
+  const instanceSortIsDefault = $derived(
+    instanceSortBy === INSTANCE_PROBLEMS_FIRST.column &&
+      instanceSortDirection === INSTANCE_PROBLEMS_FIRST.direction,
+  );
+  $effect(() => {
+    saveTableSortPreference(
+      INSTANCE_SORT_PAGE,
+      { column: instanceSortBy, direction: instanceSortDirection },
+      INSTANCE_PROBLEMS_FIRST,
+    );
+  });
 
   const sourceItems = $derived(runtimeItems);
   const rows = $derived.by(() => createCustomResourceRows(sourceItems));
@@ -222,6 +251,14 @@
   });
   const sortedInstanceRows = $derived.by(() =>
     [...instanceRows].sort((left, right) => {
+      if (instanceSortBy === "problemScore") {
+        const byScore = left.problemScore - right.problemScore;
+        if (byScore !== 0) return instanceSortDirection === "asc" ? byScore : -byScore;
+        // Equal scores read A-Z in both directions.
+        return (
+          compareText(left.namespace, right.namespace) || compareText(left.name, right.name)
+        );
+      }
       const leftValue =
         instanceSortBy === "name"
           ? left.name
@@ -1138,6 +1175,19 @@
           </div>
         </div>
         <div class="flex items-center gap-2">
+          {#if !instanceSortIsDefault}
+            <Button
+              variant="outline"
+              size="sm"
+              title="Sort problems first, as the page does by default"
+              onclick={() => {
+                instanceSortBy = INSTANCE_PROBLEMS_FIRST.column;
+                instanceSortDirection = INSTANCE_PROBLEMS_FIRST.direction;
+              }}
+            >
+              Default sort
+            </Button>
+          {/if}
           <Button
             variant="outline"
             size="sm"
