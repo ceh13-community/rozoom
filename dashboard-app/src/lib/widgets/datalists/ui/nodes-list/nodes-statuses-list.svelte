@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createListFocusOpener } from "$features/workloads-management/model/list-focus-route";
   import { liveNowMs } from "$shared/lib/live-age.svelte";
   import { registerUnsavedWork } from "$shared/lib/unsaved-work";
   import { createWorkbenchReveal } from "../common/workbench-reveal.svelte";
@@ -489,6 +490,17 @@
       undefined
     );
   }
+
+  // Global Triage links here with the object's name: its details open once it is listed.
+  const listFocus = createListFocusOpener("nodesstatus");
+  $effect(() => {
+    listFocus.consume(
+      ($clusterNodes as NodeItem[]),
+      (node) => node.metadata?.name,
+      (node) => node.metadata?.namespace,
+      (node) => openSheet(node),
+    );
+  });
 
   function openSheet(node: NodeItem, section: "top" | "events" | null = null) {
     selectedNode.set(node);
@@ -1720,6 +1732,7 @@
   <DataTable
     clusterName={resolvePageClusterName(data)}
     data={allNodeData}
+    initialNameFilter={listFocus.initialQuery}
     {columns}
     {watcherEnabled}
     {watcherRefreshSeconds}

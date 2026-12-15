@@ -2,6 +2,7 @@
   lang="ts"
   generics="TData extends { uid: string; name: string; namespace: string; node: string }"
 >
+  import { untrack } from "svelte";
   import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import {
     type ColumnDef,
@@ -42,6 +43,8 @@
     columns: ColumnDef<TData>[];
     data: TData[];
     onRowClick: (row: TData) => void;
+    /** Search text the list starts with, from a link that names one object. */
+    initialNameFilter?: string;
     isRowSelected?: (row: TData) => boolean;
     onToggleGroupSelection?: (groupKey: string, next: boolean, rowIds: string[]) => void;
     watcherEnabled: boolean;
@@ -59,6 +62,7 @@
     data,
     columns,
     onRowClick,
+    initialNameFilter = "",
     isRowSelected = () => false,
     onToggleGroupSelection = () => {},
     watcherEnabled,
@@ -74,7 +78,11 @@
   let paginationPageIndex = $state(0);
   let paginationPageSize = $state(100);
   let sorting = $state<SortingState>([{ id: "problemScore", desc: true }]);
-  let columnFilters = $state<ColumnFiltersState>([]);
+  // A link that names one object (Global Triage) opens the list already filtered to it.
+  const startNameFilter = untrack(() => initialNameFilter.trim());
+  let columnFilters = $state<ColumnFiltersState>(
+    startNameFilter ? [{ id: "name", value: startNameFilter }] : [],
+  );
   let columnVisibility = $state<VisibilityState>({ problemScore: false });
   let collapsedGroups = $state(new Set<string>());
   let selectedNamespaces = $state(new Set<string>());

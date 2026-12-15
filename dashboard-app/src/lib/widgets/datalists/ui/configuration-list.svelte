@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createListFocusOpener } from "$features/workloads-management/model/list-focus-route";
   import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { describeListError } from "$shared/lib/list-error";
   import { toKubeEvent, type KubeEventJson } from "$shared/lib/kube-events";
@@ -3057,6 +3058,18 @@
     }
     selectedRowIds = updated;
   }
+
+  // Global Triage links here with the object's name: the search comes from `q` (read on mount
+  // below), and the object's details open once it is listed.
+  const listFocus = createListFocusOpener(untrack(() => workloadKey));
+  $effect(() => {
+    listFocus.consume(
+      rowsSnapshot,
+      (row) => row.name,
+      (row) => row.namespace,
+      (row) => showDetails(row),
+    );
+  });
 
   function showDetails(row: ConfigurationRow) {
     selectedDetail = row;

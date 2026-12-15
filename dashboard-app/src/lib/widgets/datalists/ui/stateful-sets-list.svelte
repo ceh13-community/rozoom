@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createListFocusOpener } from "$features/workloads-management/model/list-focus-route";
   import { parseKubeEvents } from "$shared/lib/kube-events";
   import { registerUnsavedWork } from "$shared/lib/unsaved-work";
   import { isLiveItemGone, pickLiveItem } from "./common/workload-details-model";
@@ -487,6 +488,17 @@
     return activeIncidentTimeline.filter((marker) => marker.severity === "warning");
   });
   const paneIndexes = $derived(getPaneIndexes());
+
+  // Global Triage links here with the object's name: its details open once it is listed.
+  const listFocus = createListFocusOpener("statefulsets");
+  $effect(() => {
+    listFocus.consume(
+      statefulSets,
+      (item) => item.metadata?.name,
+      (item) => item.metadata?.namespace,
+      (item) => openSheet(item),
+    );
+  });
 
   function openSheet(item: StatefulSetItem) {
     selectedItem.set(item);
@@ -2632,6 +2644,7 @@
   <DataTable
     clusterName={resolvePageClusterName(data)}
     data={rows}
+    initialNameFilter={listFocus.initialQuery}
     {columns}
     isRowSelected={(row) => isStatefulSetSelected(row.uid)}
     onToggleGroupSelection={toggleGroupSelection}

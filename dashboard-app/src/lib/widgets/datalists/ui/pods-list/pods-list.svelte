@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createListFocusOpener } from "$features/workloads-management/model/list-focus-route";
   import { liveNowMs } from "$shared/lib/live-age.svelte";
   import { provideListFreshness } from "../common/list-freshness-context.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
@@ -121,7 +122,10 @@
   let watcherError = $state<string | null>(null);
   let watcherSettingsLoaded = $state(false);
   let activeClusterId = $state<string | null>(null);
-  let query = $state("");
+  // Global Triage links here with the pod's name: the search starts with it and the pod's
+  // details open once it is listed.
+  const listFocus = createListFocusOpener("pods");
+  let query = $state(listFocus.initialQuery);
   let enrichedTableEnabled = $state(DEFAULT_WATCHER_SETTINGS.enrichedTableEnabled);
   let selectedPodIds = $state(new Set<string>());
   let deletingPodIds = $state(new Set<string>());
@@ -716,6 +720,15 @@
     }
     selectedPodIds = new Set(availableIds);
   }
+
+  $effect(() => {
+    listFocus.consume(
+      rows,
+      (row) => row.name,
+      (row) => row.namespace,
+      (row) => openDetails(row.uid),
+    );
+  });
 
   function openDetails(rowUid: string) {
     const pod = getPodByUid(rowUid);

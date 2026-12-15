@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createListFocusOpener } from "$features/workloads-management/model/list-focus-route";
   import { parseKubeEvents } from "$shared/lib/kube-events";
   import { registerUnsavedWork } from "$shared/lib/unsaved-work";
   import { isLiveItemGone, pickLiveItem } from "./common/workload-details-model";
@@ -548,6 +549,17 @@
       cell: ({ row }) => liveAge(row.original.createdAt, row.original.age),
     },
   ];
+
+  // Global Triage links here with the object's name: its details open once it is listed.
+  const listFocus = createListFocusOpener("daemonsets");
+  $effect(() => {
+    listFocus.consume(
+      daemonSets,
+      (item) => item.metadata?.name,
+      (item) => item.metadata?.namespace,
+      (item) => openSheet(item),
+    );
+  });
 
   function openSheet(item: DaemonSetItem) {
     selectedItem.set(item);
@@ -3332,6 +3344,7 @@
 <DataTable
   clusterName={resolvePageClusterName(data)}
   data={rows}
+  initialNameFilter={listFocus.initialQuery}
   {columns}
   isRowSelected={(row) => isDaemonSetSelected(row.uid)}
   onToggleGroupSelection={toggleGroupSelection}
