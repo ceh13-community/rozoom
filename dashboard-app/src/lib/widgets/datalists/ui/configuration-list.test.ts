@@ -314,8 +314,8 @@ describe("configuration-list", () => {
     });
 
     expect(await findByText("Service policy/removed missing, failurePolicy Fail")).toBeTruthy();
-    const names = [...container.querySelectorAll("tbody tr")].map(
-      (row) => row.querySelector("td:nth-child(3)")?.textContent?.trim(),
+    const names = [...container.querySelectorAll("tbody tr")].map((row) =>
+      row.querySelector("td:nth-child(3)")?.textContent?.trim(),
     );
     expect(names[0]).toBe("zzz-broken");
     expect(await findByText("Not checked")).toBeTruthy();
