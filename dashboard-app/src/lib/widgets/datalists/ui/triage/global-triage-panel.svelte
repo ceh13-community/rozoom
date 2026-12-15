@@ -188,7 +188,10 @@
       failedResourceTypes = nextFailed;
       resources = nextResources;
       currentPage = 0;
-      scannedAt = Date.now();
+      // A scan where no resource type could be read is not kept: coming back must scan again
+      // and show the error, not an empty "No problems found." (a user allowed only in their
+      // own namespace gets forbidden on every --all-namespaces list).
+      scannedAt = nextSupported > 0 ? Date.now() : null;
 
       if (nextSupported === 0 && (nextFailed > 0 || nextUnsupported > 0)) {
         errorMessage =

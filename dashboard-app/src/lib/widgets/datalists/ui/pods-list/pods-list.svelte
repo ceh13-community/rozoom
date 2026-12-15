@@ -124,7 +124,10 @@
   let activeClusterId = $state<string | null>(null);
   // Global Triage links here with the pod's name: the search starts with it and the pod's
   // details open once it is listed.
-  const listFocus = createListFocusOpener("pods");
+  const listFocus = createListFocusOpener(
+    "pods",
+    untrack(() => data.slug),
+  );
   let query = $state(listFocus.initialQuery);
   let enrichedTableEnabled = $state(DEFAULT_WATCHER_SETTINGS.enrichedTableEnabled);
   let selectedPodIds = $state(new Set<string>());

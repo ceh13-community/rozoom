@@ -700,7 +700,10 @@
   }
 
   // Global Triage links here with the object's name: its details open once it is listed.
-  const listFocus = createListFocusOpener("deployments");
+  const listFocus = createListFocusOpener(
+    "deployments",
+    untrack(() => data.slug),
+  );
   $effect(() => {
     listFocus.consume(
       deploymentsSnapshot,

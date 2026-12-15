@@ -7,7 +7,7 @@
   import { expandWorkbenchOnRealtimeSwitch } from "../common/realtime-expand.svelte";
   import { yamlApplyError } from "../common/yaml-apply-guard";
   import ActionNotificationBar from "$shared/ui/action-notification-bar.svelte";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { writable, readable, type Readable } from "svelte/store";
   import { path } from "@tauri-apps/api";
   import { BaseDirectory, mkdir, remove, writeTextFile } from "@tauri-apps/plugin-fs";
@@ -492,7 +492,10 @@
   }
 
   // Global Triage links here with the object's name: its details open once it is listed.
-  const listFocus = createListFocusOpener("nodesstatus");
+  const listFocus = createListFocusOpener(
+    "nodesstatus",
+    untrack(() => data.slug),
+  );
   $effect(() => {
     listFocus.consume(
       ($clusterNodes as NodeItem[]),

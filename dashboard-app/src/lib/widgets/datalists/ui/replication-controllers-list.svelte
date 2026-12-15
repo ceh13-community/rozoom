@@ -3,7 +3,7 @@
   import { compareNatural } from "$shared/lib/natural-compare";
   import { provideListFreshness } from "./common/list-freshness-context.svelte";
   import { invalidateAll } from "$app/navigation";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { resolvePageClusterName, type PageData } from "$entities/cluster";
   import { selectedNamespace } from "$features/namespace-management";
   import { buildSectionSummaryItems } from "$features/section-runtime";
@@ -19,7 +19,10 @@
   let { data }: { data: PageData & { replicationcontrollers?: ReplicationControllerItem[] } } = $props();
   // Global Triage links here with the object's name; this page has no details panel, so the
   // search alone narrows the list to it.
-  let query = $state(createListFocusOpener("replicationcontrollers").initialQuery);
+  let query = $state(createListFocusOpener(
+    "replicationcontrollers",
+    untrack(() => data.slug),
+  ).initialQuery);
   let sortBy = $state<"name" | "namespace" | "replicas" | "desired" | "selector">("name");
   let sortDirection = $state<"asc" | "desc">("asc");
   let routeLoadedAt = $state(Date.now());

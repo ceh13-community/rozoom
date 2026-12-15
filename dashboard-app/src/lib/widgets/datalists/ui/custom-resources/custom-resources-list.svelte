@@ -4,7 +4,7 @@
   import { provideListFreshness } from "../common/list-freshness-context.svelte";
   import ActionNotificationBar from "$shared/ui/action-notification-bar.svelte";
   import { liveAge } from "$shared/lib/live-age.svelte";
-  import { onDestroy, onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import { isTypingOutside, revealResult } from "$shared/lib/reveal-result";
   import { resolvePageClusterName, type PageData } from "$entities/cluster";
   import { runDebugDescribe } from "$features/resource-debug-runtime";
@@ -94,7 +94,10 @@
   let { data }: Props = $props();
   // Global Triage links here with the CRD's name: the search starts with it and its details
   // open once it is listed.
-  const listFocus = createListFocusOpener("customresourcedefinitions");
+  const listFocus = createListFocusOpener(
+    "customresourcedefinitions",
+    untrack(() => data.slug),
+  );
   let query = $state(listFocus.initialQuery);
   let selectedIds = $state(new Set<string>());
   let deletingIds = $state(new Set<string>());

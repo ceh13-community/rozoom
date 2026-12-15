@@ -551,7 +551,10 @@
   ];
 
   // Global Triage links here with the object's name: its details open once it is listed.
-  const listFocus = createListFocusOpener("daemonsets");
+  const listFocus = createListFocusOpener(
+    "daemonsets",
+    untrack(() => data.slug),
+  );
   $effect(() => {
     listFocus.consume(
       daemonSets,
