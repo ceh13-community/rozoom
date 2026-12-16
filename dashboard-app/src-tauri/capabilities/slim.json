@@ -246,12 +246,6 @@
         },
         {
           "path": "$HOME/.kube/**"
-        },
-        {
-          "path": "$DOWNLOAD/rozoom"
-        },
-        {
-          "path": "$DOWNLOAD/rozoom/**"
         }
       ]
     },
