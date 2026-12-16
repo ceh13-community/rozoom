@@ -354,7 +354,7 @@
       icon: KeyRound,
       security: "high",
       securityDetail:
-        "For admins who configure the OIDC issuer manually. Most users should pick Cloud Provider or Exec Plugin above.",
+        "For admins who configure the OIDC issuer manually. Most users should pick Exec Plugin above, or Cloud Provider where it is offered.",
     },
     {
       id: "token",
@@ -363,7 +363,7 @@
       icon: Ticket,
       security: "medium",
       securityDetail:
-        "Long-lived token stored as-is. No auto-rotation. Prefer Cloud Provider, Exec Plugin, or projected ServiceAccount tokens for production.",
+        "Long-lived token stored as-is. No auto-rotation. Prefer Exec Plugin, Cloud Provider where it is offered, or projected ServiceAccount tokens for production.",
     },
   ];
 

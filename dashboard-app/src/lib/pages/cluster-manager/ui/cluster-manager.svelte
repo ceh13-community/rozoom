@@ -18,7 +18,6 @@
     kubeConfigSuccess,
     isKubeConfigLoading,
     hasLocalScanConsent,
-    needsLocalScanConsent,
     runLocalDiscoveryScan,
   } from "$features/cluster-finder";
   import {
@@ -462,11 +461,9 @@
   // cluster`, this button picked up the new kubeconfig entry but the
   // wizard's "Local clusters" list stayed stale until the user found and
   // clicked Rescan separately. Fire both from here instead. We never scan
-  // without consent — if the user hasn't decided yet, show a one-line
-  // opt-in hint rather than scanning silently.
-  let showLocalScanHint = $state(false);
+  // without consent. The local scan reads the same kubeconfig as this panel,
+  // so with no kubeconfig it has nothing to find either.
   async function handleKubeconfigRefresh() {
-    showLocalScanHint = needsLocalScanConsent();
     // The file may have changed (other server, other user): every earlier verdict is
     // about something else now, and a probe still running belongs to the old file.
     probeGeneration += 1;
@@ -1317,8 +1314,10 @@
                   )}
                 </li>
                 <li>
-                  <strong>Connect Cluster</strong> - auth methods: Cloud Provider, Exec Plugin, X.509
-                  Certificate, Manual OIDC, Bearer Token
+                  <strong>Connect Cluster</strong> - auth methods: {availableCloudProviders.length >
+                  0
+                    ? "Cloud Provider, "
+                    : ""}Exec Plugin, X.509 Certificate, Manual OIDC, Bearer Token
                 </li>
                 <li>
                   <strong>Cloud Providers</strong> - detected bundled tools, OS tools, and cloud credentials
@@ -1855,12 +1854,10 @@
                     ↻ Refresh
                   {/if}
                 </Button>
-                {#if showLocalScanHint}
-                  <p class="text-xs mt-2 text-slate-500 dark:text-slate-400">
-                    Looking for a local cluster (minikube, kind, k3d, docker-desktop)? Opt in to the
-                    local scan in "Connect a cluster" below.
-                  </p>
-                {/if}
+                <p class="text-xs mt-2 text-slate-500 dark:text-slate-400">
+                  Looking for a local cluster (minikube, kind, k3d, docker-desktop)? Start it first:
+                  it writes its context to your kubeconfig, and Refresh lists it here.
+                </p>
               </div>
             {:else}
               <div class="space-y-4">
