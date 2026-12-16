@@ -21,6 +21,7 @@
     evaluateProblemResource,
     getGlobalTriageManifest,
     readTriageCustomResourceDefinitions,
+    readTriageSecrets,
     type ProblemResource,
   } from "$features/workloads-management";
 
@@ -144,11 +145,16 @@
               : entry.command;
             const response =
               entry.key === "customresourcedefinitions"
-                ? await readTriageCustomResourceDefinitions({ clusterId, signal: controller.signal })
-                : await kubectlJson<{ items?: Array<Record<string, unknown>> }>(resolved, {
+                ? await readTriageCustomResourceDefinitions({
                     clusterId,
                     signal: controller.signal,
-                  });
+                  })
+                : entry.key === "secrets"
+                  ? await readTriageSecrets({ clusterId, signal: controller.signal })
+                  : await kubectlJson<{ items?: Array<Record<string, unknown>> }>(resolved, {
+                      clusterId,
+                      signal: controller.signal,
+                    });
             if (typeof response === "string") throw new Error(response);
             if (!response || typeof response !== "object") return [] as ProblemResource[];
             const items = Array.isArray(response.items) ? response.items : [];
