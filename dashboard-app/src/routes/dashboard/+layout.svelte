@@ -335,9 +335,6 @@
               </div>
             {/if}
           </div>
-          <!-- <div class="mt-auto p-4">
-            <SidebarTips />
-          </div> -->
         </div>
       </aside>
       <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
