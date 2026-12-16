@@ -38,6 +38,11 @@ const EMPTY_MAP_BY_HAND =
 const ANNOTATIONS =
   'The request is invalid: patch: Invalid value: "map[metadata:map[annotations:map[description:nightly report job kubectl.kubernetes.io/last-applied-configuration:{\\"apiVersion\\":\\"apps/v1\\",\\"kind\\":\\"Deployment\\",\\"metadata\\":{\\"annotations\\":{\\"description\\":\\"nightly report job\\",\\"team\\":\\"a\\"},\\"name\\":\\"shop\\",\\"namespace\\":\\"y8\\"},\\"spec\\":{\\"replicas\\":\\"abc\\",\\"selector\\":{\\"matchLabels\\":{\\"app\\":\\"shop\\"}},\\"template\\":{\\"metadata\\":{\\"labels\\":{\\"app\\":\\"shop\\"}},\\"spec\\":{\\"containers\\":[{\\"command\\":[\\"sleep\\",\\"3600\\"],\\"image\\":\\"busybox:1.36.1\\",\\"name\\":\\"app\\"}]}}}}\\n team:a]] spec:map[replicas:abc]]": unrecognized type: int32';
 
+// `replicas: abc` in a tab opened before the Deployment scaled: the server also quotes the
+// generation, resourceVersion and status of the tab, which only the cluster wrote.
+const STALE_TAB =
+  'The request is invalid: patch: Invalid value: "map[metadata:map[annotations:map[kubectl.kubernetes.io/last-applied-configuration:{\\"apiVersion\\":\\"apps/v1\\",\\"kind\\":\\"Deployment\\",\\"metadata\\":{\\"annotations\\":{\\"deployment.kubernetes.io/revision\\":\\"1\\"},\\"creationTimestamp\\":\\"2026-01-01T00:03:17Z\\",\\"generation\\":2,\\"labels\\":{\\"app\\":\\"shop\\"},\\"name\\":\\"shop\\",\\"namespace\\":\\"y8\\",\\"resourceVersion\\":\\"7751573\\",\\"uid\\":\\"00000000-0000-0000-0000-000000000000\\"},\\"spec\\":{\\"progressDeadlineSeconds\\":600,\\"replicas\\":\\"abc\\",\\"revisionHistoryLimit\\":10,\\"selector\\":{\\"matchLabels\\":{\\"app\\":\\"shop\\"}},\\"strategy\\":{\\"rollingUpdate\\":{\\"maxSurge\\":\\"25%\\",\\"maxUnavailable\\":\\"25%\\"},\\"type\\":\\"RollingUpdate\\"},\\"template\\":{\\"metadata\\":{\\"creationTimestamp\\":null,\\"labels\\":{\\"app\\":\\"shop\\"}},\\"spec\\":{\\"containers\\":[{\\"command\\":[\\"sh\\",\\"-c\\",\\"sleep 3600\\"],\\"image\\":\\"busybox:1.36.1\\",\\"imagePullPolicy\\":\\"IfNotPresent\\",\\"name\\":\\"busybox\\",\\"resources\\":{},\\"terminationMessagePath\\":\\"/dev/termination-log\\",\\"terminationMessagePolicy\\":\\"File\\"}],\\"dnsPolicy\\":\\"ClusterFirst\\",\\"restartPolicy\\":\\"Always\\",\\"schedulerName\\":\\"default-scheduler\\",\\"securityContext\\":{},\\"terminationGracePeriodSeconds\\":30}}},\\"status\\":{\\"availableReplicas\\":2,\\"conditions\\":[{\\"lastTransitionTime\\":\\"2026-01-01T00:03:17Z\\",\\"lastUpdateTime\\":\\"2026-01-01T00:03:18Z\\",\\"message\\":\\"ReplicaSet \\\\\\"shop-75444c6fd8\\\\\\" has successfully progressed.\\",\\"reason\\":\\"NewReplicaSetAvailable\\",\\"status\\":\\"True\\",\\"type\\":\\"Progressing\\"},{\\"lastTransitionTime\\":\\"2026-01-01T00:03:19Z\\",\\"lastUpdateTime\\":\\"2026-01-01T00:03:19Z\\",\\"message\\":\\"Deployment has minimum availability.\\",\\"reason\\":\\"MinimumReplicasAvailable\\",\\"status\\":\\"True\\",\\"type\\":\\"Available\\"}],\\"observedGeneration\\":2,\\"readyReplicas\\":2,\\"replicas\\":2,\\"updatedReplicas\\":2}}\\n] generation:2 resourceVersion:7751573] spec:map[replicas:abc] status:map[availableReplicas:2 observedGeneration:2 readyReplicas:2 replicas:2 updatedReplicas:2]]": unrecognized type: int32';
+
 // `replicas: abc` (wrong) and a command with a line break in it (correct).
 const MULTI_LINE =
   'The request is invalid: patch: Invalid value: "map[metadata:map[annotations:map[kubectl.kubernetes.io/last-applied-configuration:{\\"apiVersion\\":\\"apps/v1\\",\\"kind\\":\\"Deployment\\",\\"metadata\\":{\\"annotations\\":{},\\"name\\":\\"shop\\",\\"namespace\\":\\"y8\\"},\\"spec\\":{\\"replicas\\":\\"abc\\",\\"selector\\":{\\"matchLabels\\":{\\"app\\":\\"shop\\"}},\\"template\\":{\\"metadata\\":{\\"labels\\":{\\"app\\":\\"shop\\"}},\\"spec\\":{\\"containers\\":[{\\"command\\":[\\"sh\\",\\"-c\\",\\"echo a\\\\necho b; sleep 3600\\"],\\"image\\":\\"busybox:1.36.1\\",\\"name\\":\\"app\\"}]}}}}\\n]] spec:map[replicas:abc template:map[spec:map[]]]]": unrecognized type: int32';
@@ -139,6 +144,37 @@ describe("apply error summary", () => {
         `The request is invalid: patch: Invalid value: "${patch}": unrecognized type: int32`,
       ),
     ).toBe('spec.replicas: "abc" is not valid (unrecognized type: int32).');
+  });
+
+  it("leaves out what only the cluster wrote: status, generation, resourceVersion", () => {
+    // The tab still carries the status and version it was opened with; the server quotes
+    // them as changes next to the one field the person edited.
+    expect(goMapLeaves(quotedPatch(STALE_TAB))?.map((leaf) => leaf.path)).toEqual([
+      "metadata.generation",
+      "metadata.resourceVersion",
+      "spec.replicas",
+      "status.availableReplicas",
+      "status.observedGeneration",
+      "status.readyReplicas",
+      "status.replicas",
+      "status.updatedReplicas",
+    ]);
+    expect(summarizeInvalidPatchValue(STALE_TAB)).toBe(
+      'spec.replicas: "abc" is not valid (unrecognized type: int32).',
+    );
+  });
+
+  it("still names a status field when it is the only change", () => {
+    const patch =
+      'map[metadata:map[annotations:map[kubectl.kubernetes.io/last-applied-configuration:{\\"kind\\":\\"Deployment\\",\\"metadata\\":{\\"name\\":\\"shop\\",\\"namespace\\":\\"y8\\"},\\"status\\":{\\"replicas\\":\\"abc\\"}}\\n] resourceVersion:42] status:map[replicas:abc]]';
+    expect(patch.length).toBeGreaterThanOrEqual(200);
+    expect(
+      summarizeInvalidPatchValue(
+        `The request is invalid: patch: Invalid value: "${patch}": unrecognized type: int32`,
+      ),
+    ).toBe(
+      "One of the changed values is not valid (unrecognized type: int32): metadata.resourceVersion, status.replicas",
+    );
   });
 
   it("gives the reason alone when the only change is one it cannot name", () => {
