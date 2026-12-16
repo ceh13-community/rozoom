@@ -59,4 +59,41 @@ describe("CLI notifications", () => {
       stop();
     }
   });
+  it("hides the kubeconfig path and the timeout in both forms, as helm passes them", () => {
+    const stop = initCliNotifications();
+    try {
+      suppressCliNotifications(false);
+      emitCliNotification({
+        tool: "helm",
+        args: [
+          "rollback",
+          "web",
+          "3",
+          "--namespace",
+          "shop",
+          "--kubeconfig",
+          "/tmp/rozoom/kubeconfig-a1b2.yaml",
+          "--request-timeout",
+          "30s",
+        ],
+        success: true,
+      });
+      expect(toast.success).toHaveBeenLastCalledWith(
+        "Command executed",
+        expect.objectContaining({ description: "helm rollback web 3 --namespace shop" }),
+      );
+    } finally {
+      suppressCliNotifications(true);
+      stop();
+    }
+  });
+
+  it("does not take a kubeconfig path for the subcommand, a Windows path included", () => {
+    expect(
+      isUserFacingCommand(["--kubeconfig", "C:\\Users\\me\\kubeconfig", "uninstall", "web"]),
+    ).toBe(true);
+    expect(isUserFacingCommand(["--kubeconfig", "C:\\Users\\me\\kubeconfig", "get", "pods"])).toBe(
+      false,
+    );
+  });
 });
