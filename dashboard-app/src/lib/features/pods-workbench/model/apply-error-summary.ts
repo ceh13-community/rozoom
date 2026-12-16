@@ -18,6 +18,10 @@
  *   (`nodeSelector: {}`) looks the same.
  * So a field is called not valid only when it is the only change; several changes are
  * listed without blaming any of them.
+ *
+ * A tab opened before a controller moved the object still carries the status, generation
+ * and resourceVersion it was read with, and the server quotes them as changes next to the
+ * field the person edited. Those are left out, unless nothing else changed.
  */
 
 const LAST_APPLIED_KEY = "kubectl.kubernetes.io/last-applied-configuration";
@@ -28,6 +32,9 @@ const LONG_VALUE = 200;
  * $retainKeys, $deleteFromPrimitiveList): not a value a person wrote.
  */
 const MERGE_DIRECTIVE = /(^|\.)\$/;
+/** Written by the cluster, not by the person editing: see the note above. */
+const CLUSTER_WRITTEN =
+  /^(status|metadata\.(generation|resourceVersion|managedFields|uid|creationTimestamp))(\.|$)/;
 /** What a key is made of: field names, annotation and label keys, merge directives. */
 const KEY = /^[\w.$/-]+$/;
 /** The Go-quoted value after "Invalid value:", then the reason after it. */
@@ -125,7 +132,9 @@ export function summarizeInvalidPatchValue(raw: string): string | null {
   const [, quoted, reason] = match;
   if (quoted.length < LONG_VALUE) return null;
   const why = reason.trim();
-  const changes = goMapLeaves(quoted)?.filter((leaf) => !MERGE_DIRECTIVE.test(leaf.path));
+  const quotedChanges = goMapLeaves(quoted)?.filter((leaf) => !MERGE_DIRECTIVE.test(leaf.path));
+  const edited = quotedChanges?.filter((leaf) => !CLUSTER_WRITTEN.test(leaf.path));
+  const changes = edited?.length ? edited : quotedChanges;
   const fields = changes?.filter((leaf) => leaf.value !== EMPTY_MAP) ?? [];
   if (!changes || fields.length === 0) return `The server rejected a value in the YAML: ${why}.`;
   if (changes.length === 1) {
