@@ -5,7 +5,17 @@ export type PrometheusTarget = {
   name: string;
   namespace: string;
   port: number;
+  /**
+   * The Service has no selector (endpoints kept by hand, or ExternalName): the API proxy
+   * reaches it, a port-forward does not, as kubectl forwards to a pod picked by the selector.
+   */
+  selectorless?: true;
 };
+
+function hasSelector(svc: ServiceItem): boolean {
+  const selector = (svc.spec as { selector?: Record<string, string> } | undefined)?.selector;
+  return Boolean(selector && Object.keys(selector).length > 0);
+}
 
 function lower(target: string | undefined): string {
   return (target ?? "").toLowerCase();
@@ -120,5 +130,6 @@ export async function discoverPrometheusService(
     name: pick.metadata.name,
     namespace: ns,
     port: pickPort(pick),
+    ...(hasSelector(pick) ? {} : { selectorless: true as const }),
   };
 }

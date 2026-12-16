@@ -16,6 +16,7 @@ function createService(overrides: Partial<ServiceItem>): ServiceItem {
     },
     spec: {
       type: "ClusterIP",
+      selector: { "app.kubernetes.io/name": "service" },
       ports: [
         {
           name: "http",
@@ -340,6 +341,7 @@ describe("discoverPrometheusService", () => {
         name: "prometheus",
         namespace: "monitoring",
         port: 9090,
+        selectorless: true,
       });
     });
 
