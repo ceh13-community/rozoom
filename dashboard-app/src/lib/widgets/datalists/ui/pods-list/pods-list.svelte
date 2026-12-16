@@ -49,7 +49,7 @@
     namespaceMatches,
     selectedNamespace,
   } from "$features/namespace-management";
-  import { confirmAction } from "$shared/lib/confirm-action";
+  import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
   import { kubectlRawArgsFront, kubectlRawFront } from "$shared/api/kubectl-proxy";
   import { Button } from "$shared/ui/button";
   import DeleteConfirmDialog, { type DeleteTarget } from "$shared/ui/delete-confirm-dialog.svelte";
@@ -868,7 +868,9 @@
       toast.error(blocked);
       return;
     }
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      data.slug,
+      "edit-resource",
       `Start network debug in ${getPodRef(pod)}?\n\nAdds an ephemeral container with ${NETWORK_DEBUG_IMAGE} (dig, curl, nc, tcpdump, mtr) to this pod, with the NET_RAW capability. It shares the pod's network and stops when you close the session, or after an hour. Kubernetes keeps the container, and NET_RAW with it, in the pod spec until the pod is recreated. The first start downloads about 210 MB.`,
       "Confirm network debug",
     );
@@ -989,7 +991,9 @@
   async function evictPods(podsToEvict: Partial<PodItem>[]) {
     if (!data.slug || podsToEvict.length === 0) return;
     const offPageNote = describeOffPageSelection(podsToEvict.map(getPodUid), currentPageIds);
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      data.slug,
+      "delete-pod",
       offPageNote
         ? `Evict ${podsToEvict.length} pod(s)?\n\n${offPageNote}`
         : `Evict ${podsToEvict.length} pod(s)?`,

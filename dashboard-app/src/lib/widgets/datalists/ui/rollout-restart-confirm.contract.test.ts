@@ -34,7 +34,9 @@ describe("rollout restart asks before it runs", () => {
     expect(start, `${fn} in ${file}`).toBeGreaterThan(-1);
     const body = source.slice(start);
 
-    const question = body.indexOf(`await confirmRolloutRestart("${kind}", rolloutRestartTargets(`);
+    const question = body.indexOf(
+      `await confirmRolloutRestart(data?.slug, "${kind}", rolloutRestartTargets(`,
+    );
     const kubectl = body.indexOf("kubectlRawArgsFront(");
     expect(question, `question for ${kind} in ${fn}`).toBeGreaterThan(-1);
     expect(kubectl, `kubectl call in ${fn}`).toBeGreaterThan(-1);

@@ -26,7 +26,7 @@ describe("pods list network debug Pod Security contract", () => {
       "const blocked = networkDebugBlockReason(pod.metadata?.namespace);",
       start,
     );
-    const confirm = list.indexOf("await confirmAction(", start);
+    const confirm = list.indexOf("await confirmClusterWrite(", start);
     const starting = list.indexOf("toast.info(`Starting network debug in", start);
     const launch = list.indexOf("await startPodNetworkDebugSession(", start);
     expect(blocked).toBeGreaterThan(start);

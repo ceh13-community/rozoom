@@ -4,6 +4,10 @@ const confirmAction = vi.hoisted(() => vi.fn(async () => true));
 vi.mock("$shared/lib/confirm-action", () => ({ confirmAction }));
 
 import {
+  registerClusterSafetyInfo,
+  resetClusterSafetyRegistryForTests,
+} from "$shared/lib/readonly-guard";
+import {
   confirmRolloutRestart,
   describeRolloutRestart,
   rolloutRestartCommand,
@@ -55,7 +59,7 @@ describe("rollout restart confirm", () => {
 
   it("asks through confirmAction with the Rollout restart title", async () => {
     await expect(
-      confirmRolloutRestart("deployment", [{ name: "web", namespace: "shop" }]),
+      confirmRolloutRestart(undefined, "deployment", [{ name: "web", namespace: "shop" }]),
     ).resolves.toBe(true);
     expect(confirmAction).toHaveBeenCalledWith(
       expect.stringContaining("kubectl rollout restart deployment/web --namespace shop"),
@@ -64,12 +68,22 @@ describe("rollout restart confirm", () => {
 
     confirmAction.mockResolvedValueOnce(false);
     await expect(
-      confirmRolloutRestart("deployment", [{ name: "web", namespace: "shop" }]),
+      confirmRolloutRestart(undefined, "deployment", [{ name: "web", namespace: "shop" }]),
     ).resolves.toBe(false);
   });
 
+  it("does not ask on a read-only cluster: the restart would be refused after Confirm", async () => {
+    resetClusterSafetyRegistryForTests();
+    registerClusterSafetyInfo([{ uuid: "ro-1", name: "prod-ro", readOnly: true }]);
+    await expect(
+      confirmRolloutRestart("prod-ro", "deployment", [{ name: "web", namespace: "shop" }]),
+    ).resolves.toBe(false);
+    expect(confirmAction).not.toHaveBeenCalled();
+    resetClusterSafetyRegistryForTests();
+  });
+
   it("does not ask for an empty selection", async () => {
-    await expect(confirmRolloutRestart("deployment", [])).resolves.toBe(false);
+    await expect(confirmRolloutRestart(undefined, "deployment", [])).resolves.toBe(false);
     expect(confirmAction).not.toHaveBeenCalled();
   });
 

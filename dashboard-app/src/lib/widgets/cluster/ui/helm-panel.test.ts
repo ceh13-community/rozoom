@@ -24,11 +24,13 @@ vi.mock("$shared/lib/confirm-action", () => ({
 import * as helmModule from "$shared/api/helm";
 import * as confirmModule from "$shared/lib/confirm-action";
 import { resetSectionEnterRefresh } from "$shared/lib/section-enter-refresh";
+import { registerClusterSafetyInfo } from "$shared/lib/readonly-guard";
 
 describe("helm-panel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetSectionEnterRefresh();
+    registerClusterSafetyInfo([{ uuid: "cluster-a", name: "cluster-a" }]);
     vi.mocked(confirmModule.confirmAction).mockResolvedValue(true);
     vi.mocked(helmModule.listHelmRepos).mockResolvedValue({
       repos: [{ name: "bitnami", url: "https://charts.bitnami.com/bitnami" }],

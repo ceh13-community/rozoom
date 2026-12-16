@@ -16,7 +16,7 @@
   import { kubectlRawArgsFront, kubectlJson, kubectlJsonArgs } from "$shared/api/kubectl-proxy";
   import { execCliForCluster } from "$shared/api/cli";
   import { probeHttpStatus } from "$shared/api/http-probe";
-  import { confirmAction } from "$shared/lib/confirm-action";
+  import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
   import { startPortForward, stopPortForward, activePortForwards } from "$shared/api/port-forward";
   import { openExternalUrl, openInAppUrl } from "$shared/api/in-app-browser";
   import { Button } from "$shared/ui/button";
@@ -613,7 +613,9 @@
     if (stepId === "argocd-install" || stepId === "flux-install") {
       const name = stepId === "argocd-install" ? "Argo CD" : "Flux";
       const ns = stepId === "argocd-install" ? "argocd" : "flux-system";
-      const confirmed = await confirmAction(
+      const confirmed = await confirmClusterWrite(
+        clusterId,
+        "helm-install",
         `Install ${name} into namespace "${ns}" on this cluster?\n\n` +
           `This will add a Helm repo, create the namespace if missing, and deploy ${name} ` +
           "with cluster-wide permissions. The operation can take several minutes.\n\n" +
@@ -784,7 +786,9 @@
 
   async function deleteResource(res: GitOpsResource) {
     const kindLabel = provider === "argocd" ? "Application" : "Kustomization";
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      clusterId,
+      "delete-resource",
       `Delete ${kindLabel} "${res.name}" in namespace "${res.namespace}"?\n\n` +
         "If prune is enabled, all workloads managed by this resource (deployments, services, " +
         "configmaps, secrets) will be removed from the cluster.\n\n" +

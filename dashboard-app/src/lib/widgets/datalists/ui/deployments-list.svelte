@@ -45,7 +45,7 @@
   import { ageSortKey, liveAge } from "$shared/lib/live-age.svelte";
   import { renderComponent, renderSnippet } from "$shared/ui/data-table";
   import { Button, SortingButton } from "$shared/ui/button";
-  import { confirmAction } from "$shared/lib/confirm-action";
+  import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
   import { saveTextFiles } from "$shared/lib/save-export";
   import { trackCoreAction } from "$shared/analytics/wau-c";
   import * as Alert from "$shared/ui/alert";
@@ -1543,12 +1543,7 @@
       });
       if (response.errors || response.code !== 0) {
         if (
-          await showApplyConflictAsDrift(
-            tabId,
-            response.errors,
-            latestArgs,
-            fresh.yamlOriginalText,
-          )
+          await showApplyConflictAsDrift(tabId, response.errors, latestArgs, fresh.yamlOriginalText)
         )
           return;
         updateYamlTab(tabId, (value) => ({
@@ -1660,7 +1655,7 @@
     // A restart recreates every pod: it asks first and names the command.
     if (
       action === "restart" &&
-      !(await confirmRolloutRestart("deployment", rolloutRestartTargets(items)))
+      !(await confirmRolloutRestart(data?.slug, "deployment", rolloutRestartTargets(items)))
     ) {
       return;
     }
@@ -1790,7 +1785,9 @@
 
   async function deleteDeployments(items: DeploymentItem[]) {
     if (!data?.slug || items.length === 0) return;
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      data?.slug,
+      "delete-resource",
       `Delete ${items.length} deployment${items.length === 1 ? "" : "s"}? This cannot be undone.`,
       "Confirm delete",
     );
