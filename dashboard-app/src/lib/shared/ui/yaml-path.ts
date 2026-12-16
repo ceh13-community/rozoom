@@ -10,78 +10,85 @@ export type PathSegment = {
   line: number; // 1-based
 };
 
+type Frame =
+  | { kind: "key"; col: number; key: string; line: number }
+  | { kind: "item"; col: number; index: number };
+
+/** `key:` at the start of the text, the key plain or quoted; a colon must end it. */
+const KEY = /^("(?:[^"\\]|\\.)*"|'[^']*'|[^\s:#'"{[\]][^#]*?)\s*:(?:\s+|$)/;
+const BLOCK_SCALAR = /^[|>][-+0-9]*\s*(#.*)?$/;
+const DOCUMENT_SEPARATOR = /^(---|\.\.\.)(\s|$)/;
+
+function unquote(key: string): string {
+  if (key.length >= 2 && (key.startsWith('"') || key.startsWith("'"))) return key.slice(1, -1);
+  return key;
+}
+
 /**
- * Walk backwards from a given line to build the YAML path at that position.
- * Handles nested mappings, list items, and multi-document separators.
+ * The YAML path of a line, read top-down with a stack of what is open at each column: a
+ * key, or an item of a list. A list item may sit at the indent of its key (as kubectl
+ * prints it) or deeper; a key written after the dash belongs to the item. The text of a
+ * block scalar (`key: |`) is part of its key, never read as keys.
  */
 export function getYamlPathAtLine(doc: string, lineIndex: number): PathSegment[] {
   const lines = doc.split("\n");
   if (lineIndex < 0 || lineIndex >= lines.length) return [];
 
-  const segments: PathSegment[] = [];
+  let frames: Frame[] = [];
+  let blockScalarCol: number | null = null;
+  const popFrom = (col: number) => {
+    while (frames.length > 0 && frames[frames.length - 1].col >= col) frames.pop();
+  };
 
-  // Get the indent of the target line
-  const targetLine = lines[lineIndex];
-  const targetIndent = getIndent(targetLine);
-
-  // Extract key from the target line itself
-  const targetKey = extractKey(targetLine);
-  if (targetKey) {
-    segments.unshift({ key: targetKey, line: lineIndex + 1 });
-  }
-
-  // Walk backwards, collecting parent keys at decreasing indent levels
-  let currentIndent = targetKey ? targetIndent : targetIndent + 1;
-
-  // Track list item indices for array notation
-  const listCounter: Map<number, number> = new Map();
-
-  for (let i = lineIndex - (targetKey ? 1 : 0); i >= 0; i--) {
-    const line = lines[i];
-
-    // Stop at document separator
-    if (/^---\s*$/.test(line) || /^\.\.\.\s*$/.test(line)) break;
-
-    // Skip comments and blank lines
-    if (/^\s*(#|$)/.test(line)) continue;
-
-    const indent = getIndent(line);
-
-    // We only care about lines with less indentation (parents)
-    if (indent >= currentIndent) {
-      // Count list items at same level for indexing
-      if (isListItem(line) && indent === currentIndent) {
-        const lvl = indent;
-        listCounter.set(lvl, (listCounter.get(lvl) || 0) + 1);
-      }
+  for (let i = 0; i <= lineIndex; i++) {
+    const line = lines[i].replace(/\r$/, "");
+    if (DOCUMENT_SEPARATOR.test(line)) {
+      frames = [];
+      blockScalarCol = null;
       continue;
     }
-
-    // This is a parent
-    const key = extractKey(line);
-    if (key) {
-      // Check if the next meaningful child is a list
-      const childIsListItem = isNextChildList(lines, i, indent);
-      if (childIsListItem) {
-        // Count how many list items appear between this line and our target
-        const idx = countListItemsBefore(lines, i, lineIndex, indent);
-        segments.unshift({ key: `${key}[${idx}]`, line: i + 1 });
-      } else {
-        segments.unshift({ key, line: i + 1 });
-      }
-      currentIndent = indent;
-    } else if (isListItem(line) && indent < currentIndent) {
-      // Bare list item like "- name: foo" where we need the parent
-      const listKey = extractListItemKey(line);
-      if (listKey) {
-        segments.unshift({ key: listKey, line: i + 1 });
-      }
-      currentIndent = indent;
+    if (/^\s*(#|$)/.test(line)) continue;
+    const indent = getIndent(line);
+    if (blockScalarCol !== null) {
+      if (indent > blockScalarCol) continue;
+      blockScalarCol = null;
     }
 
-    if (currentIndent === 0) break;
+    let col = indent;
+    let rest = line.slice(indent);
+    // One or more dashes: "- x", "- - x", "- key: value".
+    while (/^-(\s|$)/.test(rest)) {
+      while (frames.length > 0 && frames[frames.length - 1].col > col) frames.pop();
+      const top = frames.at(-1);
+      let index = 0;
+      if (top?.kind === "item" && top.col === col) {
+        index = top.index + 1;
+        frames.pop();
+      }
+      frames.push({ kind: "item", col, index });
+      const after = rest.slice(1);
+      const spaces = getIndent(after);
+      col += 1 + spaces;
+      rest = after.slice(spaces);
+    }
+
+    const match = KEY.exec(rest);
+    if (!match) continue;
+    popFrom(col);
+    frames.push({ kind: "key", col, key: unquote(match[1].trim()), line: i + 1 });
+    if (BLOCK_SCALAR.test(rest.slice(match[0].length).trim())) blockScalarCol = col;
   }
 
+  const segments: PathSegment[] = [];
+  for (const frame of frames) {
+    if (frame.kind === "key") {
+      segments.push({ key: frame.key, line: frame.line });
+      continue;
+    }
+    const last = segments.at(-1);
+    if (last) last.key = `${last.key}[${frame.index}]`;
+    else segments.push({ key: `[${frame.index}]`, line: 1 });
+  }
   return segments;
 }
 
@@ -122,56 +129,4 @@ export function formatYamlPathDot(segments: PathSegment[]): string {
 function getIndent(line: string): number {
   const match = line.match(/^(\s*)/);
   return match ? match[1].length : 0;
-}
-
-function extractKey(line: string): string | null {
-  // Match "  key:" or "  key: value" but not list items
-  const match = line.match(/^(\s*)([\w./$@~-]+)\s*:/);
-  if (match && !line.trimStart().startsWith("-")) return match[2];
-
-  // Match list item with inline key: "  - key: value"
-  const listMatch = line.match(/^\s*-\s+([\w./$@~-]+)\s*:/);
-  if (listMatch) return listMatch[1];
-
-  return null;
-}
-
-function extractListItemKey(line: string): string | null {
-  const match = line.match(/^\s*-\s+([\w./$@~-]+)\s*:/);
-  return match ? match[1] : null;
-}
-
-function isListItem(line: string): boolean {
-  return /^\s*-\s/.test(line);
-}
-
-function isNextChildList(lines: string[], parentIdx: number, parentIndent: number): boolean {
-  for (let i = parentIdx + 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^\s*(#|$)/.test(line)) continue;
-    const indent = getIndent(line);
-    if (indent <= parentIndent) return false;
-    return isListItem(line);
-  }
-  return false;
-}
-
-function countListItemsBefore(
-  lines: string[],
-  parentIdx: number,
-  targetIdx: number,
-  parentIndent: number,
-): number {
-  const childIndent = parentIndent + 2;
-  let count = 0;
-  for (let i = parentIdx + 1; i <= targetIdx; i++) {
-    const line = lines[i];
-    if (/^\s*(#|$)/.test(line)) continue;
-    const indent = getIndent(line);
-    if (indent <= parentIndent) break;
-    if (isListItem(line) && indent === childIndent) {
-      if (i <= targetIdx) count++;
-    }
-  }
-  return Math.max(0, count - 1);
 }
