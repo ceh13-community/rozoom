@@ -155,8 +155,15 @@
     });
   }
 
-  // Escape is not handled here: in Shell and Attach it goes to the terminal input (vim, less,
-  // readline). Focus goes back to the opener when the window closes, not on Escape.
+  // Shell has no terminal: one command per run from the input box, and Attach only reads, so
+  // vim, less or readline do not work here. Escape stays inside the window: it does not close
+  // the window, and it is stopped from reaching the page, where the logs, the workbench tab or
+  // the details panel under the window would close on it. Nothing is prevented and the focus
+  // does not move; listeners in the capture phase (fullscreen logs and YAML) still see it.
+  // Focus goes back to the opener when the window closes.
+  function keepEscapeInWindow(event: KeyboardEvent) {
+    if (event.key === "Escape") event.stopPropagation();
+  }
   onMount(() => {
     openerElement = typeof document === "undefined" ? null : document.activeElement;
     void startSession(windowState);
@@ -990,6 +997,7 @@
   aria-label={shellTargetLabel || "Terminal"}
   tabindex="-1"
   on:pointerdown={handleWindowPointerDown}
+  on:keydown={keepEscapeInWindow}
   style={`top:${position.y}px; left:${position.x}px; width:${collapsed ? COLLAPSED_WIDTH : expandedWidth}px; height:${collapsed ? COLLAPSED_HEIGHT : expandedHeight}px; resize:none; overflow: hidden;`}
 >
   <!-- The title bar is a drag surface for the mouse, not a control: no ARIA role describes it,
