@@ -48,7 +48,9 @@
   import { saveTextFiles } from "$shared/lib/save-export";
   import * as Alert from "$shared/ui/alert";
   import type { JobItem } from "$shared/model/clusters";
-  import DataTable, { type JobsTableViewMode } from "./jobs-list/data-table.svelte";
+  import DataTable, {
+    type JobsTableViewMode,
+  } from "./jobs-list/data-table.svelte";
   import {
     applyResumeArgs,
     createStreamChunkMerger,
@@ -339,13 +341,9 @@
   >([]);
   let detailsKeyLoaded = $state<string | null>(null);
   let actionInFlight = $state(false);
-  import {
-    notifySuccess,
-    notifyError,
-    type ActionNotification,
-  } from "$shared/lib/action-notification";
+  import { notifySuccess, notifyError, type ActionNotification } from "$shared/lib/action-notification";
   let actionNotification = $state<ActionNotification>(null);
-
+  
   let yamlDownloadError = $state<string | null>(null);
   let yamlDownloadMessage = $state<string | null>(null);
   const workbenchOpen = writable(true);
@@ -392,14 +390,12 @@
     return `updated ${getTimeDifference(new Date(lastWatcherSuccessAt))} ago`;
   });
   const jobsRuntimeDetail = $derived.by(() => {
-    if (!watcherPolicy.enabled)
-      return "Job sync is paused until you refresh or re-enable the watcher.";
+    if (!watcherPolicy.enabled) return "Job sync is paused until you refresh or re-enable the watcher.";
     if (watcherError && jobsSnapshot.length > 0) {
       return "Showing the last successful job snapshot while background refresh is degraded.";
     }
     if (watcherError) return "Job sync is degraded and needs operator attention.";
-    if (watcherIsStale)
-      return "Job data has exceeded the freshness budget and should be refreshed.";
+    if (watcherIsStale) return "Job data has exceeded the freshness budget and should be refreshed.";
     if (watcherInFlight) return "Background job refresh is currently in flight.";
     return "Job sync is operating within the current runtime budget.";
   });
@@ -513,10 +509,7 @@
   }
 
   function getJobContainers(item: JobItem) {
-    return (
-      item.spec?.template?.spec?.containers?.map((container) => container?.name).filter(Boolean) ??
-      []
-    );
+    return item.spec?.template?.spec?.containers?.map((container) => container?.name).filter(Boolean) ?? [];
   }
 
   function getLogsTab(tabId: string) {
@@ -578,11 +571,7 @@
   }
 
   function setCollapsedPaneIndexesIfChanged(next: number[]) {
-    if (
-      next.length === collapsedPaneIndexes.length &&
-      next.every((value, idx) => value === collapsedPaneIndexes[idx])
-    )
-      return;
+    if (next.length === collapsedPaneIndexes.length && next.every((value, idx) => value === collapsedPaneIndexes[idx])) return;
     collapsedPaneIndexes = next;
   }
 
@@ -685,21 +674,20 @@
     if (!tab) return;
     const logsTab = tab.kind === "logs" ? getLogsTab(tabId) : null;
     const yamlTab = tab.kind === "yaml" ? getYamlTab(tabId) : null;
-    const target = tab.kind === "logs" ? (logsTab?.target ?? null) : (yamlTab?.target ?? null);
+    const target = tab.kind === "logs" ? logsTab?.target ?? null : yamlTab?.target ?? null;
     closedWorkbenchTabs = [
       { kind: tab.kind, target: target ? { ...target } : null, pinned: pinnedTabIds.has(tabId) },
       ...closedWorkbenchTabs.filter(
         (entry) =>
-          !(
-            entry.kind === tab.kind &&
-            entry.target?.name === target?.name &&
-            entry.target?.namespace === target?.namespace
-          ),
+          !(entry.kind === tab.kind && entry.target?.name === target?.name && entry.target?.namespace === target?.namespace),
       ),
     ].slice(0, 30);
   }
 
-  async function closeWorkbenchTab(tabId: string, options: { skipConfirm?: boolean } = {}) {
+  async function closeWorkbenchTab(
+    tabId: string,
+    options: { skipConfirm?: boolean } = {},
+  ) {
     const previousTabs = workbenchTabs;
     const index = previousTabs.findIndex((item) => item.id === tabId);
     if (index === -1) return;
@@ -731,15 +719,9 @@
     } else {
       yamlTabs = yamlTabs.filter((tab) => tab.id !== tabId);
     }
-    const nextPaneTabIds = paneTabIds.map((id) => (id === tabId ? null : id)) as [
-      string | null,
-      string | null,
-      string | null,
-    ];
+    const nextPaneTabIds = paneTabIds.map((id) => (id === tabId ? null : id)) as [string | null, string | null, string | null];
     setPaneTabIdsIfChanged(nextPaneTabIds);
-    setCollapsedPaneIndexesIfChanged(
-      collapsedPaneIndexes.filter((idx) => nextPaneTabIds[idx] !== null),
-    );
+    setCollapsedPaneIndexesIfChanged(collapsedPaneIndexes.filter((idx) => nextPaneTabIds[idx] !== null));
     if (activeWorkbenchTabId !== tabId) return;
     const remaining = previousTabs.filter((item) => item.id !== tabId);
     if (remaining.length === 0) {
@@ -777,19 +759,11 @@
     if (!job) return;
     if (entry.kind === "logs") {
       await openLogsForJob(job);
-      if (entry.pinned)
-        pinnedTabIds = new Set([
-          ...pinnedTabIds,
-          `logs:${entry.target.namespace}/${entry.target.name}`,
-        ]);
+      if (entry.pinned) pinnedTabIds = new Set([...pinnedTabIds, `logs:${entry.target.namespace}/${entry.target.name}`]);
       return;
     }
     await openYamlForJob(job);
-    if (entry.pinned)
-      pinnedTabIds = new Set([
-        ...pinnedTabIds,
-        `yaml:${entry.target.namespace}/${entry.target.name}`,
-      ]);
+    if (entry.pinned) pinnedTabIds = new Set([...pinnedTabIds, `yaml:${entry.target.namespace}/${entry.target.name}`]);
   }
 
   function canCompareWithSelected(tabId: string) {
@@ -870,6 +844,7 @@
     logsJumpToLine = marker.line ?? null;
   }
 
+
   function clearStreamReconnect(tabId: string) {
     const timer = logsStreamReconnectTimers.get(tabId);
     if (!timer) return;
@@ -907,11 +882,7 @@
   function scheduleStreamReconnect(tabId: string) {
     clearStreamReconnect(tabId);
     if (!shouldKeepStreaming(tabId)) return;
-    updateLogsTab(tabId, (current) => ({
-      ...current,
-      logsLoading: true,
-      logsError: "Stream disconnected. Reconnecting...",
-    }));
+    updateLogsTab(tabId, (current) => ({ ...current, logsLoading: true, logsError: "Stream disconnected. Reconnecting..." }));
     const timer = setTimeout(() => {
       logsStreamReconnectTimers.delete(tabId);
       if (!shouldKeepStreaming(tabId)) return;
@@ -949,47 +920,39 @@
     if (tab.logsSelectedContainer !== "all-containers") args.push("-c", tab.logsSelectedContainer);
     try {
       const process = await openStreamWithOptionalFallback(() =>
-        kubectlStreamArgsFront(
-          args,
-          { clusterId: data.slug },
-          {
-            onStdoutData: (chunk) => {
-              if (logsStreamTokens.get(tabId) !== token || !chunk) return;
-              updateLogsTab(tabId, (current) => ({
-                ...current,
-                logsLoading: false,
-                logsError: null,
-                logsText: mergeChunk(current.logsText, chunk),
-                logsUpdatedAt: Date.now(),
-              }));
-            },
-            onStderrData: (chunk) => {
-              if (logsStreamTokens.get(tabId) !== token) return;
-              const message = chunk.trim();
-              if (!message) return;
-              updateLogsTab(tabId, (current) => ({
-                ...current,
-                logsLoading: false,
-                logsError: message,
-              }));
-            },
-            onClose: () => {
-              if (logsStreamTokens.get(tabId) !== token) return;
-              logsStreamProcesses.delete(tabId);
-              if (!shouldKeepStreaming(tabId)) return;
-              scheduleStreamReconnect(tabId);
-            },
-            onError: (error) => {
-              if (logsStreamTokens.get(tabId) !== token) return;
-              updateLogsTab(tabId, (current) => ({
-                ...current,
-                logsLoading: false,
-                logsError: error instanceof Error ? error.message : String(error),
-              }));
-              scheduleStreamReconnect(tabId);
-            },
+        kubectlStreamArgsFront(args, { clusterId: data.slug }, {
+          onStdoutData: (chunk) => {
+            if (logsStreamTokens.get(tabId) !== token || !chunk) return;
+            updateLogsTab(tabId, (current) => ({
+              ...current,
+              logsLoading: false,
+              logsError: null,
+              logsText: mergeChunk(current.logsText, chunk),
+              logsUpdatedAt: Date.now(),
+            }));
           },
-        ),
+          onStderrData: (chunk) => {
+            if (logsStreamTokens.get(tabId) !== token) return;
+            const message = chunk.trim();
+            if (!message) return;
+            updateLogsTab(tabId, (current) => ({ ...current, logsLoading: false, logsError: message }));
+          },
+          onClose: () => {
+            if (logsStreamTokens.get(tabId) !== token) return;
+            logsStreamProcesses.delete(tabId);
+            if (!shouldKeepStreaming(tabId)) return;
+            scheduleStreamReconnect(tabId);
+          },
+          onError: (error) => {
+            if (logsStreamTokens.get(tabId) !== token) return;
+            updateLogsTab(tabId, (current) => ({
+              ...current,
+              logsLoading: false,
+              logsError: error instanceof Error ? error.message : String(error),
+            }));
+            scheduleStreamReconnect(tabId);
+          },
+        }),
       );
       if (logsStreamTokens.get(tabId) !== token) {
         await process.stop();
@@ -1025,8 +988,7 @@
         "--tail=600",
       ];
       if (tab.logsPrevious) args.push("--previous");
-      if (tab.logsSelectedContainer !== "all-containers")
-        args.push("-c", tab.logsSelectedContainer);
+      if (tab.logsSelectedContainer !== "all-containers") args.push("-c", tab.logsSelectedContainer);
       try {
         const response = await kubectlRawArgsFront(args, { clusterId: data.slug, signal });
         if (!isLatest()) return;
@@ -1160,12 +1122,7 @@
         },
       ];
     } else if (!keepEdits) {
-      updateYamlTab(tabId, (current) => ({
-        ...current,
-        target: { name, namespace },
-        yamlLoading: true,
-        yamlError: null,
-      }));
+      updateYamlTab(tabId, (current) => ({ ...current, target: { name, namespace }, yamlLoading: true, yamlError: null }));
     }
     upsertWorkbenchTab({ id: tabId, kind: "yaml", title: `YAML ${name}`, subtitle: namespace });
     workbenchCollapsed = false;
@@ -1282,6 +1239,7 @@
     }
   }
 
+
   async function deleteJobs(items: JobItem[]) {
     if (!data?.slug || items.length === 0) return;
     const confirmed = await confirmClusterWrite(
@@ -1315,15 +1273,11 @@
       removeJobsFromSnapshot(items);
       invalidateJobsSnapshotCache();
       mutationReconcile.track({
-        ids: items.map(
-          (item) => `${item.metadata?.namespace ?? "default"}/${item.metadata?.name ?? ""}`,
-        ),
+        ids: items.map((item) => `${item.metadata?.namespace ?? "default"}/${item.metadata?.name ?? ""}`),
         expectedEventTypes: ["DELETED"],
       });
     } catch (error) {
-      actionNotification = notifyError(
-        error instanceof Error ? error.message : "Failed to delete jobs.",
-      );
+      actionNotification = notifyError(error instanceof Error ? error.message : "Failed to delete jobs.");
     } finally {
       actionInFlight = false;
     }
@@ -1381,7 +1335,9 @@
           parsed.refreshSeconds ?? DEFAULT_WATCHER_SETTINGS.refreshSeconds,
         ),
         viewMode:
-          parsed.viewMode === "namespace" || parsed.viewMode === "flat" ? parsed.viewMode : "flat",
+          parsed.viewMode === "namespace" || parsed.viewMode === "flat"
+            ? parsed.viewMode
+            : "flat",
       };
     } catch {
       return DEFAULT_WATCHER_SETTINGS;
@@ -1523,9 +1479,7 @@
     applyWatcherMode();
   }
 
-  function parseWorkbenchTabId(
-    tabId: string,
-  ): { kind: "logs" | "yaml"; name: string; namespace: string } | null {
+  function parseWorkbenchTabId(tabId: string): { kind: "logs" | "yaml"; name: string; namespace: string } | null {
     const match = /^(logs|yaml):([^/]+)\/(.+)$/.exec(tabId);
     if (!match) return null;
     return {
@@ -1695,8 +1649,7 @@
       const paneCount = getPaneCount();
       const nextPaneTabIds: [string | null, string | null, string | null] = [...paneTabIds];
       for (let idx = 0; idx < paneCount; idx += 1) {
-        if (nextPaneTabIds[idx] && !ids.includes(nextPaneTabIds[idx] as string))
-          nextPaneTabIds[idx] = null;
+        if (nextPaneTabIds[idx] && !ids.includes(nextPaneTabIds[idx] as string)) nextPaneTabIds[idx] = null;
       }
       if (!nextPaneTabIds[0] && activeWorkbenchTabId) nextPaneTabIds[0] = activeWorkbenchTabId;
       if (paneCount === 2) nextPaneTabIds[2] = null;
@@ -1830,12 +1783,7 @@
 </script>
 
 <div class="grid w-full grid-cols-1 overflow-visible">
-  <ActionNotificationBar
-    notification={actionNotification}
-    onDismiss={() => {
-      actionNotification = null;
-    }}
-  />
+  <ActionNotificationBar notification={actionNotification} onDismiss={() => { actionNotification = null; }} />
   {#if yamlDownloadError}
     <Alert.Root variant="destructive" class="mb-4">
       <button
@@ -1853,9 +1801,7 @@
     </Alert.Root>
   {/if}
   {#if yamlDownloadMessage}
-    <Alert.Root
-      class="mb-4 border-emerald-400/40 bg-emerald-100/20 text-emerald-900 dark:text-emerald-200"
-    >
+    <Alert.Root class="mb-4 border-emerald-400/40 bg-emerald-100/20 text-emerald-900 dark:text-emerald-200">
       <button
         type="button"
         class="absolute right-2 top-2 rounded bg-rose-100/70 p-1.5 text-xs text-rose-700 transition hover:bg-rose-200 dark:bg-rose-500/20 dark:text-rose-300 dark:hover:bg-rose-500/30"
@@ -1920,12 +1866,8 @@
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
               onclick={() => selectYamlForCompare(tab.id)}
-              title={yamlCompareSourceTabId === tab.id
-                ? "Selected for compare"
-                : "Select for compare"}
-              aria-label={yamlCompareSourceTabId === tab.id
-                ? "Selected for compare"
-                : "Select for compare"}
+              title={yamlCompareSourceTabId === tab.id ? "Selected for compare" : "Select for compare"}
+              aria-label={yamlCompareSourceTabId === tab.id ? "Selected for compare" : "Select for compare"}
             >
               <Target class="h-4 w-4" />
             </button>
@@ -1938,13 +1880,15 @@
               } disabled:opacity-50`}
               disabled={!canCompareWithSelected(tab.id)}
               onclick={() => compareYamlWithSelected(tab.id)}
-              title={!yamlCompareSourceTabId
-                ? "Set as compare source"
-                : yamlCompareSourceTabId === tab.id
-                  ? "Clear compare source"
-                  : isYamlCompareTarget(tab.id)
-                    ? "Disable compare"
-                    : "Compare with selected"}
+              title={
+                !yamlCompareSourceTabId
+                  ? "Set as compare source"
+                  : yamlCompareSourceTabId === tab.id
+                    ? "Clear compare source"
+                    : isYamlCompareTarget(tab.id)
+                      ? "Disable compare"
+                      : "Compare with selected"
+              }
               aria-label="Compare with selected"
             >
               <GitCompareArrows class="h-4 w-4" />
@@ -1952,284 +1896,241 @@
           {/if}
         {/snippet}
         {#snippet body()}
-          {#if !workbenchCollapsed && activeWorkbenchTab}
-            <div
-              class={workbenchFullscreen ? "min-h-0 flex-1" : "h-[min(70dvh,760px)] min-h-[430px]"}
-            >
-              {#if workbenchLayout === "single"}
-                {#if activeWorkbenchTab.kind === "logs"}
-                  {@const currentLogsTab = getLogsTab(activeWorkbenchTab.id)}
-                  <ResourceLogsSheet
-                    embedded={true}
-                    isOpen={workbenchOpen}
-                    podRef={currentLogsTab
-                      ? `${currentLogsTab.target.namespace}/${currentLogsTab.target.name}`
-                      : "-"}
-                    logs={currentLogsTab?.logsText ?? ""}
-                    loading={currentLogsTab?.logsLoading ?? false}
-                    error={currentLogsTab?.logsError ?? null}
-                    isLive={currentLogsTab?.logsLive ?? false}
-                    mode={currentLogsTab?.logsMode ?? "poll"}
-                    lastUpdatedAt={currentLogsTab?.logsUpdatedAt ?? null}
-                    previous={currentLogsTab?.logsPrevious ?? false}
-                    selectedContainer={currentLogsTab?.logsSelectedContainer ?? "all-containers"}
-                    containerOptions={currentLogsTab?.logsContainerOptions ?? ["all-containers"]}
-                    bookmarks={currentLogsTab?.bookmarks ?? []}
-                    onToggleLive={() => {
-                      if (!currentLogsTab) return;
-                      updateLogsTab(currentLogsTab.id, (tab) => ({
-                        ...tab,
-                        logsLive: !tab.logsLive,
-                      }));
-                      startLiveLogsForTab(currentLogsTab.id);
-                    }}
-                    onSetMode={(mode) => {
-                      if (!currentLogsTab) return;
-                      updateLogsTab(currentLogsTab.id, (tab) => ({
-                        ...tab,
-                        logsMode: mode,
-                        logsError: null,
-                      }));
-                      if (currentLogsTab.logsLive) startLiveLogsForTab(currentLogsTab.id);
-                    }}
-                    onTogglePrevious={() => {
-                      if (!currentLogsTab) return;
-                      updateLogsTab(currentLogsTab.id, (tab) => ({
-                        ...tab,
-                        logsPrevious: !tab.logsPrevious,
-                      }));
-                      if (currentLogsTab.logsLive) startLiveLogsForTab(currentLogsTab.id);
-                      else void loadLogsForTab(currentLogsTab.id);
-                    }}
-                    onSelectContainer={(container) => {
-                      if (!currentLogsTab) return;
-                      updateLogsTab(currentLogsTab.id, (tab) => ({
-                        ...tab,
-                        logsSelectedContainer: container || "all-containers",
-                      }));
-                      if (currentLogsTab.logsLive) startLiveLogsForTab(currentLogsTab.id);
-                      else void loadLogsForTab(currentLogsTab.id);
-                    }}
-                    onRefresh={() => {
-                      if (!currentLogsTab) return;
-                      void loadLogsForTab(currentLogsTab.id);
-                    }}
-                    onAddBookmark={(line) => {
-                      if (!currentLogsTab) return;
-                      updateLogsTab(currentLogsTab.id, (tab) => ({
-                        ...tab,
-                        bookmarks: [
-                          ...tab.bookmarks,
-                          {
-                            id: `bookmark-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-                            line,
-                            label: `Line ${line}`,
-                            createdAt: Date.now(),
-                          },
-                        ],
-                      }));
-                    }}
-                    onRemoveBookmark={(bookmarkId) => {
-                      if (!currentLogsTab) return;
-                      updateLogsTab(currentLogsTab.id, (tab) => ({
-                        ...tab,
-                        bookmarks: tab.bookmarks.filter((bookmark) => bookmark.id !== bookmarkId),
-                      }));
-                    }}
-                    jumpToLine={logsJumpToLine}
-                    onJumpHandled={() => {
-                      logsJumpToLine = null;
-                    }}
-                  />
-                {:else}
-                  {@const currentYamlTab = getYamlTab(activeWorkbenchTab.id)}
-                  <ResourceYamlSheet
-                    embedded={true}
-                    isOpen={workbenchOpen}
-                    podRef={currentYamlTab
-                      ? `${currentYamlTab.target.namespace}/${currentYamlTab.target.name}`
-                      : "-"}
-                    originalYaml={currentYamlTab?.yamlOriginalText ?? ""}
-                    yamlText={currentYamlTab?.yamlText ?? ""}
-                    loading={currentYamlTab?.yamlLoading ?? false}
-                    saving={currentYamlTab?.yamlSaving ?? false}
-                    hasChanges={(currentYamlTab?.yamlText ?? "") !==
-                      (currentYamlTab?.yamlOriginalText ?? "")}
-                    externalDiffLines={currentYamlTab
-                      ? getYamlCompareDiffLines(currentYamlTab.id)
-                      : []}
-                    error={currentYamlTab?.yamlError ?? null}
-                    onYamlChange={(value) => {
-                      if (!currentYamlTab) return;
-                      updateYamlTab(currentYamlTab.id, (tab) => ({ ...tab, yamlText: value }));
-                    }}
-                    onRefresh={() => {
-                      if (!currentYamlTab) return;
-                      void refreshYamlForTab(currentYamlTab.id);
-                    }}
-                    onSave={() => {
-                      if (!currentYamlTab) return;
-                      updateYamlTab(currentYamlTab.id, (tab) => ({
-                        ...tab,
-                        yamlError: "Apply YAML is not implemented for Jobs yet.",
-                      }));
-                    }}
-                  />
-                {/if}
-              {:else}
-                <div class="flex h-full gap-2 p-2">
-                  {#each paneIndexes as paneIndex}
-                    {@const paneTab = getPaneTab(paneIndex)}
-                    <div
-                      class={`${getPaneWrapperClass(paneIndex)} min-h-0 overflow-hidden rounded border`}
+      {#if !workbenchCollapsed && activeWorkbenchTab}
+        <div class={workbenchFullscreen ? "min-h-0 flex-1" : "h-[min(70dvh,760px)] min-h-[430px]"}>
+          {#if workbenchLayout === "single"}
+            {#if activeWorkbenchTab.kind === "logs"}
+              {@const currentLogsTab = getLogsTab(activeWorkbenchTab.id)}
+              <ResourceLogsSheet
+                embedded={true}
+                isOpen={workbenchOpen}
+                podRef={currentLogsTab ? `${currentLogsTab.target.namespace}/${currentLogsTab.target.name}` : "-"}
+                logs={currentLogsTab?.logsText ?? ""}
+                loading={currentLogsTab?.logsLoading ?? false}
+                error={currentLogsTab?.logsError ?? null}
+                isLive={currentLogsTab?.logsLive ?? false}
+                mode={currentLogsTab?.logsMode ?? "poll"}
+                lastUpdatedAt={currentLogsTab?.logsUpdatedAt ?? null}
+                previous={currentLogsTab?.logsPrevious ?? false}
+                selectedContainer={currentLogsTab?.logsSelectedContainer ?? "all-containers"}
+                containerOptions={currentLogsTab?.logsContainerOptions ?? ["all-containers"]}
+                bookmarks={currentLogsTab?.bookmarks ?? []}
+                onToggleLive={() => {
+                  if (!currentLogsTab) return;
+                  updateLogsTab(currentLogsTab.id, (tab) => ({ ...tab, logsLive: !tab.logsLive }));
+                  startLiveLogsForTab(currentLogsTab.id);
+                }}
+                onSetMode={(mode) => {
+                  if (!currentLogsTab) return;
+                  updateLogsTab(currentLogsTab.id, (tab) => ({ ...tab, logsMode: mode, logsError: null }));
+                  if (currentLogsTab.logsLive) startLiveLogsForTab(currentLogsTab.id);
+                }}
+                onTogglePrevious={() => {
+                  if (!currentLogsTab) return;
+                  updateLogsTab(currentLogsTab.id, (tab) => ({ ...tab, logsPrevious: !tab.logsPrevious }));
+                  if (currentLogsTab.logsLive) startLiveLogsForTab(currentLogsTab.id);
+                  else void loadLogsForTab(currentLogsTab.id);
+                }}
+                onSelectContainer={(container) => {
+                  if (!currentLogsTab) return;
+                  updateLogsTab(currentLogsTab.id, (tab) => ({ ...tab, logsSelectedContainer: container || "all-containers" }));
+                  if (currentLogsTab.logsLive) startLiveLogsForTab(currentLogsTab.id);
+                  else void loadLogsForTab(currentLogsTab.id);
+                }}
+                onRefresh={() => {
+                  if (!currentLogsTab) return;
+                  void loadLogsForTab(currentLogsTab.id);
+                }}
+                onAddBookmark={(line) => {
+                  if (!currentLogsTab) return;
+                  updateLogsTab(currentLogsTab.id, (tab) => ({
+                    ...tab,
+                    bookmarks: [
+                      ...tab.bookmarks,
+                      {
+                        id: `bookmark-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                        line,
+                        label: `Line ${line}`,
+                        createdAt: Date.now(),
+                      },
+                    ],
+                  }));
+                }}
+                onRemoveBookmark={(bookmarkId) => {
+                  if (!currentLogsTab) return;
+                  updateLogsTab(currentLogsTab.id, (tab) => ({
+                    ...tab,
+                    bookmarks: tab.bookmarks.filter((bookmark) => bookmark.id !== bookmarkId),
+                  }));
+                }}
+                jumpToLine={logsJumpToLine}
+                onJumpHandled={() => {
+                  logsJumpToLine = null;
+                }}
+              />
+            {:else}
+              {@const currentYamlTab = getYamlTab(activeWorkbenchTab.id)}
+              <ResourceYamlSheet
+                embedded={true}
+                isOpen={workbenchOpen}
+                podRef={currentYamlTab ? `${currentYamlTab.target.namespace}/${currentYamlTab.target.name}` : "-"}
+                originalYaml={currentYamlTab?.yamlOriginalText ?? ""}
+                yamlText={currentYamlTab?.yamlText ?? ""}
+                loading={currentYamlTab?.yamlLoading ?? false}
+                saving={currentYamlTab?.yamlSaving ?? false}
+                hasChanges={(currentYamlTab?.yamlText ?? "") !== (currentYamlTab?.yamlOriginalText ?? "")}
+                externalDiffLines={currentYamlTab ? getYamlCompareDiffLines(currentYamlTab.id) : []}
+                error={currentYamlTab?.yamlError ?? null}
+                onYamlChange={(value) => {
+                  if (!currentYamlTab) return;
+                  updateYamlTab(currentYamlTab.id, (tab) => ({ ...tab, yamlText: value }));
+                }}
+                onRefresh={() => {
+                  if (!currentYamlTab) return;
+                  void refreshYamlForTab(currentYamlTab.id);
+                }}
+                onSave={() => {
+                  if (!currentYamlTab) return;
+                  updateYamlTab(currentYamlTab.id, (tab) => ({
+                    ...tab,
+                    yamlError: "Apply YAML is not implemented for Jobs yet.",
+                  }));
+                }}
+              />
+            {/if}
+          {:else}
+            <div class="flex h-full gap-2 p-2">
+              {#each paneIndexes as paneIndex}
+                {@const paneTab = getPaneTab(paneIndex)}
+                <div class={`${getPaneWrapperClass(paneIndex)} min-h-0 overflow-hidden rounded border`}>
+                  <div class="flex items-center gap-2 border-b px-2 py-1.5 text-xs">
+                    <span class="text-muted-foreground">Pane {paneIndex + 1}</span>
+                    <select
+                      class="h-8 min-w-0 flex-1 rounded border border-input bg-background px-2 text-xs text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      value={paneTabIds[paneIndex] ?? ""}
+                      onchange={(event) => {
+                        const value = event.currentTarget.value;
+                        assignTabToPane(paneIndex, value || null);
+                      }}
                     >
-                      <div class="flex items-center gap-2 border-b px-2 py-1.5 text-xs">
-                        <span class="text-muted-foreground">Pane {paneIndex + 1}</span>
-                        <select
-                          class="h-8 min-w-0 flex-1 rounded border border-input bg-background px-2 text-xs text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          value={paneTabIds[paneIndex] ?? ""}
-                          onchange={(event) => {
-                            const value = event.currentTarget.value;
-                            assignTabToPane(paneIndex, value || null);
-                          }}
-                        >
-                          <option value="">Select tab</option>
-                          {#each orderedWorkbenchTabs as tab}
-                            <option value={tab.id}>
-                              {tab.title} · {tab.subtitle}
-                            </option>
-                          {/each}
-                        </select>
-                      </div>
-                      {#if paneTab && paneTab.kind === "logs"}
-                        {@const tab = getLogsTab(paneTab.id)}
-                        <ResourceLogsSheet
-                          embedded={true}
-                          isOpen={workbenchOpen}
-                          podRef={tab ? `${tab.target.namespace}/${tab.target.name}` : "-"}
-                          logs={tab?.logsText ?? ""}
-                          loading={tab?.logsLoading ?? false}
-                          error={tab?.logsError ?? null}
-                          isLive={tab?.logsLive ?? false}
-                          mode={tab?.logsMode ?? "poll"}
-                          lastUpdatedAt={tab?.logsUpdatedAt ?? null}
-                          previous={tab?.logsPrevious ?? false}
-                          selectedContainer={tab?.logsSelectedContainer ?? "all-containers"}
-                          containerOptions={tab?.logsContainerOptions ?? ["all-containers"]}
-                          bookmarks={tab?.bookmarks ?? []}
-                          canVerticalCollapse={getPaneCount() - collapsedPaneIndexes.length > 1}
-                          isVerticallyCollapsed={isPaneCollapsed(paneIndex)}
-                          onToggleVerticalCollapse={() => togglePaneCollapsed(paneIndex)}
-                          onToggleLive={() => {
-                            if (!tab) return;
-                            updateLogsTab(tab.id, (row) => ({ ...row, logsLive: !row.logsLive }));
-                            startLiveLogsForTab(tab.id);
-                          }}
-                          onSetMode={(mode) => {
-                            if (!tab) return;
-                            updateLogsTab(tab.id, (row) => ({
-                              ...row,
-                              logsMode: mode,
-                              logsError: null,
-                            }));
-                            if (tab.logsLive) startLiveLogsForTab(tab.id);
-                          }}
-                          onTogglePrevious={() => {
-                            if (!tab) return;
-                            updateLogsTab(tab.id, (row) => ({
-                              ...row,
-                              logsPrevious: !row.logsPrevious,
-                            }));
-                            if (tab.logsLive) startLiveLogsForTab(tab.id);
-                            else void loadLogsForTab(tab.id);
-                          }}
-                          onSelectContainer={(container) => {
-                            if (!tab) return;
-                            updateLogsTab(tab.id, (row) => ({
-                              ...row,
-                              logsSelectedContainer: container || "all-containers",
-                            }));
-                            if (tab.logsLive) startLiveLogsForTab(tab.id);
-                            else void loadLogsForTab(tab.id);
-                          }}
-                          onRefresh={() => {
-                            if (!tab) return;
-                            void loadLogsForTab(tab.id);
-                          }}
-                          onAddBookmark={(line) => {
-                            if (!tab) return;
-                            updateLogsTab(tab.id, (row) => ({
-                              ...row,
-                              bookmarks: [
-                                ...row.bookmarks,
-                                {
-                                  id: `bookmark-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-                                  line,
-                                  label: `Line ${line}`,
-                                  createdAt: Date.now(),
-                                },
-                              ],
-                            }));
-                          }}
-                          onRemoveBookmark={(bookmarkId) => {
-                            if (!tab) return;
-                            updateLogsTab(tab.id, (row) => ({
-                              ...row,
-                              bookmarks: row.bookmarks.filter(
-                                (bookmark) => bookmark.id !== bookmarkId,
-                              ),
-                            }));
-                          }}
-                          jumpToLine={logsJumpToLine}
-                          onJumpHandled={() => {
-                            logsJumpToLine = null;
-                          }}
-                        />
-                      {:else if paneTab && paneTab.kind === "yaml"}
-                        {@const tab = getYamlTab(paneTab.id)}
-                        <ResourceYamlSheet
-                          embedded={true}
-                          isOpen={workbenchOpen}
-                          podRef={tab ? `${tab.target.namespace}/${tab.target.name}` : "-"}
-                          originalYaml={tab?.yamlOriginalText ?? ""}
-                          yamlText={tab?.yamlText ?? ""}
-                          loading={tab?.yamlLoading ?? false}
-                          saving={tab?.yamlSaving ?? false}
-                          hasChanges={(tab?.yamlText ?? "") !== (tab?.yamlOriginalText ?? "")}
-                          externalDiffLines={tab ? getYamlCompareDiffLines(tab.id) : []}
-                          error={tab?.yamlError ?? null}
-                          canVerticalCollapse={getPaneCount() - collapsedPaneIndexes.length > 1}
-                          isVerticallyCollapsed={isPaneCollapsed(paneIndex)}
-                          onToggleVerticalCollapse={() => togglePaneCollapsed(paneIndex)}
-                          onYamlChange={(value) => {
-                            if (!tab) return;
-                            updateYamlTab(tab.id, (row) => ({ ...row, yamlText: value }));
-                          }}
-                          onRefresh={() => {
-                            if (!tab) return;
-                            void refreshYamlForTab(tab.id);
-                          }}
-                          onSave={() => {
-                            if (!tab) return;
-                            updateYamlTab(tab.id, (row) => ({
-                              ...row,
-                              yamlError: "Apply YAML is not implemented for Jobs yet.",
-                            }));
-                          }}
-                        />
-                      {:else}
-                        <div
-                          class="flex h-full items-center justify-center p-4 text-sm text-muted-foreground"
-                        >
-                          Select tab for pane {paneIndex + 1}
-                        </div>
-                      {/if}
+                      <option value="">Select tab</option>
+                      {#each orderedWorkbenchTabs as tab}
+                        <option value={tab.id}>
+                          {tab.title} · {tab.subtitle}
+                        </option>
+                      {/each}
+                    </select>
+                  </div>
+                  {#if paneTab && paneTab.kind === "logs"}
+                    {@const tab = getLogsTab(paneTab.id)}
+                    <ResourceLogsSheet
+                      embedded={true}
+                      isOpen={workbenchOpen}
+                      podRef={tab ? `${tab.target.namespace}/${tab.target.name}` : "-"}
+                      logs={tab?.logsText ?? ""}
+                      loading={tab?.logsLoading ?? false}
+                      error={tab?.logsError ?? null}
+                      isLive={tab?.logsLive ?? false}
+                      mode={tab?.logsMode ?? "poll"}
+                      lastUpdatedAt={tab?.logsUpdatedAt ?? null}
+                      previous={tab?.logsPrevious ?? false}
+                      selectedContainer={tab?.logsSelectedContainer ?? "all-containers"}
+                      containerOptions={tab?.logsContainerOptions ?? ["all-containers"]}
+                      bookmarks={tab?.bookmarks ?? []}
+                      canVerticalCollapse={getPaneCount() - collapsedPaneIndexes.length > 1}
+                      isVerticallyCollapsed={isPaneCollapsed(paneIndex)}
+                      onToggleVerticalCollapse={() => togglePaneCollapsed(paneIndex)}
+                      onToggleLive={() => {
+                        if (!tab) return;
+                        updateLogsTab(tab.id, (row) => ({ ...row, logsLive: !row.logsLive }));
+                        startLiveLogsForTab(tab.id);
+                      }}
+                      onSetMode={(mode) => {
+                        if (!tab) return;
+                        updateLogsTab(tab.id, (row) => ({ ...row, logsMode: mode, logsError: null }));
+                        if (tab.logsLive) startLiveLogsForTab(tab.id);
+                      }}
+                      onTogglePrevious={() => {
+                        if (!tab) return;
+                        updateLogsTab(tab.id, (row) => ({ ...row, logsPrevious: !row.logsPrevious }));
+                        if (tab.logsLive) startLiveLogsForTab(tab.id);
+                        else void loadLogsForTab(tab.id);
+                      }}
+                      onSelectContainer={(container) => {
+                        if (!tab) return;
+                        updateLogsTab(tab.id, (row) => ({ ...row, logsSelectedContainer: container || "all-containers" }));
+                        if (tab.logsLive) startLiveLogsForTab(tab.id);
+                        else void loadLogsForTab(tab.id);
+                      }}
+                      onRefresh={() => {
+                        if (!tab) return;
+                        void loadLogsForTab(tab.id);
+                      }}
+                      onAddBookmark={(line) => {
+                        if (!tab) return;
+                        updateLogsTab(tab.id, (row) => ({
+                          ...row,
+                          bookmarks: [
+                            ...row.bookmarks,
+                            { id: `bookmark-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, line, label: `Line ${line}`, createdAt: Date.now() },
+                          ],
+                        }));
+                      }}
+                      onRemoveBookmark={(bookmarkId) => {
+                        if (!tab) return;
+                        updateLogsTab(tab.id, (row) => ({
+                          ...row,
+                          bookmarks: row.bookmarks.filter((bookmark) => bookmark.id !== bookmarkId),
+                        }));
+                      }}
+                      jumpToLine={logsJumpToLine}
+                      onJumpHandled={() => {
+                        logsJumpToLine = null;
+                      }}
+                    />
+                  {:else if paneTab && paneTab.kind === "yaml"}
+                    {@const tab = getYamlTab(paneTab.id)}
+                    <ResourceYamlSheet
+                      embedded={true}
+                      isOpen={workbenchOpen}
+                      podRef={tab ? `${tab.target.namespace}/${tab.target.name}` : "-"}
+                      originalYaml={tab?.yamlOriginalText ?? ""}
+                      yamlText={tab?.yamlText ?? ""}
+                      loading={tab?.yamlLoading ?? false}
+                      saving={tab?.yamlSaving ?? false}
+                      hasChanges={(tab?.yamlText ?? "") !== (tab?.yamlOriginalText ?? "")}
+                      externalDiffLines={tab ? getYamlCompareDiffLines(tab.id) : []}
+                      error={tab?.yamlError ?? null}
+                      canVerticalCollapse={getPaneCount() - collapsedPaneIndexes.length > 1}
+                      isVerticallyCollapsed={isPaneCollapsed(paneIndex)}
+                      onToggleVerticalCollapse={() => togglePaneCollapsed(paneIndex)}
+                      onYamlChange={(value) => {
+                        if (!tab) return;
+                        updateYamlTab(tab.id, (row) => ({ ...row, yamlText: value }));
+                      }}
+                      onRefresh={() => {
+                        if (!tab) return;
+                        void refreshYamlForTab(tab.id);
+                      }}
+                      onSave={() => {
+                        if (!tab) return;
+                        updateYamlTab(tab.id, (row) => ({
+                          ...row,
+                          yamlError: "Apply YAML is not implemented for Jobs yet.",
+                        }));
+                      }}
+                    />
+                  {:else}
+                    <div class="flex h-full items-center justify-center p-4 text-sm text-muted-foreground">
+                      Select tab for pane {paneIndex + 1}
                     </div>
-                  {/each}
+                  {/if}
                 </div>
-              {/if}
+              {/each}
             </div>
           {/if}
+        </div>
+      {/if}
         {/snippet}
       </MultiPaneWorkbench>
     </div>
@@ -2307,9 +2208,7 @@
       onSecondaryAction={() => void refreshJobsFromWatcher("manual")}
       reason={jobsRuntimeReason}
       actionLabel={watcherEnabled ? "Pause section" : "Resume section"}
-      actionAriaLabel={watcherEnabled
-        ? "Pause jobs runtime section"
-        : "Resume jobs runtime section"}
+      actionAriaLabel={watcherEnabled ? "Pause jobs runtime section" : "Resume jobs runtime section"}
       onAction={toggleWatcher}
     />
   </div>
@@ -2338,16 +2237,14 @@
 <ResourceDetailsSheet
   clusterId={data.slug}
   title="Job"
-  {selectedItem}
+  selectedItem={selectedItem}
   isOpen={isSheetOpen}
   runtimeProfileLabel={jobsRuntimeProfileLabel}
   runtimeSourceState={jobsRuntimeSourceState}
   runtimeLastUpdatedLabel={jobsRuntimeLastUpdatedLabel}
   runtimeDetail={jobsRuntimeDetail}
   runtimeReason={jobsRuntimeReason}
-  runtimeRequestPath={watcherPolicy.mode === "stream"
-    ? "kubectl watch stream for jobs"
-    : `poll every ${watcherPolicy.refreshSeconds}s`}
+  runtimeRequestPath={watcherPolicy.mode === "stream" ? "kubectl watch stream for jobs" : `poll every ${watcherPolicy.refreshSeconds}s`}
   runtimeSyncError={watcherError}
   events={detailsEvents}
   eventsLoading={detailsLoading}
