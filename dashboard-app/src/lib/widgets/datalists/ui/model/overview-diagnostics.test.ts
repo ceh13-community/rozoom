@@ -184,6 +184,40 @@ describe("overview-diagnostics", () => {
     );
   });
 
+  // Seen live on 0.26.6: a card with the linter off for its cluster kept
+  // "CrashLoopBackOff pods (28)" with Crit from a scan days old, after a restart too.
+  it("shows the alert of an old scan on a paused card as old, with its age, never as Crit", () => {
+    const now = Date.UTC(2026, 11, 16, 12, 0, 0);
+    const checks = makeChecks({
+      timestamp: now - 2 * 24 * 60 * 60 * 1000,
+      podIssues: {
+        status: "critical",
+        summary: { status: "critical", warnings: [], updatedAt: now, message: "issues" },
+        items: [],
+        crashLoopCount: 28,
+        pendingCount: 0,
+        totalPods: 40,
+        updatedAt: now,
+      },
+    });
+    expect(buildPrimaryAlert(checks).severity).toBe("critical");
+
+    const paused = buildPrimaryAlert(checks, { paused: true, now });
+    expect(paused).toEqual({
+      severity: "info",
+      title: "Linter off: last scan 2d ago",
+      detail: expect.stringContaining("CrashLoopBackOff pods (28)"),
+    });
+    expect(paused.detail).toContain("Not updated while the linter is off.");
+    expect(paused).not.toHaveProperty("command");
+
+    const failed = buildPrimaryAlert(
+      { errors: "connection refused", timestamp: now - 5 * 60 * 1000 },
+      { paused: true, now },
+    );
+    expect(failed).toMatchObject({ severity: "info", title: "Linter off: last scan 5m ago" });
+  });
+
   it("says how many pods restarted, not how many pods there are", () => {
     const container = (restartCount: number) => ({
       containerName: "app",

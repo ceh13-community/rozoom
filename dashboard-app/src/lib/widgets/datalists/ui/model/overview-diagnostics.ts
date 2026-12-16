@@ -1,3 +1,4 @@
+import { formatAgeMs } from "$shared/lib/timeFormatters";
 import {
   buildClusterHealthScore,
   countPodsWithRestarts,
@@ -488,6 +489,27 @@ export function humanizeClusterError(raw: string): { title: string; detail: stri
 }
 
 export function buildPrimaryAlert(
+  checks: ClusterHealthChecks | ClusterCheckError | null,
+  options?: { loading?: boolean; paused?: boolean; now?: number },
+): OverviewPrimaryAlert {
+  const alert = buildPrimaryAlertFromChecks(checks, options);
+  if (!checks || !options?.paused) return alert;
+  // The linter is off for this cluster, but the last scan is still in the store: its alert
+  // (a Crit for pods that may have recovered since) would look current. It is shown as what
+  // it is, the result of an old scan, with its age, and never as a live severity.
+  const timestamp = "timestamp" in checks ? checks.timestamp : undefined;
+  const age =
+    typeof timestamp === "number" && timestamp > 0
+      ? `${formatAgeMs((options.now ?? Date.now()) - timestamp)} ago`
+      : "earlier";
+  return {
+    severity: "info",
+    title: `Linter off: last scan ${age}`,
+    detail: `${alert.title}. ${alert.detail} Not updated while the linter is off.`,
+  };
+}
+
+function buildPrimaryAlertFromChecks(
   checks: ClusterHealthChecks | ClusterCheckError | null,
   options?: { loading?: boolean; paused?: boolean },
 ): OverviewPrimaryAlert {
