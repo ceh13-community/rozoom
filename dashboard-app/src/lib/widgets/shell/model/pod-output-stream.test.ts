@@ -47,13 +47,11 @@ describe("pod output stream", () => {
       "kubectl",
       [
         "attach",
-        "--namespace",
-        "shop",
-        "-c",
-        "app",
+        "--namespace=shop",
+        "--container=app",
+        "--kubeconfig=/data/configs/c1.yaml",
+        "--",
         "web",
-        "--kubeconfig",
-        "/data/configs/c1.yaml",
       ],
       expect.any(Object),
     );
@@ -80,13 +78,11 @@ describe("pod output stream", () => {
       "logs",
       "--follow",
       "--tail=0",
-      "--namespace",
-      "shop",
-      "-c",
-      "app",
+      "--namespace=shop",
+      "--container=app",
+      "--kubeconfig=/data/configs/c1.yaml",
+      "--",
       "web",
-      "--kubeconfig",
-      "/data/configs/c1.yaml",
     ]);
   });
 

@@ -755,12 +755,12 @@
       [
         "delete",
         "pod",
-        cleanupPod.name,
-        "--namespace",
-        cleanupPod.namespace,
+        `--namespace=${cleanupPod.namespace}`,
         "--ignore-not-found=true",
         "--grace-period=0",
         "--force",
+        "--",
+        cleanupPod.name,
       ],
       {
         clusterId,

@@ -36,6 +36,7 @@ const ALLOWED_LINES: Record<string, string[]> = {
     'insecureSkipTlsVerify: e.cluster?.["insecure-skip-tls-verify"],',
   ],
   "src/lib/shared/api/kubectl-argv-guard.ts": ['"--insecure-skip-tls-verify",'],
+  "src/lib/shared/api/helm-argv-guard.ts": ['"--kube-insecure-skip-tls-verify",'],
   "src/lib/shared/lib/readonly-guard.ts": [
     '"--insecure-skip-tls-verify",',
     '"--kube-insecure-skip-tls-verify",',

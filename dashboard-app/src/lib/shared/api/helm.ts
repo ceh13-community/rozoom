@@ -1,4 +1,5 @@
 import { appDataDir } from "@tauri-apps/api/path";
+import { refusedHelmFlag, refusedHelmFlagMessage } from "./helm-argv-guard";
 import { spawnCli } from "$shared/api/cli";
 // eslint-disable-next-line no-restricted-imports -- legacy FSD violation, tech-debt (2026-08-20)
 import { CONFIG_DIR } from "$entities/config/model/appConfig";
@@ -287,6 +288,12 @@ async function runHelmCommand(
   onOutput?: (chunk: string) => void,
 ): Promise<HelmCommandResult> {
   onOutput?.(`$ helm ${args.join(" ")}\n`);
+  const refusedFlag = refusedHelmFlag(args, 1);
+  if (refusedFlag) {
+    const message = refusedHelmFlagMessage(refusedFlag);
+    onOutput?.(`${message}\n`);
+    return { success: false, code: 1, stdout: "", stderr: message, error: message };
+  }
   // Every helm wrapper in this file ends up here with `--kubeconfig <configs>/<key>.yaml`,
   // so this is where read-only is enforced for install, upgrade, uninstall and rollback.
   const readOnlyCheck = checkCliReadOnly(clusterIdFromKubeconfigArg(args), "helm", args);

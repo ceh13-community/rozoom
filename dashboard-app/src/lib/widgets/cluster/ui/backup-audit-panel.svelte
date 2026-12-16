@@ -624,7 +624,16 @@
     const veleroNs = veleroRelease?.namespace ?? (veleroNamespaceDraft.trim() || "velero");
     const result = await execCliForCluster(
       "kubectl",
-      ["get", "backup", restoreBackupName, "-n", veleroNs, "-o", "yaml", "--request-timeout=10s"],
+      [
+        "get",
+        "backup",
+        `--namespace=${veleroNs}`,
+        "-o",
+        "yaml",
+        "--request-timeout=10s",
+        "--",
+        restoreBackupName,
+      ],
       clusterId,
     );
     if (result.code !== 0) {

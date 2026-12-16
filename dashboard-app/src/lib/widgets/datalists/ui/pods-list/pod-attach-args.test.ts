@@ -17,10 +17,9 @@ describe("read-only pod attach", () => {
   it("attaches without stdin or a tty", () => {
     expect(buildPodAttachArgs(pod() as never)).toEqual([
       "attach",
-      "--namespace",
-      "shop",
-      "-c",
-      "app",
+      "--namespace=shop",
+      "--container=app",
+      "--",
       "web",
     ]);
   });
@@ -32,10 +31,9 @@ describe("read-only pod attach", () => {
       "logs",
       "--follow",
       "--tail=0",
-      "--namespace",
-      "shop",
-      "-c",
-      "app",
+      "--namespace=shop",
+      "--container=app",
+      "--",
       "web",
     ]);
   });
@@ -48,5 +46,19 @@ describe("read-only pod attach", () => {
     ).toBe(true);
     expect(isAttachBannerLine("If you don't see a command prompt, try pressing enter.")).toBe(true);
     expect(isAttachBannerLine("64 bytes from 127.0.0.1: seq=1 ttl=64")).toBe(false);
+  });
+
+  it("puts flags, including the caller's, before -- and the pod name after it", () => {
+    const odd = { ...pod(), metadata: { name: "--kubeconfig=/tmp/evil", namespace: "-n" } };
+    const flags = ["--kubeconfig=/data/configs/c1.yaml"];
+    for (const args of [
+      buildPodAttachArgs(odd as never, undefined, flags),
+      buildPodOutputFollowArgs(odd as never, undefined, flags),
+    ]) {
+      const end = args.indexOf("--");
+      expect(args.slice(end + 1)).toEqual(["--kubeconfig=/tmp/evil"]);
+      expect(args.slice(0, end)).toContain("--kubeconfig=/data/configs/c1.yaml");
+      expect(args.slice(0, end)).toContain("--namespace=-n");
+    }
   });
 });

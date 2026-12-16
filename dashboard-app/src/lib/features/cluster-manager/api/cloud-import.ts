@@ -184,22 +184,18 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     listArgs: (region, scope) => [
       "eks",
       "list-clusters",
-      "--output",
-      "json",
-      ...(region ? ["--region", region] : []),
-      ...(scope ? ["--profile", scope] : []),
+      "--output=json",
+      ...(region ? [`--region=${region}`] : []),
+      ...(scope ? [`--profile=${scope}`] : []),
     ],
     parseList: parseAwsEksList,
     importArgs: (cluster) => [
       "eks",
       "update-kubeconfig",
-      "--name",
-      cluster.name,
-      "--region",
-      cluster.region,
-      ...(cluster.scope ? ["--profile", cluster.scope] : []),
-      "--kubeconfig",
-      "/dev/stdout",
+      `--name=${cluster.name}`,
+      `--region=${cluster.region}`,
+      ...(cluster.scope ? [`--profile=${cluster.scope}`] : []),
+      "--kubeconfig=/dev/stdout",
     ],
     crossRegion: {
       regionsArgs: (scope) => [
@@ -209,9 +205,8 @@ const PROVIDERS: Record<string, ProviderConfig> = {
         "Name=opt-in-status,Values=opt-in-not-required,opted-in",
         "--query",
         "Regions[].RegionName",
-        "--output",
-        "json",
-        ...(scope ? ["--profile", scope] : []),
+        "--output=json",
+        ...(scope ? [`--profile=${scope}`] : []),
       ],
       parseRegions: (stdout) => {
         try {
@@ -242,12 +237,11 @@ const PROVIDERS: Record<string, ProviderConfig> = {
       "container",
       "clusters",
       "get-credentials",
-      cluster.name,
-      "--zone",
-      cluster.region,
+      `--zone=${cluster.region}`,
       ...(cluster.scope ? [`--project=${cluster.scope}`] : []),
-      "--kubeconfig",
-      "/dev/stdout",
+      "--kubeconfig=/dev/stdout",
+      "--",
+      cluster.name,
     ],
     scopes: {
       label: "Project",
@@ -260,22 +254,18 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     listArgs: (_region, scope) => [
       "aks",
       "list",
-      "--output",
-      "json",
-      ...(scope ? ["--subscription", scope] : []),
+      "--output=json",
+      ...(scope ? [`--subscription=${scope}`] : []),
     ],
     parseList: parseAksList,
     importArgs: (cluster) => [
       "aks",
       "get-credentials",
-      "--name",
-      cluster.name,
-      "--resource-group",
-      cluster.resourceGroup ?? "",
-      ...(cluster.scope ? ["--subscription", cluster.scope] : []),
+      `--name=${cluster.name}`,
+      `--resource-group=${cluster.resourceGroup ?? ""}`,
+      ...(cluster.scope ? [`--subscription=${cluster.scope}`] : []),
       "--overwrite-existing",
-      "--file",
-      "/dev/stdout",
+      "--file=/dev/stdout",
     ],
     scopes: {
       label: "Subscription",
@@ -287,7 +277,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     tool: "doctl",
     listArgs: () => ["kubernetes", "cluster", "list", "--output", "json"],
     parseList: (stdout) => parseDoksList(stdout),
-    importArgs: (cluster) => ["kubernetes", "cluster", "kubeconfig", "show", cluster.name],
+    importArgs: (cluster) => ["kubernetes", "cluster", "kubeconfig", "show", "--", cluster.name],
   },
 };
 
@@ -509,7 +499,9 @@ export async function importCloudCluster(cluster: CloudCluster): Promise<CloudIm
 
   try {
     const baseArgs = config.importArgs(cluster);
-    const usesDevStdout = baseArgs.includes("/dev/stdout");
+    // The output file is a flag value (`--kubeconfig=/dev/stdout`, `--file=/dev/stdout`).
+    const writesTo = (arg: string) => arg.endsWith("=/dev/stdout");
+    const usesDevStdout = baseArgs.some(writesTo);
 
     // Cloud CLIs (aws, az, gcloud) write kubeconfig to a file path.
     // /dev/stdout works in a terminal but not reliably through Tauri's
@@ -517,7 +509,7 @@ export async function importCloudCluster(cluster: CloudCluster): Promise<CloudIm
     if (usesDevStdout) {
       const dataDir = await appDataDir();
       const tmpPath = `${dataDir}/tmp-cloud-import-${Date.now()}.yaml`;
-      const args = baseArgs.map((a) => (a === "/dev/stdout" ? tmpPath : a));
+      const args = baseArgs.map((a) => (writesTo(a) ? a.replace(/\/dev\/stdout$/, tmpPath) : a));
       const res = await execProvider(config.tool, args);
       if (res.code !== 0) {
         await remove(tmpPath).catch(() => {});
