@@ -22,6 +22,7 @@
   } from "$features/shell";
   import type { PodItem } from "$shared/model/clusters";
   import {
+    buildPodDebugCleanupArgs,
     buildPodShellExecArgs,
     getPodSessionInitialCommand,
     pickMainContainer,
@@ -751,21 +752,15 @@
     cleanupPod: { name: string; namespace: string },
     clusterId: string,
   ) {
-    await kubectlRawArgsFront(
-      [
-        "delete",
-        "pod",
-        `--namespace=${cleanupPod.namespace}`,
-        "--ignore-not-found=true",
-        "--grace-period=0",
-        "--force",
-        "--",
-        cleanupPod.name,
-      ],
-      {
-        clusterId,
-      },
-    );
+    const result = await kubectlRawArgsFront(buildPodDebugCleanupArgs(cleanupPod), {
+      clusterId,
+    });
+    if ((result.code ?? 0) !== 0) {
+      throw new Error(
+        result.errors.trim() ||
+          `Failed to delete debug pod ${cleanupPod.namespace}/${cleanupPod.name}.`,
+      );
+    }
     podDebugCleanupHandled = true;
   }
 

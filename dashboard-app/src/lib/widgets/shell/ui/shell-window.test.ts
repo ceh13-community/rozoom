@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { refusedKubectlFlag } from "$shared/api/kubectl-argv-guard";
 import ShellWindow from "./shell-window.svelte";
 
 const kubectlRawArgsFront = vi.hoisted(() => vi.fn());
@@ -15,6 +16,7 @@ vi.mock("$shared/lib/confirm-action", () => ({
 describe("shell window cleanup", () => {
   beforeEach(() => {
     kubectlRawArgsFront.mockReset();
+    kubectlRawArgsFront.mockResolvedValue({ output: "", errors: "", code: 0 });
   });
 
   it("deletes pod debug sessions when the window unmounts without explicit close", async () => {
@@ -51,13 +53,16 @@ describe("shell window cleanup", () => {
           "--namespace=prod",
           "--ignore-not-found=true",
           "--grace-period=0",
-          "--force",
+          "--force=true",
           "--",
           "debug-copy-api-123",
         ],
         { clusterId: "cluster-a" },
       );
     });
+    // The proxy runs this guard before kubectl; a refusal here left the pod copy in the cluster.
+    const [cleanupArgs] = kubectlRawArgsFront.mock.calls[0] as [string[]];
+    expect(refusedKubectlFlag(cleanupArgs, "array")).toBeNull();
   });
 
   it("stops the network debug container when the window unmounts without explicit close", async () => {

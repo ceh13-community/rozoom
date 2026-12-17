@@ -88,6 +88,24 @@ export function buildPodOutputFollowArgs(
   return [...args, ...extraFlags, "--", podName];
 }
 
+/**
+ * Removes the pod copy a debug session made. `--force=true`, not bare `--force`: the argv guard
+ * refuses `--` after a flag without `=`, since it cannot tell a boolean from a flag that would
+ * take the pod name as its value.
+ */
+export function buildPodDebugCleanupArgs(pod: { name: string; namespace: string }) {
+  return [
+    "delete",
+    "pod",
+    `--namespace=${pod.namespace}`,
+    "--ignore-not-found=true",
+    "--grace-period=0",
+    "--force=true",
+    "--",
+    pod.name,
+  ];
+}
+
 export function containerUsesTty(pod: Partial<PodItem>, container?: string) {
   const name = container || pickMainContainer(pod);
   const containers = pod.spec?.containers as Array<{ name?: string; tty?: boolean }> | undefined;

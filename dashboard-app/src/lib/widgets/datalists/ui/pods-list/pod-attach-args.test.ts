@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { refusedKubectlFlag } from "$shared/api/kubectl-argv-guard";
 import {
   buildPodAttachArgs,
+  buildPodDebugCleanupArgs,
+  buildPodShellExecArgs,
   buildPodOutputFollowArgs,
   containerUsesTty,
   isAttachBannerLine,
@@ -59,6 +62,20 @@ describe("read-only pod attach", () => {
       expect(args.slice(end + 1)).toEqual(["--kubeconfig=/tmp/evil"]);
       expect(args.slice(0, end)).toContain("--kubeconfig=/data/configs/c1.yaml");
       expect(args.slice(0, end)).toContain("--namespace=-n");
+    }
+  });
+
+  // kubectlRawArgsFront refuses `--` after a flag without `=` before kubectl runs, so every
+  // argv here goes through the real guard, not a mock.
+  it("builds argv the managed-cluster guard lets through", () => {
+    const odd = { ...pod(), metadata: { name: "--kubeconfig=/tmp/evil", namespace: "shop" } };
+    for (const args of [
+      buildPodAttachArgs(odd as never),
+      buildPodOutputFollowArgs(odd as never),
+      buildPodShellExecArgs(odd as never, "ls"),
+      buildPodDebugCleanupArgs({ name: "--kubeconfig=/tmp/evil", namespace: "shop" }),
+    ]) {
+      expect(refusedKubectlFlag(args, "array")).toBeNull();
     }
   });
 });
