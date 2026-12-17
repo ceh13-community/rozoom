@@ -10,10 +10,49 @@ The release build fails if the section for the released version is missing.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-17
+
+Global Triage opens the object behind a problem, and Pods, custom resources
+and webhooks list problems first. A read-only cluster refuses a write before
+asking you to confirm it, Global Triage no longer reads Secret values, and
+kubectl and Helm calls for a managed cluster are stricter about their
+arguments. Update recommended.
+
+### Security
+
+- Global Triage reads Secrets without their values: only names, key names and type.
+- A read-only cluster refuses a delete, uninstall, rollback, drain or other write before the confirmation dialog, not after it.
+- kubectl calls for attach, logs, exec and backup preview put flags before `--` and object names after it; Helm calls get the same argument check as kubectl.
+- The "Command executed" notification hides the kubeconfig path and timeout values also when they are passed as separate arguments.
+- No port-forward is started to a Prometheus Service without a selector.
+- The unused local YAML backup panel is removed, and with it the app's access to Downloads/rozoom.
+
+### Added
+
+- Global Triage: a clicked problem opens its object in the list; the scan shows how many resource types it has checked and stops when the panel closes.
+- Pods, custom resource instances and webhooks list problems first; the sort you pick is kept per page.
+- Fleet: Connect cluster button next to the cluster list title, and a one-time line asking what was unclear after the first check.
+- Settings: "Check for updates automatically"; administrators can turn the update check off with `ROZOOM_DISABLE_UPDATE_CHECK`.
+- Pods: the same row menu in every view, and Port-forward in pod details.
+
 ### Changed
 
 - The full build no longer ships its own curl: `curl` in the Terminal runs the curl installed on your system, and on a read-only cluster, where the Terminal runs only the bundled tools, it is refused. Test connection in Backup and GitOps checks the URL from the app itself, with the same time limits, the proxy from HTTPS_PROXY and a custom CA bundle from CURL_CA_BUNDLE, AWS_CA_BUNDLE or GIT_SSL_CAINFO.
 - Every release now carries `rozoom-<version>-third-party-sources.tar.gz`, the complete source of the GPL components in the full build: doggo with all its Go modules, and the source package of GNU readline inside the AWS CLI. THIRD-PARTY-LICENSES.md lists the GPL and LGPL parts inside the AWS and Azure CLI and includes the GPL-3.0 and LGPL-3.0 texts.
+- Install Velero uses a fixed chart version (12.2.5, Velero 1.18.2) and passes its settings in a values file.
+- Global Triage reads CustomResourceDefinitions without their schemas, which makes the scan lighter on large clusters.
+
+### Fixed
+
+- Edit YAML: Ctrl+S follows the same rules as Apply; the Lint panel says when the schema check could not run; Copy path and the breadcrumb are correct inside lists; a refused Apply no longer names a field the cluster wrote.
+- Cluster Manager: only clusters a kubeconfig context uses are offered; the Connect Cluster link opens the wizard once; the local scan hint and Cloud Provider texts match what the app does.
+- Backup: Velero is found on open also with monitoring off, older Recent backups rows follow their backup's phase, and S3-compatible installs pass snapshotsEnabled correctly.
+- Watches: a watch stopped while starting ends, lists after a restart wait for the kubectl budget, and a list repeats once when its buffer overflowed.
+- A paused cluster card shows the alert of an old scan with its age instead of a current Crit.
+- Escape in the Shell window no longer closes the logs, tab or panel under it; details panels and terminal windows give focus back to the row that opened them.
+- Deployments no longer show a Node column; empty lists name the list by its label; JSON annotation values are indented.
+- The .rpm has the same menu entry and package metadata as the .deb.
+- TLS and HTTP dependencies updated (rustls, webpki, h2, tokio).
 
 ## [0.26.9] - 2026-12-13
 
