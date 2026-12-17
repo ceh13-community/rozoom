@@ -69,9 +69,15 @@ describe("shell window focus", () => {
     });
 
     // Escape belongs to the terminal: the window stays open, focus stays inside it.
+    // It does not reach the page either: the logs, the workbench tab or the details panel
+    // under the window listen for Escape there and used to close.
+    const pageEscape = vi.fn();
+    document.addEventListener("keydown", pageEscape);
     const terminalInput = document.activeElement as Element;
     const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
     terminalInput.dispatchEvent(escape);
+    document.removeEventListener("keydown", pageEscape);
+    expect(pageEscape).not.toHaveBeenCalled();
     expect(escape.defaultPrevented).toBe(false);
     expect(document.activeElement).toBe(terminalInput);
     expect(document.querySelector("[role=dialog]")).not.toBeNull();
