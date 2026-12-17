@@ -13,16 +13,16 @@ The release build fails if the section for the released version is missing.
 ## [0.27.0] - 2026-12-17
 
 Global Triage opens the object behind a problem, and Pods, custom resources
-and webhooks list problems first. A read-only cluster refuses a write before
-asking you to confirm it, Global Triage no longer reads Secret values, and
-kubectl and Helm calls for a managed cluster are stricter about their
-arguments. Update recommended.
+and webhooks list problems first. A read-only cluster refuses most writes
+before asking you to confirm them, Global Triage no longer loads Secret values
+into the app, and kubectl and Helm calls for a managed cluster are stricter
+about their arguments. Update recommended.
 
 ### Security
 
-- Global Triage reads Secrets without their values: only names, key names and type.
-- A read-only cluster refuses a delete, uninstall, rollback, drain or other write before the confirmation dialog, not after it.
-- kubectl calls for attach, logs, exec and backup preview put flags before `--` and object names after it; Helm calls get the same argument check as kubectl.
+- Global Triage takes only names, key names and type of Secrets from kubectl: Secret values no longer reach the app window. kubectl itself still receives whole Secrets from the API server.
+- A read-only cluster refuses most writes (delete, uninstall, rollback, drain and others) before the confirmation dialog, not after it. Pod delete, chart upgrade in Version Audit and KubeArmor policy delete or uninstall still ask first and are refused after Confirm.
+- kubectl calls for attach, logs, exec and backup preview put flags before `--` and object names after it; Helm calls get an argument check of the same kind.
 - The "Command executed" notification hides the kubeconfig path and timeout values also when they are passed as separate arguments.
 - No port-forward is started to a Prometheus Service without a selector.
 - The unused local YAML backup panel is removed, and with it the app's access to Downloads/rozoom.
