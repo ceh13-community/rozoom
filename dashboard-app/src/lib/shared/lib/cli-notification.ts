@@ -46,15 +46,35 @@ const MUTATING_SUBCOMMANDS = new Set([
   "test",
 ]);
 
+/**
+ * Flags the app adds to every call. Their values are a local path (a temporary copy of the
+ * kubeconfig) and a timeout: not part of what the person asked for, and the path is not
+ * shown. Both forms are handled: `--kubeconfig=/k` and `--kubeconfig /k` (helm uses the second).
+ */
+const APP_FLAGS = ["--kubeconfig", "--request-timeout"];
+
+function withoutAppFlags(args: string[]): string[] {
+  const kept: string[] = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (APP_FLAGS.includes(arg)) {
+      i += 1; // the value is the next token
+      continue;
+    }
+    if (APP_FLAGS.some((flag) => arg.startsWith(`${flag}=`))) continue;
+    kept.push(arg);
+  }
+  return kept;
+}
+
 export function isUserFacingCommand(args: string[]): boolean {
-  const sub = args.find((a) => !a.startsWith("-") && !a.startsWith("/"));
+  const sub = withoutAppFlags(args).find((a) => !a.startsWith("-") && !a.startsWith("/"));
   if (!sub) return false;
   return MUTATING_SUBCOMMANDS.has(sub);
 }
 
 function sanitizeForDisplay(tool: string, args: string[]): string {
-  return `${tool} ${args
-    .filter((a) => !a.startsWith("--kubeconfig") && !a.startsWith("--request-timeout"))
+  return `${tool} ${withoutAppFlags(args)
     .map((a) => (a.includes(" ") ? `"${a}"` : a))
     .join(" ")}`;
 }
