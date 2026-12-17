@@ -1,7 +1,12 @@
 <script lang="ts">
   import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { onMount, tick } from "svelte";
-  import { isConnectClusterLink } from "$features/cluster-manager/model/connect-cluster-link";
+  import { get } from "svelte/store";
+  import {
+    CONNECT_CLUSTER_HASH,
+    clearConnectClusterLink,
+    isConnectClusterLink,
+  } from "$features/cluster-manager/model/connect-cluster-link";
   import { revealResult } from "$shared/lib/reveal-result";
   import {
     OIDC_PRESETS,
@@ -877,14 +882,27 @@
   let wizardDetails = $state<HTMLDetailsElement | null>(null);
   let wizardSummary = $state<HTMLElement | null>(null);
 
+  // Open while there is no cluster yet. The default follows the list only until the person
+  // opens or closes the wizard; a pin, a rename or a refresh of the list no longer resets it.
+  const noClusters = $derived($clustersList.length === 0);
+  let wizardOpen = $state(get(clustersList).length === 0);
+  let wizardToggledByUser = false;
+  $effect(() => {
+    const open = noClusters;
+    if (!wizardToggledByUser) wizardOpen = open;
+  });
+
   // "Connect cluster" in Fleet lands here. With clusters on the page the wizard sits
   // below the grid, collapsed: open it, bring it into view and focus its heading.
   async function openFromLink() {
     await tick();
     if (!wizardDetails || !wizardSummary) return;
-    wizardDetails.open = true;
+    wizardToggledByUser = true;
+    wizardOpen = true;
+    await tick();
     revealResult(wizardDetails, { focus: false });
     wizardSummary.focus({ preventScroll: true });
+    clearConnectClusterLink();
   }
 </script>
 
@@ -906,15 +924,19 @@
 {/snippet}
 
 <details
+  id={CONNECT_CLUSTER_HASH}
   bind:this={wizardDetails}
+  bind:open={wizardOpen}
   class="bg-white/70 backdrop-blur-sm border border-slate-200/50 dark:bg-slate-800/60 dark:border-slate-700/60 rounded-xl shadow-sm group"
-  open={$clustersList.length === 0}
   ontoggle={(event) => {
     if (event.currentTarget.open) lookForCloudClis();
   }}
 >
   <summary
     bind:this={wizardSummary}
+    onclick={() => {
+      wizardToggledByUser = true;
+    }}
     class="flex items-center justify-between cursor-pointer p-4 hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition rounded-xl"
   >
     <div>
