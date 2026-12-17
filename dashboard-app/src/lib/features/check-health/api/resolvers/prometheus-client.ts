@@ -72,6 +72,11 @@ export class PrometheusClient {
     const t = this.target ?? (await this.discover());
 
     if (!t) throw new Error("Prometheus service not found");
+    if (t.selectorless) {
+      throw new Error(
+        `Prometheus Service ${t.namespace}/${t.name} has no selector: a port-forward has no pod to reach.`,
+      );
+    }
 
     const localPort = 19090 + Math.floor(Math.random() * 500);
     const uniqueKey = `prom-${this.clusterId}-${t.namespace}-${t.name}-${localPort}`;

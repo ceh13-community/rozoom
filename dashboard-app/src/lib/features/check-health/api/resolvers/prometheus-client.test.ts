@@ -157,6 +157,19 @@ describe("PrometheusClient", () => {
       expect(error?.message).toContain("Prometheus service not found");
     });
 
+    it("does not start a port-forward to a Service without a selector", async () => {
+      vi.mocked(discoverPrometheus.discoverPrometheusService).mockResolvedValue({
+        ...mockTarget,
+        selectorless: true,
+      });
+
+      const client = new PrometheusClient(mockClusterId);
+      await expect(client.queryInstant("up")).rejects.toThrow(
+        "Prometheus Service monitoring/prometheus-server has no selector",
+      );
+      expect(portForward.startPortForward).not.toHaveBeenCalled();
+    });
+
     it("should throw error when port-forward fails", async () => {
       vi.mocked(discoverPrometheus.discoverPrometheusService).mockResolvedValue(mockTarget);
       vi.mocked(portForward.startPortForward).mockResolvedValue({
