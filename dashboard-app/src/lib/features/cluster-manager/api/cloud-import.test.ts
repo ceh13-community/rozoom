@@ -516,7 +516,7 @@ describe("listCloudClusters", () => {
 
     expect(createCliCommand).toHaveBeenCalledWith(
       "aws",
-      expect.arrayContaining(["--profile", "prod-profile"]),
+      expect.arrayContaining(["--profile=prod-profile"]),
     );
     expect(result.clusters[0].scope).toBe("prod-profile");
   });
@@ -552,7 +552,7 @@ describe("listCloudClusters", () => {
 
     expect(createCliCommand).toHaveBeenCalledWith(
       "az",
-      expect.arrayContaining(["--subscription", "sub-123"]),
+      expect.arrayContaining(["--subscription=sub-123"]),
     );
     expect(result.clusters[0].scope).toBe("sub-123");
   });
@@ -622,8 +622,9 @@ describe("listCloudClustersAllScopes", () => {
         return { code: 0, stdout: JSON.stringify(["us-east-1"]), stderr: "" };
       }
       if (args.includes("list-clusters")) {
-        const profileIdx = args.indexOf("--profile");
-        const profile = profileIdx >= 0 ? args[profileIdx + 1] : "default";
+        const profile =
+          args.find((a: string) => a.startsWith("--profile="))?.slice("--profile=".length) ??
+          "default";
         return {
           code: 0,
           stdout: JSON.stringify({ clusters: [`${profile}-cluster`] }),
@@ -648,8 +649,9 @@ describe("listCloudClustersAllScopes", () => {
       if (args.includes("list-profiles")) {
         return { code: 0, stdout: "good\nbad", stderr: "" };
       }
-      const profileIdx = args.indexOf("--profile");
-      const profile = profileIdx >= 0 ? args[profileIdx + 1] : "default";
+      const profile =
+        args.find((a: string) => a.startsWith("--profile="))?.slice("--profile=".length) ??
+        "default";
       if (profile === "bad") {
         return { code: 1, stdout: "", stderr: "ExpiredToken" };
       }
@@ -728,7 +730,10 @@ describe("importCloudCluster", () => {
 
     expect(createCliCommand).toHaveBeenCalledWith(
       "az",
-      expect.arrayContaining(["--resource-group", "rg-prod", "--file"]),
+      expect.arrayContaining([
+        "--resource-group=rg-prod",
+        expect.stringMatching(/^--file=.+tmp-cloud-import-/),
+      ]),
     );
     expect(result.success).toBe(true);
   });
@@ -745,6 +750,28 @@ describe("importCloudCluster", () => {
 
     expect(result.success).toBe(true);
     expect(result.kubeconfigYaml).toContain("apiVersion");
+  });
+
+  it("keeps names read from the cloud as values or after --, never as flags", async () => {
+    const { createCliCommand } = await import("$shared/api/cli");
+    mockExecute.mockResolvedValue({ code: 0, stdout: "apiVersion: v1", stderr: "" });
+    vi.mocked(createCliCommand).mockClear();
+    const odd = "--kubeconfig=/home/u/.kube/config";
+    await importCloudCluster({ name: odd, region: "-r", provider: "AWS EKS", scope: "-p" });
+    await importCloudCluster({ name: odd, region: "x", provider: "AKS", resourceGroup: "-g" });
+    await importCloudCluster({ name: odd, region: "nyc1", provider: "DigitalOcean" });
+    const calls = vi.mocked(createCliCommand).mock.calls.map((call) => call[1] as string[]);
+    expect(calls.length).toBeGreaterThanOrEqual(2);
+    for (const args of calls) {
+      const end = args.indexOf("--");
+      const flags = end >= 0 ? args.slice(0, end) : args;
+      // A value read from the cloud is joined to its flag; a bare token is never one of them.
+      expect(flags).not.toContain(odd);
+      expect(flags).not.toContain("-r");
+      expect(flags).not.toContain("-g");
+      expect(flags).not.toContain("-p");
+      if (end >= 0) expect(args.slice(end + 1)).toEqual([odd]);
+    }
   });
 
   it("returns error on import failure", async () => {

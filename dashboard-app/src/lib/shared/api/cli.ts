@@ -1,4 +1,5 @@
 import { Command, type IOPayload, type Child } from "@tauri-apps/plugin-shell";
+import { refusedHelmFlag, refusedHelmFlagMessage } from "./helm-argv-guard";
 import { appDataDir } from "@tauri-apps/api/path";
 import {
   buildReadOnlyBlockedResult,
@@ -177,6 +178,8 @@ export async function execCliForCluster(
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   const readOnlyCheck = checkCliReadOnly(clusterId, tool, args);
   if (readOnlyCheck.blocked) return blockedResult(readOnlyCheck.reason);
+  const refusedFlag = tool === "helm" ? refusedHelmFlag(args, 0) : null;
+  if (refusedFlag) return { code: 1, stdout: "", stderr: refusedHelmFlagMessage(refusedFlag) };
   const kubeconfigPath = await resolveKubeconfigPath(clusterId);
   const fullArgs = KUBECONFIG_TOOLS.has(tool) ? ["--kubeconfig", kubeconfigPath, ...args] : args;
   return execCli(tool, fullArgs);

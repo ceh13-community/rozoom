@@ -40,11 +40,10 @@ export async function startPodOutputStream({
 }: StartArgs): Promise<PodOutputStream> {
   const viaLog = containerUsesTty(pod, container);
   const kubeconfigPath = await resolveKubeconfigPath(clusterId);
-  const args = [
-    ...(viaLog ? buildPodOutputFollowArgs(pod, container) : buildPodAttachArgs(pod, container)),
-    "--kubeconfig",
-    kubeconfigPath,
-  ];
+  const kubeconfigFlag = [`--kubeconfig=${kubeconfigPath}`];
+  const args = viaLog
+    ? buildPodOutputFollowArgs(pod, container, kubeconfigFlag)
+    : buildPodAttachArgs(pod, container, kubeconfigFlag);
   let finished = false;
   const finish = (code: number | null) => {
     if (finished) return;

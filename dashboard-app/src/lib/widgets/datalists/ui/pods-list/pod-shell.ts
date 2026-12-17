@@ -36,44 +36,74 @@ export function buildPodShellExecArgs(pod: Partial<PodItem>, command: string, co
   }
   const namespace = pod.metadata?.namespace || DEFAULT_NAMESPACE;
   const containerArg = container || pickMainContainer(pod);
-  const args = ["exec", "-i", "--namespace", namespace];
-  if (containerArg) args.push("-c", containerArg);
-  args.push(podName, "--", "sh", "-lc", command);
+  const args = ["exec", "-i", `--namespace=${namespace}`];
+  if (containerArg) args.push(`--container=${containerArg}`);
+  // exec takes the pod before `--` and the command after it, so the pod goes in the
+  // TYPE/NAME form: a name read from the server can never be taken for a flag.
+  args.push(`pod/${podName}`, "--", "sh", "-lc", command);
   return args;
 }
 
 /**
  * Read-only attach: the output of the main process from now on. No -i or -t: the app has no
  * terminal to give the process, and with -i -t kubectl failed ("Unable to use a TTY") or hung.
+ *
+ * Flags first (values joined with `=`), then `--`, then the pod name: a name read from the
+ * server can never be taken for a flag. Flags the caller adds (the kubeconfig) go in
+ * `extraFlags`, before `--`; appended after the array they would become names.
  */
-export function buildPodAttachArgs(pod: Partial<PodItem>, container?: string) {
+export function buildPodAttachArgs(
+  pod: Partial<PodItem>,
+  container?: string,
+  extraFlags: readonly string[] = [],
+) {
   const podName = pod.metadata?.name;
   if (!podName) {
     throw new Error("Pod attach requires a pod with a name.");
   }
   const namespace = pod.metadata?.namespace || DEFAULT_NAMESPACE;
   const containerArg = container || pickMainContainer(pod);
-  const args = ["attach", "--namespace", namespace];
-  if (containerArg) args.push("-c", containerArg);
-  args.push(podName);
-  return args;
+  const args = ["attach", `--namespace=${namespace}`];
+  if (containerArg) args.push(`--container=${containerArg}`);
+  return [...args, ...extraFlags, "--", podName];
 }
 
 /**
  * A container started with tty: true cannot be attached without a terminal ("error stream
  * protocol error"). Its output also goes to the container log, so it is followed there.
  */
-export function buildPodOutputFollowArgs(pod: Partial<PodItem>, container?: string) {
+export function buildPodOutputFollowArgs(
+  pod: Partial<PodItem>,
+  container?: string,
+  extraFlags: readonly string[] = [],
+) {
   const podName = pod.metadata?.name;
   if (!podName) {
     throw new Error("Pod attach requires a pod with a name.");
   }
   const namespace = pod.metadata?.namespace || DEFAULT_NAMESPACE;
   const containerArg = container || pickMainContainer(pod);
-  const args = ["logs", "--follow", "--tail=0", "--namespace", namespace];
-  if (containerArg) args.push("-c", containerArg);
-  args.push(podName);
-  return args;
+  const args = ["logs", "--follow", "--tail=0", `--namespace=${namespace}`];
+  if (containerArg) args.push(`--container=${containerArg}`);
+  return [...args, ...extraFlags, "--", podName];
+}
+
+/**
+ * Removes the pod copy a debug session made. `--force=true`, not bare `--force`: the argv guard
+ * refuses `--` after a flag without `=`, since it cannot tell a boolean from a flag that would
+ * take the pod name as its value.
+ */
+export function buildPodDebugCleanupArgs(pod: { name: string; namespace: string }) {
+  return [
+    "delete",
+    "pod",
+    `--namespace=${pod.namespace}`,
+    "--ignore-not-found=true",
+    "--grace-period=0",
+    "--force=true",
+    "--",
+    pod.name,
+  ];
 }
 
 export function containerUsesTty(pod: Partial<PodItem>, container?: string) {
