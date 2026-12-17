@@ -28,7 +28,15 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -66,6 +74,22 @@ function bareVersion(version) {
  * @returns {{ go: string, mod: { path: string, version: string } | null,
  *   deps: { path: string, version: string }[], settings: Record<string, string> }}
  */
+/**
+ * The manifest keeps the downloaded name (`doggo`), but download-binaries then
+ * renames every sidecar to `rozoom-<tool>-<target triple>` and removes the
+ * original. Returns the path of the file that ships, or "" when none exists.
+ */
+export function findSidecarBinary(dir, file, names) {
+  const parsed = path.parse(file);
+  const candidates = [file, `rozoom-${file}`];
+  const prefix = `rozoom-${parsed.name}-`;
+  for (const name of [...names].sort()) {
+    if (name.startsWith(prefix) && name.endsWith(parsed.ext)) candidates.push(name);
+  }
+  const found = candidates.find((name) => names.includes(name));
+  return found ? path.join(dir, found) : "";
+}
+
 export function parseBuildInfo(text) {
   const lines = text.split(/\r?\n/);
   const go = (lines[0] ?? "").split(":").pop()?.trim() ?? "";
@@ -218,8 +242,12 @@ async function main() {
   const problems = [];
 
   const doggoEntry = manifest.doggo;
-  const doggoBinary = doggoEntry ? path.join(BIN_DIR, doggoEntry.file) : "";
-  const buildInfo = parseBuildInfo(doggoEntry ? run("go", ["version", "-m", doggoBinary]) : "");
+  const doggoBinary = doggoEntry
+    ? findSidecarBinary(BIN_DIR, doggoEntry.file, readdirSync(BIN_DIR))
+    : "";
+  if (doggoEntry && !doggoBinary)
+    throw new Error(`no ${doggoEntry.file} or rozoom-${doggoEntry.file}-<triple> in ${BIN_DIR}`);
+  const buildInfo = parseBuildInfo(doggoBinary ? run("go", ["version", "-m", doggoBinary]) : "");
   problems.push(...checkDoggoPin(pins.doggo, doggoEntry, buildInfo));
 
   // Stays undefined when the build carries no AWS CLI (it is Linux-only).

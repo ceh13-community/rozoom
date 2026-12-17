@@ -7,6 +7,7 @@ import {
   checkDoggoPin,
   checkReadlinePin,
   compareModules,
+  findSidecarBinary,
   parseBuildInfo,
   parseVendorModules,
   readme,
@@ -82,6 +83,29 @@ describe("build info and vendor/modules.txt", () => {
     expect(compareModules(parseBuildInfo("./doggo: go1.26.3\n"), new Map())).toEqual([
       "the binary carries no module list (stripped build info?)",
     ]);
+  });
+});
+
+describe("sidecar binary", () => {
+  it("finds doggo after download-binaries renamed it for Tauri", () => {
+    const names = [
+      "rozoom-doggo-x86_64-unknown-linux-gnu",
+      "rozoom-kubectl-x86_64-unknown-linux-gnu",
+    ];
+    expect(findSidecarBinary("/bin", "doggo", names)).toBe(
+      path.join("/bin", "rozoom-doggo-x86_64-unknown-linux-gnu"),
+    );
+  });
+
+  it("prefers the file named in the manifest", () => {
+    expect(
+      findSidecarBinary("/bin", "doggo", ["doggo", "rozoom-doggo-x86_64-unknown-linux-gnu"]),
+    ).toBe(path.join("/bin", "doggo"));
+  });
+
+  it("finds nothing when doggo is missing instead of taking another tool", () => {
+    expect(findSidecarBinary("/bin", "doggo", ["rozoom-dog-x86_64", "rozoom-doggoX"])).toBe("");
+    expect(findSidecarBinary("/bin", "doggo", [])).toBe("");
   });
 });
 
