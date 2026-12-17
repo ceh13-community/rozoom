@@ -41,6 +41,7 @@ about their arguments. Update recommended.
 - Every release now carries `rozoom-<version>-third-party-sources.tar.gz`, the complete source of the GPL components in the full build: doggo with all its Go modules, and the source package of GNU readline inside the AWS CLI. THIRD-PARTY-LICENSES.md lists the GPL and LGPL parts inside the AWS and Azure CLI and includes the GPL-3.0 and LGPL-3.0 texts.
 - Install Velero uses a fixed chart version (12.2.5, Velero 1.18.2) and passes its settings in a values file.
 - Global Triage reads CustomResourceDefinitions without their schemas, which makes the scan lighter on large clusters.
+- Usage statistics (only with your consent): a failed cluster connection is reported with two more failure classes, no matching kubeconfig context and a context that points to another cluster. As before, only the class is sent, never the error text or anything about the cluster.
 
 ### Fixed
 
