@@ -1,5 +1,6 @@
 import { fireEvent, render, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { registerClusterSafetyInfo } from "$shared/lib/readonly-guard";
 import { setInitialConfigurationItems } from "$features/check-health";
 import { setSelectedNamespace } from "$features/namespace-management";
 import { showRuntimeDiagnostics } from "$features/check-health/model/runtime-diagnostics-preferences";
@@ -60,6 +61,7 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
 describe("configuration-list", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    registerClusterSafetyInfo([{ uuid: "cluster-a", name: "minikube" }]);
     window.localStorage.clear();
     window.history.replaceState(null, "", "/");
     showRuntimeDiagnostics.set(true);

@@ -29,6 +29,7 @@
   import YamlEditor from "$shared/ui/yaml-editor.svelte";
   import { CommandConsole, createConsoleSession } from "$shared/ui/command-console";
   import { confirmAction } from "$shared/lib/confirm-action";
+  import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
   import { markSectionRefreshed } from "$shared/lib/section-enter-refresh";
   import { goto } from "$app/navigation";
   import { page } from "$app/stores";
@@ -1015,7 +1016,9 @@ lokiCanary:
     if (actionInFlight) return;
     const version = (chartVersions[chart.id] ?? "").trim();
     const versionLabel = version ? `version ${version}` : "latest version";
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      clusterId,
+      "helm-install",
       `Install ${chart.name} (${versionLabel}) into namespace "${chart.namespace}"?\n\n` +
         `This will run helm upgrade --install and may create resources on the cluster. ` +
         `Use Preview (dry-run) first if you want to see what will change.`,
@@ -1132,7 +1135,9 @@ lokiCanary:
       };
       return;
     }
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      clusterId,
+      "helm-install",
       `Install ${targets.length} chart(s) as part of "${preset.title}"?\n\n` +
         targets.map((c) => `  - ${c.name} (ns: ${c.namespace})`).join("\n") +
         `\n\nCharts install one by one; progress is shown above.`,
@@ -1199,7 +1204,9 @@ lokiCanary:
     const releaseName = installed?.name ?? chart.releaseName;
     const namespace = installed?.namespace ?? chart.namespace;
 
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      clusterId,
+      "helm-uninstall",
       `Uninstall ${releaseName} from namespace ${namespace}?`,
       "Uninstall Helm Release",
     );

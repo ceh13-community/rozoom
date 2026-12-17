@@ -563,6 +563,14 @@ export function checkKubectlReadOnly(
   return evaluate(clusterId, classifyKubectlAction(args, "kubectl"));
 }
 
+/** The guard for a write a panel is about to ask about, named by what it does. */
+export function checkClusterWriteReadOnly(
+  clusterId: string | undefined | null,
+  action: DestructiveAction,
+): ReadOnlyGuardResult {
+  return evaluate(clusterId, action);
+}
+
 export function checkHelmActionReadOnly(
   clusterId: string | undefined | null,
   action: Extract<DestructiveAction, "helm-install" | "helm-uninstall" | "helm-rollback">,

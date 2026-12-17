@@ -22,11 +22,8 @@
     buildAuditCreateArgs,
     buildAuditPatchArgs,
   } from "$features/rotate-certs/model/audit-args";
-  import {
-    createAuditWriter,
-    type AuditEntry,
-  } from "$features/rotate-certs/model/audit-writer";
-  import { confirmAction } from "$shared/lib/confirm-action";
+  import { createAuditWriter, type AuditEntry } from "$features/rotate-certs/model/audit-writer";
+  import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
   import { toast } from "svelte-sonner";
   import { goto } from "$app/navigation";
   import { page } from "$app/stores";
@@ -542,7 +539,9 @@
           ? `\n\nSkipped (unsafe name, not sent to kubectl):\n` +
             skipped.map((c) => `  - ${quoteName(c.name)}`).join("\n")
           : "";
-      const confirmed = await confirmAction(
+      const confirmed = await confirmClusterWrite(
+        clusterId,
+        "edit-resource",
         `Approve ${approvable.length} pending CSR(s)?\n\n` +
           `Signers:\n${signerSummary}\n\n` +
           `Requests:\n${preview}${extra}${skippedNote}\n\n` +
@@ -610,7 +609,9 @@
 
   async function rotateCertificates() {
     if (rotating || isManaged) return;
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      clusterId,
+      "edit-resource",
       `Rotate control-plane certificates on this cluster?\n\n` +
         `Target distribution: ${strategy.label}\n` +
         `Strategy: ${strategy.canAutoRotate ? "automatic via kubeadm inside the apiserver pod" : "delete + re-approve CSRs"}\n\n` +

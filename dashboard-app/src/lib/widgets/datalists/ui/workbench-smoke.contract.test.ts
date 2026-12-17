@@ -57,7 +57,7 @@ describe("workloads/configuration smoke contract", () => {
       expect(source).not.toContain("confirmWorkbenchLayoutShrink");
       expect(source).not.toContain("tabsToClose");
     }
-    expect(read("pods-list/pods-list.svelte")).toContain("confirmAction");
+    expect(read("pods-list/pods-list.svelte")).toContain("confirmClusterWrite");
   });
 
   it("keeps workbench persistence and restore hooks across pages", () => {

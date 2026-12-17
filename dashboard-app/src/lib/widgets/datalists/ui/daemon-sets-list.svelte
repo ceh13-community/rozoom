@@ -48,7 +48,7 @@
   import { renderComponent } from "$shared/ui/data-table";
   import { Button, SortingButton } from "$shared/ui/button";
   import MultiPaneWorkbench from "$shared/ui/multi-pane-workbench.svelte";
-  import { confirmAction } from "$shared/lib/confirm-action";
+  import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
   import { saveTextFiles } from "$shared/lib/save-export";
   import { ChevronDown, ChevronUp } from "$shared/ui/icons";
   import ClipboardList from "@lucide/svelte/icons/clipboard-list";
@@ -1952,7 +1952,8 @@
   async function restartDaemonSets(items: DaemonSetItem[]) {
     if (!data?.slug || items.length === 0) return;
     // A restart recreates every pod: it asks first and names the command.
-    if (!(await confirmRolloutRestart("daemonset", rolloutRestartTargets(items)))) return;
+    if (!(await confirmRolloutRestart(data?.slug, "daemonset", rolloutRestartTargets(items))))
+      return;
     clearActionFeedback();
     actionInFlight = true;
     try {
@@ -1989,7 +1990,9 @@
 
   async function deleteDaemonSets(items: DaemonSetItem[]) {
     if (!data?.slug || items.length === 0) return;
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      data?.slug,
+      "delete-resource",
       `Delete ${items.length} daemonset${items.length === 1 ? "" : "s"}? This cannot be undone.`,
       "Confirm delete",
     );

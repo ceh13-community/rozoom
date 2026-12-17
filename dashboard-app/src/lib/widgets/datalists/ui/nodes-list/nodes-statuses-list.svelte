@@ -22,7 +22,7 @@
   import { kubectlRawArgsFront } from "$shared/api/kubectl-proxy";
   import { buildKubectlDescribeCommand } from "$features/workloads-management";
   import { runDebugDescribe, startNodeDebugSession } from "$features/resource-debug-runtime";
-  import { confirmAction } from "$shared/lib/confirm-action";
+  import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
   import { getTimeDifference } from "$shared";
   import * as Alert from "$shared/ui/alert";
   import { Button } from "$shared/ui/button";
@@ -498,7 +498,7 @@
   );
   $effect(() => {
     listFocus.consume(
-      ($clusterNodes as NodeItem[]),
+      $clusterNodes as NodeItem[],
       (node) => node.metadata?.name,
       (node) => node.metadata?.namespace,
       (node) => openSheet(node),
@@ -1166,7 +1166,8 @@
       const session = await startNodeDebugSession(
         { clusterId: data.slug, nodeName },
         {
-          confirm: confirmAction,
+          confirm: (message, title) =>
+            confirmClusterWrite(data?.slug, "exec-shell", message, title),
           onProgress: (message) => {
             actionNotification = notifyInfo(message);
           },
@@ -1229,7 +1230,9 @@
     if (!node?.metadata?.name) return;
 
     const nextAction = row.unschedulable ? "uncordon" : "cordon";
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      clusterId,
+      "edit-resource",
       nextAction === "cordon"
         ? `Cordon node ${node.metadata.name}? New pods will not be scheduled there.`
         : `Uncordon node ${node.metadata.name}? Pod scheduling will be re-enabled.`,
@@ -1277,7 +1280,9 @@
     const node = findNodeByRow(row);
     if (!node?.metadata?.name) return;
 
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      clusterId,
+      "delete-pod",
       `Drain node ${node.metadata.name}? This will evict workloads from the node.`,
       "Drain node",
     );
@@ -1326,7 +1331,9 @@
     const node = findNodeByRow(row);
     if (!node?.metadata?.name) return;
 
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      clusterId,
+      "delete-resource",
       `Delete node ${node.metadata.name}? This cannot be undone.`,
       "Delete node",
     );

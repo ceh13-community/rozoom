@@ -8,7 +8,7 @@
   import { isTypingOutside, revealResult } from "$shared/lib/reveal-result";
   import { resolvePageClusterName, type PageData } from "$entities/cluster";
   import { runDebugDescribe } from "$features/resource-debug-runtime";
-  import { confirmAction } from "$shared/lib/confirm-action";
+  import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
   import { kubectlRawArgsFront } from "$shared/api/kubectl-proxy";
   import {
     markConfigurationSyncError,
@@ -255,9 +255,7 @@
         const byScore = left.problemScore - right.problemScore;
         if (byScore !== 0) return instanceSortDirection === "asc" ? byScore : -byScore;
         // Equal scores read A-Z in both directions.
-        return (
-          compareText(left.namespace, right.namespace) || compareText(left.name, right.name)
-        );
+        return compareText(left.namespace, right.namespace) || compareText(left.name, right.name);
       }
       const leftValue =
         instanceSortBy === "name"
@@ -665,7 +663,9 @@
 
   async function deleteInstance(definition: CustomResourceRow, row: CustomResourceInstanceRow) {
     if (!data.slug) return;
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      data?.slug,
+      "delete-resource",
       `Delete ${row.name} from ${definition.resource}.${definition.group}?`,
       "Confirm delete",
     );
@@ -732,7 +732,9 @@
 
   async function deleteRows(rowsToDelete: CustomResourceRow[]) {
     if (!data.slug || rowsToDelete.length === 0) return;
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      data?.slug,
+      "delete-resource",
       `Delete ${rowsToDelete.length} custom resource definition(s)?`,
       "Confirm delete",
     );

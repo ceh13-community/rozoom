@@ -34,6 +34,7 @@
   import DiagnosticSummaryCard from "$shared/ui/diagnostic-summary-card.svelte";
   import { humanizeHelmError } from "$features/helm-ux/model/humanize";
   import { confirmAction } from "$shared/lib/confirm-action";
+  import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
   import { CommandConsole, createConsoleSession } from "$shared/ui/command-console";
   import {
     markSectionRefreshed,
@@ -288,7 +289,9 @@
         r.name === installForm.releaseName.trim() && r.namespace === installForm.namespace.trim(),
     );
     if (existing) {
-      const confirmed = await confirmAction(
+      const confirmed = await confirmClusterWrite(
+        clusterId,
+        "helm-install",
         `Release "${existing.name}" already exists in "${existing.namespace}" ` +
           `(chart: ${existing.chart}, status: ${existing.status ?? "unknown"}).\n\n` +
           `Proceeding will run helm upgrade and may replace workloads. ` +
@@ -412,7 +415,9 @@
 
   async function onUninstall(release: HelmListedRelease) {
     if (actionInFlight) return;
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      clusterId,
+      "helm-uninstall",
       `Uninstall release "${release.name}" from namespace "${release.namespace}"? This action cannot be undone.`,
       "Confirm uninstall",
     );
@@ -574,7 +579,9 @@
       actionNotice = { type: "error", text: "Revision must be a positive integer (e.g. 3)." };
       return;
     }
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      clusterId,
+      "helm-rollback",
       `Rollback "${selectedRelease.releaseName}" in namespace "${selectedRelease.namespace}" ` +
         `to revision ${rev}?\n\n` +
         `Helm will re-apply the manifests from that revision. Running workloads may restart.`,

@@ -4,7 +4,7 @@
   import { invalidateAll } from "$app/navigation";
   import { resolvePageClusterName, type PageData } from "$entities/cluster";
   import { runDebugDescribe } from "$features/resource-debug-runtime";
-  import { confirmAction } from "$shared/lib/confirm-action";
+  import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
   import { trackCoreAction } from "$shared/analytics/wau-c";
   import { kubectlRawArgsFront } from "$shared/api/kubectl-proxy";
   import {
@@ -215,7 +215,9 @@
 
   async function deleteRows(rowsToDelete: NetworkListRow[]) {
     if (!data.slug || rowsToDelete.length === 0) return;
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      data?.slug,
+      "delete-resource",
       `Delete ${rowsToDelete.length} network resource(s)?`,
       "Confirm delete",
     );

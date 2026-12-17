@@ -18,6 +18,7 @@
   import { path } from "@tauri-apps/api";
   import { openExternalUrl } from "$shared/api/in-app-browser";
   import { confirmAction } from "$shared/lib/confirm-action";
+  import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
   import { formatQuotaUsageItem, quotaUsage, type QuotaUsageItem } from "$shared/lib/quota-usage";
   import {
     forceFinalizeConfirmText,
@@ -4189,7 +4190,9 @@
       errorMessage = `Namespace "${name}" is protected and cannot be force-finalized from UI.`;
       return;
     }
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      clusterId,
+      "delete-resource",
       forceFinalizeConfirmText(name),
       "Force finalize namespace",
     );
@@ -4309,7 +4312,9 @@ spec:
       if (plannedObjects.length === 0) {
         throw new Error("Nothing to delete: the API server found none of the selected objects.");
       }
-      const confirmed = await confirmAction(
+      const confirmed = await confirmClusterWrite(
+        clusterId,
+        "delete-resource",
         buildDeleteConfirmMessage(plannedObjects, { namespaces: isNamespacesWorkload }),
         "Confirm delete",
       );

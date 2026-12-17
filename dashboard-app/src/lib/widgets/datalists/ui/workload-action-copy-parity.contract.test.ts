@@ -22,8 +22,12 @@ describe("workload action copy parity", () => {
     expect(cronJobs).toContain("cron job");
 
     for (const source of [statefulSets, replicaSets, jobs, cronJobs]) {
-      expect(source).toContain('import { confirmAction } from "$shared/lib/confirm-action";');
-      expect(source).toContain("const confirmed = await confirmAction(");
+      expect(source).toContain(
+        'import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";',
+      );
+      expect(source).toMatch(
+        /const confirmed = await confirmClusterWrite\(\s*data\?\.slug,\s*"delete-resource",/,
+      );
       expect(source).toContain('"Confirm delete"');
     }
   });

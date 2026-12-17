@@ -1,7 +1,7 @@
 <script lang="ts">
   import { uniqueKeyed } from "$shared/lib/unique-keyed";
   import { saveTextExport } from "$shared/lib/save-export";
-  import { confirmAction } from "$shared/lib/confirm-action";
+  import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
   import {
     installTrivyProvider,
     markTrivyHubUnavailable,
@@ -759,7 +759,9 @@
   async function doUninstall() {
     if (!trivyProvider?.releaseName || !trivyProvider.namespace) return;
     if (
-      !(await confirmAction(
+      !(await confirmClusterWrite(
+        clusterId,
+        "helm-uninstall",
         `Uninstall Trivy Operator release '${trivyProvider.releaseName}' from namespace '${trivyProvider.namespace}'? Reports may be deleted.`,
         "Uninstall Trivy Operator",
       ))

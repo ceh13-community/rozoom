@@ -44,7 +44,7 @@
   import { renderComponent } from "$shared/ui/data-table";
   import { Button, SortingButton } from "$shared/ui/button";
   import MultiPaneWorkbench from "$shared/ui/multi-pane-workbench.svelte";
-  import { confirmAction } from "$shared/lib/confirm-action";
+  import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
   import { saveTextFiles } from "$shared/lib/save-export";
   import * as Alert from "$shared/ui/alert";
   import type { JobItem } from "$shared/model/clusters";
@@ -1242,7 +1242,9 @@
 
   async function deleteJobs(items: JobItem[]) {
     if (!data?.slug || items.length === 0) return;
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      data?.slug,
+      "delete-resource",
       `Delete ${items.length} job${items.length === 1 ? "" : "s"}? This cannot be undone.`,
       "Confirm delete",
     );

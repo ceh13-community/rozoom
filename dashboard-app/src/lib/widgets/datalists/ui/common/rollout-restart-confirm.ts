@@ -1,4 +1,4 @@
-import { confirmAction } from "$shared/lib/confirm-action";
+import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
 
 // A rollout restart recreates every pod of the workload, so it asks first and names the
 // command, the same way a delete does. One rule for deployments, stateful sets and daemon sets.
@@ -39,9 +39,18 @@ export function describeRolloutRestart(kind: RolloutRestartKind, targets: Rollou
 }
 
 /** Asks before a rollout restart. Resolves true only on an explicit confirm. */
-export function confirmRolloutRestart(kind: RolloutRestartKind, targets: RolloutRestartTarget[]) {
+export function confirmRolloutRestart(
+  clusterId: string | null | undefined,
+  kind: RolloutRestartKind,
+  targets: RolloutRestartTarget[],
+) {
   if (targets.length === 0) return Promise.resolve(false);
-  return confirmAction(describeRolloutRestart(kind, targets), "Rollout restart");
+  return confirmClusterWrite(
+    clusterId,
+    "restart-workload",
+    describeRolloutRestart(kind, targets),
+    "Rollout restart",
+  );
 }
 
 /** Name and namespace of the items that can be restarted; items without a name are skipped. */

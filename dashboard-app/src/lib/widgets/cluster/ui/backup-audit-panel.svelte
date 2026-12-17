@@ -34,7 +34,7 @@
   } from "$shared/api/helm";
   import { execCliForCluster } from "$shared/api/cli";
   import { probeHttpStatus } from "$shared/api/http-probe";
-  import { confirmAction } from "$shared/lib/confirm-action";
+  import { confirmClusterWrite } from "$shared/lib/confirm-cluster-write";
   import * as Card from "$shared/ui/card";
   import { Badge } from "$shared/ui/badge";
   import { Button } from "$shared/ui/button";
@@ -576,7 +576,9 @@
     const snapshotSourceNs = restoreSourceNamespace;
     const snapshotTargetNs = restoreTargetNamespace.trim() || snapshotSourceNs;
     const overwriting = availableNamespaces.includes(snapshotTargetNs);
-    const confirmed = await confirmAction(
+    const confirmed = await confirmClusterWrite(
+      clusterId,
+      "apply-yaml",
       `Restore namespace "${snapshotSourceNs}" from backup "${snapshotBackupName}"\n` +
         `into "${snapshotTargetNs}"?\n\n` +
         (overwriting
