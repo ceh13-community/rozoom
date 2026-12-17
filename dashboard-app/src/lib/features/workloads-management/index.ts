@@ -36,6 +36,7 @@ export { evaluateProblemResource, triageScorers } from "./model/triage-scorers";
 export { getGlobalTriageManifest, type TriageManifestEntry } from "./model/triage-manifest";
 export { discoverTriageResourceSupport, resetTriageDiscoveryCache } from "./model/triage-discovery";
 export { readTriageCustomResourceDefinitions } from "./model/triage-crd-read";
+export { readTriageSecrets } from "./model/triage-secret-read";
 export {
   buildConfigDependencyGraph,
   buildBatchDependencyReport,
