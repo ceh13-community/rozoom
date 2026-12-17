@@ -11,9 +11,7 @@ const SAVE_PATHS: { what: string; pattern: RegExp; allowed: string[] }[] = [
   {
     what: "a Downloads path from the fs plugin or the path API (any import alias)",
     pattern: /\.Download\b|\bdownloadDir\s*\(/,
-    // YAML backups keep a folder under Downloads/rozoom that they list, read and delete; the
-    // fs scope allows only that folder.
-    allowed: ["lib/features/yaml-backup/model/backup-api.ts"],
+    allowed: [],
   },
   {
     what: "the save_download command called directly",
@@ -29,7 +27,7 @@ const SAVE_PATHS: { what: string; pattern: RegExp; allowed: string[] }[] = [
   {
     what: "an export written by the fs plugin under its own name (filename or buildTextExportFilename)",
     pattern: /writeTextFile\(\s*(?:[^,()]*[Ff]ile[Nn]ame|buildTextExportFilename)/,
-    allowed: ["lib/features/yaml-backup/model/backup-api.ts"],
+    allowed: [],
   },
   {
     what: "a downloads or exports folder of the app's own (app data is not where people look)",

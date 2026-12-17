@@ -357,8 +357,7 @@ export const BUILTIN_PLUGINS: PluginManifest[] = [
     id: "backup-audit",
     name: "Backup Audit",
     version: "0.17.0",
-    description:
-      "Velero backup recency and coverage plus local YAML backup integration. Surfaces stale backups and helps restore.",
+    description: "Velero backup recency and coverage. Surfaces stale backups and helps restore.",
     author: "ROZOOM",
     tier: "free",
     category: "developer-tools",
@@ -372,7 +371,7 @@ export const BUILTIN_PLUGINS: PluginManifest[] = [
           description: "Backup recency + restore",
         },
       ],
-      analysisModules: ["backup-audit", "yaml-backup"],
+      analysisModules: ["backup-audit"],
     },
   },
   {
