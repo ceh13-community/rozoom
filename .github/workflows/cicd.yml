@@ -53,6 +53,11 @@ jobs:
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
 
+      # tauri build stops on a Tauri npm package and crate that differ in major.minor,
+      # but this job never runs tauri build; compare the two lockfiles instead.
+      - name: Tauri npm and crate pairs
+        run: pnpm run tauri-pairs:check
+
       - name: Static checks (format + lint + types)
         run: pnpm run check
 
