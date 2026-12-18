@@ -6,10 +6,11 @@
 //
 // Usage: node scripts/tauri-pairs.mjs [pnpm-lock.yaml] [Cargo.lock]
 
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
+import { isRunDirectly } from "./run-directly.mjs";
 
 /* global console, process, URL */
 
@@ -123,8 +124,6 @@ function main() {
   console.log(`\n${pairs.length} Tauri pairs match in major.minor.`);
 }
 
-// import.meta.url has symlinks resolved and argv[1] does not; compare real paths, or a run
-// through a symlinked directory would skip main() and exit 0 without checking anything.
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isRunDirectly(import.meta.url)) {
   main();
 }
