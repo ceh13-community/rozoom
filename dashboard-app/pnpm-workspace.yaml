@@ -17,3 +17,11 @@ allowBuilds:
 # - say so in the pull request, and delete the entries in the next change once the release
 #   is a day old.
 minimumReleaseAge: 1440
+
+# `pnpm audit --prod --audit-level high` runs in CI (.github/workflows/security.yml). An
+# advisory listed here was read and does not apply to this app; say why next to it.
+auditConfig:
+  ignoreGhsas:
+    # @sveltejs/kit: DoS while parsing form data of experimental remote functions. The app
+    # is built with adapter-static and has no server and no remote functions.
+    - GHSA-3r8g-jcqq-3p5j

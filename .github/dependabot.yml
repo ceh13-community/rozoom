@@ -1,0 +1,57 @@
+# Version updates on a schedule (weekly; the mobile app monthly), grouped so that one
+# ecosystem gives one pull request for minor and patch versions; a major version comes
+# alone. Security updates (a repository setting) are not held by the schedule or the
+# cooldown.
+#
+# cooldown: a version is proposed only after it has been public for a few days. A hijacked
+# release is usually found and pulled within hours, and pnpm-workspace.yaml already refuses
+# anything younger than a day (minimumReleaseAge).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /dashboard-app
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    groups:
+      dashboard-npm:
+        update-types: [minor, patch]
+
+  - package-ecosystem: cargo
+    directory: /dashboard-app/src-tauri
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    groups:
+      dashboard-cargo:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /mobile-app
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 2
+    groups:
+      mobile-npm:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    # Workflows, and the composite actions they call.
+    directories: ["/", "/.github/actions/*"]
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        update-types: [minor, patch]
