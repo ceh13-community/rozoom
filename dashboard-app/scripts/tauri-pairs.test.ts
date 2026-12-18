@@ -164,7 +164,7 @@ describe("running the script", () => {
   const script = path.resolve(__dirname, "tauri-pairs.mjs");
   const dir = mkdtempSync(path.join(tmpdir(), "tauri-pairs-"));
   const linkedScripts = path.join(dir, "linked-scripts");
-  symlinkSync(path.dirname(script), linkedScripts, "dir");
+  symlinkSync(path.dirname(script), linkedScripts, "junction");
   const write = (name: string, text: string) => {
     const file = path.join(dir, name);
     writeFileSync(file, text);
