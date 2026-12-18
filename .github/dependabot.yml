@@ -1,6 +1,6 @@
 # Version updates on a schedule (weekly; the mobile app monthly), grouped so that one
 # ecosystem gives one pull request for minor and patch versions; a major version comes
-# alone. Security updates are a separate repository setting (currently off); when on, they
+# alone. Security updates are a separate repository setting (on); they
 # are not held by the schedule or the cooldown.
 #
 # cooldown: a version is proposed only after it has been public for a few days. A hijacked
@@ -17,11 +17,18 @@ updates:
       default-days: 3
     open-pull-requests-limit: 5
     groups:
-      dashboard-npm:
+      # Tauri npm packages and their Rust crates must share major.minor, or tauri build
+      # fails on the release. So Tauri gets its own group here and in cargo below, and the
+      # two pull requests are merged together, after a local tauri build of both.
+      tauri-npm:
+        patterns: ["@tauri-apps/*"]
         update-types: [minor, patch]
         # The updater changes as a pair (this package and the tauri-plugin-updater crate),
-        # in one pull request, after a live update check.
+        # in one pull request by hand, after a live update check.
         exclude-patterns: ["@tauri-apps/plugin-updater"]
+      dashboard-npm:
+        update-types: [minor, patch]
+        exclude-patterns: ["@tauri-apps/*"]
 
   - package-ecosystem: cargo
     directory: /dashboard-app/src-tauri
@@ -36,13 +43,18 @@ updates:
       default-days: 3
     open-pull-requests-limit: 5
     groups:
-      dashboard-cargo:
+      # The pair of tauri-npm above; merged together with it.
+      tauri-cargo:
+        patterns: ["tauri", "tauri-*"]
         update-types: [minor, patch]
         # The updater comes in its own pull request: a new version is merged only after a
         # live update from the previous release has been checked. The crate and the npm
         # package (@tauri-apps/plugin-updater) move together by hand: Dependabot makes two
         # separate pull requests, and either one alone breaks tauri build on a version mismatch.
         exclude-patterns: ["tauri-plugin-updater"]
+      dashboard-cargo:
+        update-types: [minor, patch]
+        exclude-patterns: ["tauri", "tauri-*"]
 
   - package-ecosystem: npm
     directory: /mobile-app
