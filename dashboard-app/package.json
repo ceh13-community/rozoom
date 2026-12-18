@@ -97,7 +97,7 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/svelte": "^5.2.9",
     "@types/js-yaml": "^4.0.9",
-    "@vitest/coverage-v8": "^4.0.17",
+    "@vitest/coverage-v8": "^4.1.12",
     "autoprefixer": "^10.4.21",
     "bits-ui": "^1.8.0",
     "clsx": "^2.1.1",
@@ -125,7 +125,7 @@
     "typescript-eslint": "^8.42.0",
     "vite": "^6.4.6",
     "vite-plugin-devtools-json": "^0.1.0",
-    "vitest": "^4.0.15"
+    "vitest": "^4.1.12"
   },
   "pnpm": {
     "overrides": {
