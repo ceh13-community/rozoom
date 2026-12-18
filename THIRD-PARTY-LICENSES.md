@@ -2925,7 +2925,7 @@ Production dependencies of the web app (dashboard-app), 259 packages, as reporte
 | [require-in-the-middle](https://github.com/nodejs/require-in-the-middle#readme) | 7.5.2 | MIT | Copyright (c) 2016-2019, Thomas Watson Steen |
 | [resolve](https://github.com/browserify/resolve#readme) | 1.22.11 | MIT | Copyright (c) 2012 James Halliday |
 | [rollup](https://rollupjs.org/) | 4.69.1 | MIT | Copyright (c) 2017 [these people](https://github.com/rollup/rollup/graphs/contributors) |
-| [semver](https://github.com/npm/node-semver#readme) | 6.3.1, 7.7.3 | ISC | Copyright (c) Isaac Z. Schlueter and Contributors |
+| [semver](https://github.com/npm/node-semver#readme) | 6.3.2, 7.8.6 | ISC | Copyright (c) Isaac Z. Schlueter and Contributors |
 | [set-cookie-parser](https://github.com/nfriedly/set-cookie-parser) | 3.2.3 | MIT | Copyright (c) 2015 Nathan Friedly <nathan@nfriedly.com> (http://nfriedly.com/) |
 | [shimmer](https://github.com/othiym23/shimmer#readme) | 1.2.1 | BSD-2-Clause | Copyright (c) 2013-2019, Forrest L Norvell |
 | [sirv](https://github.com/lukeed/sirv#readme) | 3.0.2 | MIT | Author: Luke Edwards |
