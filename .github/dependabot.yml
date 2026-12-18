@@ -19,6 +19,9 @@ updates:
     groups:
       dashboard-npm:
         update-types: [minor, patch]
+        # The updater changes as a pair (this package and the tauri-plugin-updater crate),
+        # in one pull request, after a live update check.
+        exclude-patterns: ["@tauri-apps/plugin-updater"]
 
   - package-ecosystem: cargo
     directory: /dashboard-app/src-tauri
@@ -36,7 +39,9 @@ updates:
       dashboard-cargo:
         update-types: [minor, patch]
         # The updater comes in its own pull request: a new version is merged only after a
-        # live update from the previous release has been checked.
+        # live update from the previous release has been checked. The crate and the npm
+        # package (@tauri-apps/plugin-updater) move together by hand: Dependabot makes two
+        # separate pull requests, and either one alone breaks tauri build on a version mismatch.
         exclude-patterns: ["tauri-plugin-updater"]
 
   - package-ecosystem: npm
