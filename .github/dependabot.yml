@@ -35,6 +35,9 @@ updates:
     groups:
       dashboard-cargo:
         update-types: [minor, patch]
+        # The updater comes in its own pull request: a new version is merged only after a
+        # live update from the previous release has been checked.
+        exclude-patterns: ["tauri-plugin-updater"]
 
   - package-ecosystem: npm
     directory: /mobile-app
