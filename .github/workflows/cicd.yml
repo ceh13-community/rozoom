@@ -348,7 +348,7 @@ jobs:
 
       - name: Setup Go for the third-party source archive
         if: runner.os == 'Linux'
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           # Pinned with the doggo source pin (third-party/sources.json "go"): vendor/modules.txt
           # may differ between Go versions, and doggo's go.mod sets the minimum.
