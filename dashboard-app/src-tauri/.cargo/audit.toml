@@ -1,0 +1,24 @@
+# Advisories left in Cargo.lock after the lockfile update that came with cargo audit in CI.
+# Each line says why the advisory does not reach this application. Dependabot (cargo
+# ecosystem, all dependency types) proposes the fixed versions every week; the list is
+# reviewed by 2027-01-15. A new advisory is not added here without a written reason.
+#
+# zip 4.6.1 comes with tauri-plugin-updater 2.9.0, and only on Windows
+# (cfg(target_os = "windows")). The updater unpacks a zip only after verify_signature has
+# passed, and our update artifacts are .exe and .msi, not zip. Reaching this code needs our
+# signing key. The fix is tauri-plugin-updater 2.14 (zip 9), a change of the updater that
+# gets its own pull request with a live update check.
+#
+# rkyv 0.7.46 is an optional dependency of rust_decimal (via tauri-plugin-log > byte-unit)
+# and is not compiled into the release binaries. rust_decimal requires ^0.7.46; the fix
+# exists only in rkyv 0.8.
+[advisories]
+ignore = [
+    "RUSTSEC-2026-0235", # rkyv 0.7.46: Insufficient archive validation (not compiled in)
+    "RUSTSEC-2026-0367", # zip 4.6.1: Insecure Preservation of SUID/SGID Bits (Windows, signed updates only)
+    "RUSTSEC-2026-0368", # zip 4.6.1: ZipArchive::extract creates symbolic links (Windows, signed updates only)
+    "RUSTSEC-2026-0369", # zip 4.6.1: ZipStreamReader::extract path handling (Windows, signed updates only)
+    "RUSTSEC-2026-0429", # zip 4.6.1: ZipArchive::extract aborts the process (Windows, signed updates only)
+    "RUSTSEC-2026-0545", # zip 4.6.1: AES entries without authentication check (Windows, signed updates only)
+    "RUSTSEC-2026-0548", # zip 4.6.1: ZipStreamReader local-header entries (Windows, signed updates only)
+]

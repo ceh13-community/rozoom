@@ -1,0 +1,121 @@
+name: Security checks
+
+# Secrets in the git history, known vulnerabilities in the npm and Rust dependencies.
+# CodeQL and GitHub secret scanning run separately (repository settings).
+#
+# Each check fails on a new finding. Findings that were there when the check was added are
+# listed with a reason: .gitleaksignore, auditConfig in dashboard-app/pnpm-workspace.yaml,
+# dashboard-app/src-tauri/.cargo/audit.toml.
+#
+# The weekly run catches an advisory published for a dependency that did not change.
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  secrets:
+    name: Secrets in git history (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks (pinned checksum)
+        run: |
+          curl -sSfL -o gitleaks.tgz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf gitleaks.tgz -C "$RUNNER_TEMP/gitleaks" gitleaks
+          rm gitleaks.tgz
+
+      # Whole history, every run: about two seconds. --redact keeps a found value out of
+      # the log; the report names commit, file, line and rule.
+      - name: Scan
+        run: '"$RUNNER_TEMP/gitleaks/gitleaks" git --no-banner --redact --verbose .'
+
+  npm-audit:
+    name: npm advisories (${{ matrix.app }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [dashboard-app, mobile-app]
+    defaults:
+      run:
+        working-directory: ./${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      # Production dependencies, high and critical. Reads the lockfile; nothing is installed.
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level high
+
+      # Development dependencies do not ship in the app; their count is shown, not enforced.
+      - name: All dependencies (summary only)
+        if: always()
+        run: |
+          {
+            echo "### pnpm audit, ${{ matrix.app }}, all dependencies"
+            echo '```'
+            pnpm audit 2>&1 | tail -n 2 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  cargo-audit:
+    name: Rust advisories (cargo audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CARGO_AUDIT_VERSION: "0.23.0"
+      CARGO_AUDIT_SHA256: "4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811"
+    defaults:
+      run:
+        working-directory: ./dashboard-app/src-tauri
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Install cargo-audit (pinned checksum)
+        run: |
+          name="cargo-audit-x86_64-unknown-linux-musl-v${CARGO_AUDIT_VERSION}"
+          curl -sSfL -o "$RUNNER_TEMP/cargo-audit.tgz" \
+            "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv${CARGO_AUDIT_VERSION}/${name}.tgz"
+          echo "${CARGO_AUDIT_SHA256}  $RUNNER_TEMP/cargo-audit.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/cargo-audit.tgz" -C "$RUNNER_TEMP" "${name}/cargo-audit"
+          mv "$RUNNER_TEMP/${name}/cargo-audit" "$RUNNER_TEMP/cargo-audit"
+
+      # Vulnerabilities fail the job; "unmaintained" and "unsound" notices are printed only.
+      # Ignored advisories: .cargo/audit.toml in this directory.
+      - name: Audit Cargo.lock
+        run: '"$RUNNER_TEMP/cargo-audit" audit'
