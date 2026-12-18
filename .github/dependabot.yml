@@ -1,7 +1,7 @@
 # Version updates on a schedule (weekly; the mobile app monthly), grouped so that one
 # ecosystem gives one pull request for minor and patch versions; a major version comes
-# alone. Security updates (a repository setting) are not held by the schedule or the
-# cooldown.
+# alone. Security updates are a separate repository setting (currently off); when on, they
+# are not held by the schedule or the cooldown.
 #
 # cooldown: a version is proposed only after it has been public for a few days. A hijacked
 # release is usually found and pulled within hours, and pnpm-workspace.yaml already refuses
@@ -25,6 +25,10 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # Transitive crates too: without this Dependabot updates only what Cargo.toml names,
+    # and the advisories in src-tauri/.cargo/audit.toml come through tauri, not directly.
+    allow:
+      - dependency-type: all
     cooldown:
       default-days: 3
     open-pull-requests-limit: 5
