@@ -11,6 +11,11 @@ import { setTimeout as sleep } from "timers/promises";
 import { setTimeout as setTimer, clearTimeout as clearTimer } from "timers";
 import extractZip from "extract-zip";
 import console from "console";
+import {
+  parseYqSha256,
+  YQ_CHECKSUMS_ASSET,
+  YQ_HASHES_ORDER_ASSET,
+} from "./scripts/yq-checksums.mjs";
 
 // IMPORTANT: make all paths absolute (extract-zip requires absolute dir)
 const PROJECT_ROOT = process.cwd();
@@ -1411,7 +1416,9 @@ async function installGhReleaseTool({
   pickAsset,
   binaryNames,
   extractBinary = true,
-  skipChecksumAsset = false,
+  // (assets, binAsset) => expected sha256, for a release whose checksum file the generic
+  // parser cannot read. Must throw rather than return nothing: no value, no install.
+  resolveChecksum = null,
 }) {
   const platform = os.platform();
   const arch = os.arch() === "x64" ? "x64" : "arm64";
@@ -1463,7 +1470,10 @@ async function installGhReleaseTool({
   }
 
   let expected = null;
-  if (!skipChecksumAsset) {
+  if (resolveChecksum) {
+    expected = await resolveChecksum(assets, binAsset);
+    if (!expected) throw new Error(`${name}: no checksum for ${binAsset.name}`);
+  } else {
     const checksumAsset = assets.find((a) => /checksums?|sha256/i.test(String(a?.name || "")));
     if (checksumAsset?.browser_download_url) {
       const checksumText = await fetchText(checksumAsset.browser_download_url, UA_HEADERS);
@@ -1576,8 +1586,18 @@ async function installYq() {
     repo: "mikefarah/yq",
     envVar: "YQ_VERSION",
     pickAsset: (assets) => assets.find((a) => String(a?.name || "") === directBinaryName),
-    // yq checksums file uses a non-standard multi-hash format - skip checksum matching
-    skipChecksumAsset: true,
+    resolveChecksum: async (assets, binAsset) => {
+      const url = (assetName) => {
+        const found = assets.find((a) => String(a?.name || "") === assetName);
+        if (!found?.browser_download_url) throw new Error(`yq release has no ${assetName} asset`);
+        return found.browser_download_url;
+      };
+      const [orderText, checksumsText] = await Promise.all([
+        fetchText(url(YQ_HASHES_ORDER_ASSET), UA_HEADERS),
+        fetchText(url(YQ_CHECKSUMS_ASSET), UA_HEADERS),
+      ]);
+      return parseYqSha256(orderText, checksumsText, binAsset.name);
+    },
     extractBinary: false,
   });
 }

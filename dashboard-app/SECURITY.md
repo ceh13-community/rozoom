@@ -131,9 +131,10 @@ highest-priority item and unlocks PCI-DSS, HIPAA, and SOC 2.
 
 Bundled binaries are downloaded at build time and checked against the checksum
 their upstream publishes for that release, or its PGP signature for the AWS CLI.
-Nothing is pinned in this repository. `yq` is not checked, and `doggo`,
-`grpcurl`, `websocat` and `tcping` are checked only when upstream publishes a
-checksum.
+Nothing is pinned in this repository. `yq` is checked against the SHA-256
+column of its multi-hash `checksums` file, and the build stops when that file or
+the line is missing. `doggo`, `grpcurl`, `websocat` and `tcping` are checked
+only when upstream publishes a checksum.
 
 ## Reporting security issues
 
