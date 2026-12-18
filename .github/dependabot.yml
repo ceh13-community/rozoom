@@ -1,7 +1,7 @@
-# Version updates on a schedule (weekly; the mobile app monthly), grouped so that one
-# ecosystem gives one pull request for minor and patch versions; a major version comes
-# alone. Security updates are a separate repository setting (on); they
-# are not held by the schedule or the cooldown.
+# Version updates on a schedule (weekly; the mobile app monthly), grouped so that minor and
+# patch versions come as one pull request per group (the dashboard has two per ecosystem:
+# Tauri and the rest); a major version comes alone. Security updates are a separate
+# repository setting (on); they are not held by the schedule or the cooldown.
 #
 # cooldown: a version is proposed only after it has been public for a few days. A hijacked
 # release is usually found and pulled within hours, and pnpm-workspace.yaml already refuses
@@ -23,16 +23,19 @@ updates:
     groups:
       # Tauri npm packages and their Rust crates must share major.minor, or tauri build
       # fails on the release. So Tauri gets its own group here and in cargo below, and the
-      # two pull requests are merged together, after a local tauri build of both.
+      # two pull requests are merged together, after a local tauri build of both. The two
+      # groups can still land on different versions; pr_checks fails while a pair differs
+      # (scripts/tauri-pairs.mjs), so a half cannot be merged green.
       tauri-npm:
-        patterns: ["@tauri-apps/*"]
+        # tauri-plugin-cache-api is the npm half of the tauri-plugin-cache crate.
+        patterns: ["@tauri-apps/*", "tauri-plugin-*"]
         update-types: [minor, patch]
         # The updater changes as a pair (this package and the tauri-plugin-updater crate),
         # in one pull request by hand, after a live update check.
         exclude-patterns: ["@tauri-apps/plugin-updater"]
       dashboard-npm:
         update-types: [minor, patch]
-        exclude-patterns: ["@tauri-apps/*"]
+        exclude-patterns: ["@tauri-apps/*", "tauri-plugin-*"]
 
   - package-ecosystem: cargo
     directory: /dashboard-app/src-tauri

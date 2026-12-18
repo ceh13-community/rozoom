@@ -2698,7 +2698,7 @@ Components inside the bundled distributions:
 
 ## JavaScript packages
 
-Production dependencies of the web app (dashboard-app), 259 packages, as reported by `pnpm licenses list --prod`. Development-only packages are not part of the released app and are not listed.
+Production dependencies of the web app (dashboard-app), 258 packages, as reported by `pnpm licenses list --prod`. Development-only packages are not part of the released app and are not listed.
 
 | Package | Version | License | Copyright |
 | --- | --- | --- | --- |
@@ -2806,7 +2806,6 @@ Production dependencies of the web app (dashboard-app), 259 packages, as reporte
 | [@tauri-apps/plugin-http](https://github.com/tauri-apps/plugins-workspace#readme) | 2.5.6 | MIT OR Apache-2.0 |  |
 | [@tauri-apps/plugin-log](https://github.com/tauri-apps/plugins-workspace#readme) | 2.8.0 | MIT OR Apache-2.0 |  |
 | [@tauri-apps/plugin-opener](https://github.com/tauri-apps/plugins-workspace#readme) | 2.5.3 | MIT OR Apache-2.0 |  |
-| [@tauri-apps/plugin-os](https://github.com/tauri-apps/plugins-workspace#readme) | 2.3.2 | MIT OR Apache-2.0 |  |
 | [@tauri-apps/plugin-process](https://github.com/tauri-apps/plugins-workspace#readme) | 2.3.1 | MIT OR Apache-2.0 |  |
 | [@tauri-apps/plugin-shell](https://github.com/tauri-apps/plugins-workspace#readme) | 2.3.4 | MIT OR Apache-2.0 |  |
 | [@tauri-apps/plugin-store](https://github.com/tauri-apps/plugins-workspace#readme) | 2.4.2 | MIT OR Apache-2.0 |  |
