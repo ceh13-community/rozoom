@@ -6,6 +6,10 @@
 # cooldown: a version is proposed only after it has been public for a few days. A hijacked
 # release is usually found and pulled within hours, and pnpm-workspace.yaml already refuses
 # anything younger than a day (minimumReleaseAge).
+#
+# open-pull-requests-limit caps version-update PRs per entry (6 in total), so the queue stays
+# within what gets reviewed in a week; a group PR counts as one. Security-update PRs have
+# their own fixed limit of 10 that this key does not change.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -15,7 +19,7 @@ updates:
       day: monday
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     groups:
       # Tauri npm packages and their Rust crates must share major.minor, or tauri build
       # fails on the release. So Tauri gets its own group here and in cargo below, and the
@@ -41,7 +45,7 @@ updates:
       - dependency-type: all
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     groups:
       # The pair of tauri-npm above; merged together with it.
       tauri-cargo:
@@ -62,7 +66,7 @@ updates:
       interval: monthly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 1
     groups:
       mobile-npm:
         update-types: [minor, patch]
@@ -75,7 +79,7 @@ updates:
       day: monday
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 1
     groups:
       actions:
         update-types: [minor, patch]
