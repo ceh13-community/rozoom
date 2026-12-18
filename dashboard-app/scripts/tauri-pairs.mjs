@@ -6,7 +6,7 @@
 //
 // Usage: node scripts/tauri-pairs.mjs [pnpm-lock.yaml] [Cargo.lock]
 
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
@@ -74,57 +74,48 @@ export function crateVersions(text) {
 /**
  * @param {string} pnpmLock
  * @param {string} cargoLock
- * @returns {{ pairs: {npm: string, crate: string, npmVersion: string, crateVersions: string[], ok: boolean}[], npmOnly: string[] }}
+ * @returns {{ npm: string, crate: string, npmVersion: string, crateVersions: string[], ok: boolean }[]}
  */
 export function comparePairs(pnpmLock, cargoLock) {
   const npm = npmVersions(pnpmLock);
   const crates = crateVersions(cargoLock);
   const pairs = [];
-  const npmOnly = [];
   for (const [npmName, npmVersion] of [...npm].sort(([a], [b]) => a.localeCompare(b))) {
     const crate = crateFor(npmName);
     if (!crate) continue;
-    const found = crates.get(crate);
-    if (!found) {
-      // The Tauri CLI skips these too: a package without its plugin registered on the native side.
-      npmOnly.push(npmName);
-      continue;
-    }
+    // No crate fails too: either a half was dropped from Cargo.lock, or an npm plugin was
+    // added without its crate, and the plugin call would fail inside the app.
+    const found = crates.get(crate) ?? [];
     const want = majorMinor(npmVersion);
     pairs.push({
       npm: npmName,
       crate,
       npmVersion,
       crateVersions: found,
-      ok: found.every((version) => majorMinor(version) === want),
+      ok: found.length > 0 && found.every((version) => majorMinor(version) === want),
     });
   }
   // A parse that silently finds nothing would pass every pull request.
-  if (!pairs.some((pair) => pair.crate === "tauri")) {
+  if (!pairs.some((pair) => pair.crate === "tauri" && pair.crateVersions.length > 0)) {
     throw new Error("no @tauri-apps/api and tauri pair found; lockfile layout changed?");
   }
-  return { pairs, npmOnly };
+  return pairs;
 }
 
 function main() {
   const APP_DIR = fileURLToPath(new URL("..", import.meta.url));
   const pnpmPath = process.argv[2] ?? path.join(APP_DIR, "pnpm-lock.yaml");
   const cargoPath = process.argv[3] ?? path.join(APP_DIR, "src-tauri", "Cargo.lock");
-  const { pairs, npmOnly } = comparePairs(
-    readFileSync(pnpmPath, "utf8"),
-    readFileSync(cargoPath, "utf8"),
-  );
+  const pairs = comparePairs(readFileSync(pnpmPath, "utf8"), readFileSync(cargoPath, "utf8"));
   for (const pair of pairs) {
     const mark = pair.ok ? "ok      " : "MISMATCH";
-    console.log(
-      `${mark} ${pair.npm} ${pair.npmVersion} / ${pair.crate} ${pair.crateVersions.join(", ")}`,
-    );
+    const crate = pair.crateVersions.join(", ") || "missing from Cargo.lock";
+    console.log(`${mark} ${pair.npm} ${pair.npmVersion} / ${pair.crate} ${crate}`);
   }
-  for (const name of npmOnly) console.log(`skip     ${name}: no ${crateFor(name)} in Cargo.lock`);
   const bad = pairs.filter((pair) => !pair.ok);
   if (bad.length > 0) {
     console.error(
-      `\n${bad.length} Tauri pair(s) differ in major.minor; tauri build would fail on the release.` +
+      `\n${bad.length} Tauri pair(s) differ in major.minor or miss the crate; the release would break.` +
         "\nMove the npm package and the crate together, in one pull request.",
     );
     process.exit(1);
@@ -132,6 +123,8 @@ function main() {
   console.log(`\n${pairs.length} Tauri pairs match in major.minor.`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// import.meta.url has symlinks resolved and argv[1] does not; compare real paths, or a run
+// through a symlinked directory would skip main() and exit 0 without checking anything.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main();
 }

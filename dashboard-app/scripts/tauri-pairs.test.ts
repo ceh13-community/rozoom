@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 import { comparePairs, crateFor, crateVersions, majorMinor, npmVersions } from "./tauri-pairs.mjs";
 
 const pnpmLock = (deps: Record<string, string>, dev: Record<string, string> = {}) => {
@@ -90,18 +94,17 @@ describe("lockfile readers", () => {
 
 describe("comparePairs", () => {
   it("passes when every pair shares major.minor, patch may differ", () => {
-    const { pairs, npmOnly } = comparePairs(pnpmLock(MATCHING_NPM), cargoLock(MATCHING_CRATES));
+    const pairs = comparePairs(pnpmLock(MATCHING_NPM), cargoLock(MATCHING_CRATES));
     expect(pairs.map((pair) => [pair.npm, pair.ok])).toEqual([
       ["@tauri-apps/api", true],
       ["@tauri-apps/plugin-dialog", true],
       ["tauri-plugin-cache-api", true],
     ]);
-    expect(npmOnly).toEqual([]);
   });
 
   it("flags the npm half moved alone (api 2.13 against tauri 2.12)", () => {
     const npm = { ...MATCHING_NPM, "@tauri-apps/api": "2.13.0" };
-    const { pairs } = comparePairs(pnpmLock(npm), cargoLock(MATCHING_CRATES));
+    const pairs = comparePairs(pnpmLock(npm), cargoLock(MATCHING_CRATES));
     expect(pairs.filter((pair) => !pair.ok).map((pair) => pair.crate)).toEqual(["tauri"]);
   });
 
@@ -109,7 +112,7 @@ describe("comparePairs", () => {
     const crates = MATCHING_CRATES.map(([name, version]): [string, string] =>
       name === "tauri-plugin-dialog" ? [name, "2.9.0"] : [name, version],
     );
-    const { pairs } = comparePairs(pnpmLock(MATCHING_NPM), cargoLock(crates));
+    const pairs = comparePairs(pnpmLock(MATCHING_NPM), cargoLock(crates));
     expect(pairs.filter((pair) => !pair.ok).map((pair) => pair.crate)).toEqual([
       "tauri-plugin-dialog",
     ]);
@@ -117,14 +120,26 @@ describe("comparePairs", () => {
 
   it("flags a pair when one of two copies of the crate differs", () => {
     const crates: [string, string][] = [...MATCHING_CRATES, ["tauri-plugin-dialog", "2.9.0"]];
-    const { pairs } = comparePairs(pnpmLock(MATCHING_NPM), cargoLock(crates));
+    const pairs = comparePairs(pnpmLock(MATCHING_NPM), cargoLock(crates));
     expect(pairs.find((pair) => pair.crate === "tauri-plugin-dialog")?.ok).toBe(false);
   });
 
-  it("lists an npm plugin without its crate instead of failing on it", () => {
+  it("flags an npm plugin whose crate is missing from Cargo.lock", () => {
     const npm = { ...MATCHING_NPM, "@tauri-apps/plugin-os": "2.3.2" };
-    const { npmOnly } = comparePairs(pnpmLock(npm), cargoLock(MATCHING_CRATES));
-    expect(npmOnly).toEqual(["@tauri-apps/plugin-os"]);
+    const pairs = comparePairs(pnpmLock(npm), cargoLock(MATCHING_CRATES));
+    expect(pairs.find((pair) => pair.npm === "@tauri-apps/plugin-os")).toMatchObject({
+      crate: "tauri-plugin-os",
+      crateVersions: [],
+      ok: false,
+    });
+  });
+
+  it("flags crates dropped from Cargo.lock instead of skipping them", () => {
+    const crates = MATCHING_CRATES.filter(([name]) => name !== "tauri-plugin-dialog");
+    const pairs = comparePairs(pnpmLock(MATCHING_NPM), cargoLock(crates));
+    expect(pairs.filter((pair) => !pair.ok).map((pair) => pair.npm)).toEqual([
+      "@tauri-apps/plugin-dialog",
+    ]);
   });
 
   it("refuses to pass when the api and tauri pair is not found at all", () => {
@@ -141,4 +156,45 @@ describe("comparePairs", () => {
       /no root importer/,
     );
   });
+});
+
+// The CI step runs the file, not the functions: check the exit code and the output, also
+// through a symlinked directory, where a wrong run guard used to skip main() and exit 0.
+describe("running the script", () => {
+  const script = path.resolve(__dirname, "tauri-pairs.mjs");
+  const dir = mkdtempSync(path.join(tmpdir(), "tauri-pairs-"));
+  const linkedScripts = path.join(dir, "linked-scripts");
+  symlinkSync(path.dirname(script), linkedScripts, "dir");
+  const write = (name: string, text: string) => {
+    const file = path.join(dir, name);
+    writeFileSync(file, text);
+    return file;
+  };
+  const matchingNpm = write("match.yaml", pnpmLock(MATCHING_NPM));
+  const brokenNpm = write(
+    "broken.yaml",
+    pnpmLock({ ...MATCHING_NPM, "@tauri-apps/api": "2.13.0" }),
+  );
+  const cargo = write("Cargo.lock", cargoLock(MATCHING_CRATES));
+  const run = (file: string, npm: string) =>
+    spawnSync(process.execPath, [file, npm, cargo], { encoding: "utf8" });
+
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  for (const [label, file] of [
+    ["directly", script],
+    ["through a symlinked directory", path.join(linkedScripts, path.basename(script))],
+  ]) {
+    it(`exits 1 on a mismatch when run ${label}`, () => {
+      const result = run(file, brokenNpm);
+      expect(result.status).toBe(1);
+      expect(result.stdout).toMatch(/MISMATCH @tauri-apps\/api 2\.13\.0 \/ tauri 2\.12\.7/);
+    });
+
+    it(`exits 0 on matching pairs when run ${label}`, () => {
+      const result = run(file, matchingNpm);
+      expect(result.status).toBe(0);
+      expect(result.stdout).toMatch(/3 Tauri pairs match/);
+    });
+  }
 });
