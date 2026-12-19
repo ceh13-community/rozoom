@@ -2702,22 +2702,22 @@ Production dependencies of the web app (dashboard-app), 258 packages, as reporte
 
 | Package | Version | License | Copyright |
 | --- | --- | --- | --- |
-| [@babel/code-frame](https://babel.dev/docs/en/next/babel-code-frame) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/compat-data](https://github.com/babel/babel#readme) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/core](https://babel.dev/docs/en/next/babel-core) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/generator](https://babel.dev/docs/en/next/babel-generator) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helper-compilation-targets](https://github.com/babel/babel#readme) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helper-globals](https://github.com/babel/babel#readme) | 7.28.0 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helper-module-imports](https://babel.dev/docs/en/next/babel-helper-module-imports) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helper-module-transforms](https://babel.dev/docs/en/next/babel-helper-module-transforms) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helper-string-parser](https://babel.dev/docs/en/next/babel-helper-string-parser) | 7.27.1 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helper-validator-identifier](https://github.com/babel/babel#readme) | 7.28.5 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helper-validator-option](https://github.com/babel/babel#readme) | 7.27.1 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helpers](https://babel.dev/docs/en/next/babel-helpers) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/parser](https://babel.dev/docs/en/next/babel-parser) | 7.26.9, 7.28.6 | MIT | Copyright (C) 2012-2014 by various contributors (see AUTHORS) |
-| [@babel/template](https://babel.dev/docs/en/next/babel-template) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/traverse](https://babel.dev/docs/en/next/babel-traverse) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/types](https://babel.dev/docs/en/next/babel-types) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/code-frame](https://babel.dev/docs/en/next/babel-code-frame) | 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/compat-data](https://github.com/babel/babel#readme) | 7.29.17 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/core](https://babel.dev/docs/en/next/babel-core) | 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/generator](https://babel.dev/docs/en/next/babel-generator) | 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helper-compilation-targets](https://github.com/babel/babel#readme) | 7.29.17 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helper-globals](https://github.com/babel/babel#readme) | 7.29.17 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helper-module-imports](https://babel.dev/docs/en/next/babel-helper-module-imports) | 7.29.17 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helper-module-transforms](https://babel.dev/docs/en/next/babel-helper-module-transforms) | 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helper-string-parser](https://babel.dev/docs/en/next/babel-helper-string-parser) | 7.27.1, 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helper-validator-identifier](https://github.com/babel/babel#readme) | 7.28.5, 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helper-validator-option](https://github.com/babel/babel#readme) | 7.29.17 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helpers](https://babel.dev/docs/en/next/babel-helpers) | 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/parser](https://babel.dev/docs/en/next/babel-parser) | 7.26.9, 7.29.20 | MIT | Copyright (C) 2012-2014 by various contributors (see AUTHORS) |
+| [@babel/template](https://babel.dev/docs/en/next/babel-template) | 7.29.17 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/traverse](https://babel.dev/docs/en/next/babel-traverse) | 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/types](https://babel.dev/docs/en/next/babel-types) | 7.28.6, 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
 | [@codemirror/autocomplete](https://github.com/codemirror/autocomplete#readme) | 6.20.1 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/commands](https://github.com/codemirror/commands#readme) | 6.10.3 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/lang-yaml](https://github.com/codemirror/lang-yaml#readme) | 6.1.2 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
