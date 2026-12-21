@@ -46,9 +46,9 @@ Something confusing or broken? [Tell us what's wrong](https://github.com/ceh13-c
 
 ---
 
-## Nothing runs on your cluster
+## Connecting installs nothing on your cluster
 
-ROZOOM is **client-side only**. There is no agent, no operator, no DaemonSet, and nothing to `helm install` before you can connect. The app talks to the Kubernetes API server directly from your machine — the same way `kubectl` does — using the credentials you provide. Disconnect, and nothing is left behind.
+ROZOOM runs on your machine. Connecting needs no agent, no operator, no DaemonSet and no `helm install`. The app talks to the Kubernetes API server directly, the same way `kubectl` does, with the credentials you provide. Removing a cluster from ROZOOM does not touch the cluster. Anything you install through the app yourself, such as a Helm release or a plugin's operator, stays on the cluster until you remove it.
 
 ---
 
