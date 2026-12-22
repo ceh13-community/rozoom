@@ -2698,26 +2698,26 @@ Components inside the bundled distributions:
 
 ## JavaScript packages
 
-Production dependencies of the web app (dashboard-app), 259 packages, as reported by `pnpm licenses list --prod`. Development-only packages are not part of the released app and are not listed.
+Production dependencies of the web app (dashboard-app), 258 packages, as reported by `pnpm licenses list --prod`. Development-only packages are not part of the released app and are not listed.
 
 | Package | Version | License | Copyright |
 | --- | --- | --- | --- |
-| [@babel/code-frame](https://babel.dev/docs/en/next/babel-code-frame) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/compat-data](https://github.com/babel/babel#readme) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/core](https://babel.dev/docs/en/next/babel-core) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/generator](https://babel.dev/docs/en/next/babel-generator) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helper-compilation-targets](https://github.com/babel/babel#readme) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helper-globals](https://github.com/babel/babel#readme) | 7.28.0 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helper-module-imports](https://babel.dev/docs/en/next/babel-helper-module-imports) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helper-module-transforms](https://babel.dev/docs/en/next/babel-helper-module-transforms) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helper-string-parser](https://babel.dev/docs/en/next/babel-helper-string-parser) | 7.27.1 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helper-validator-identifier](https://github.com/babel/babel#readme) | 7.28.5 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helper-validator-option](https://github.com/babel/babel#readme) | 7.27.1 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/helpers](https://babel.dev/docs/en/next/babel-helpers) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/parser](https://babel.dev/docs/en/next/babel-parser) | 7.26.9, 7.28.6 | MIT | Copyright (C) 2012-2014 by various contributors (see AUTHORS) |
-| [@babel/template](https://babel.dev/docs/en/next/babel-template) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/traverse](https://babel.dev/docs/en/next/babel-traverse) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@babel/types](https://babel.dev/docs/en/next/babel-types) | 7.28.6 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/code-frame](https://babel.dev/docs/en/next/babel-code-frame) | 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/compat-data](https://github.com/babel/babel#readme) | 7.29.17 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/core](https://babel.dev/docs/en/next/babel-core) | 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/generator](https://babel.dev/docs/en/next/babel-generator) | 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helper-compilation-targets](https://github.com/babel/babel#readme) | 7.29.17 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helper-globals](https://github.com/babel/babel#readme) | 7.29.17 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helper-module-imports](https://babel.dev/docs/en/next/babel-helper-module-imports) | 7.29.17 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helper-module-transforms](https://babel.dev/docs/en/next/babel-helper-module-transforms) | 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helper-string-parser](https://babel.dev/docs/en/next/babel-helper-string-parser) | 7.27.1, 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helper-validator-identifier](https://github.com/babel/babel#readme) | 7.28.5, 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helper-validator-option](https://github.com/babel/babel#readme) | 7.29.17 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/helpers](https://babel.dev/docs/en/next/babel-helpers) | 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/parser](https://babel.dev/docs/en/next/babel-parser) | 7.26.9, 7.29.20 | MIT | Copyright (C) 2012-2014 by various contributors (see AUTHORS) |
+| [@babel/template](https://babel.dev/docs/en/next/babel-template) | 7.29.17 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/traverse](https://babel.dev/docs/en/next/babel-traverse) | 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| [@babel/types](https://babel.dev/docs/en/next/babel-types) | 7.28.6, 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
 | [@codemirror/autocomplete](https://github.com/codemirror/autocomplete#readme) | 6.20.1 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/commands](https://github.com/codemirror/commands#readme) | 6.10.3 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/lang-yaml](https://github.com/codemirror/lang-yaml#readme) | 6.1.2 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
@@ -2806,7 +2806,6 @@ Production dependencies of the web app (dashboard-app), 259 packages, as reporte
 | [@tauri-apps/plugin-http](https://github.com/tauri-apps/plugins-workspace#readme) | 2.5.6 | MIT OR Apache-2.0 |  |
 | [@tauri-apps/plugin-log](https://github.com/tauri-apps/plugins-workspace#readme) | 2.8.0 | MIT OR Apache-2.0 |  |
 | [@tauri-apps/plugin-opener](https://github.com/tauri-apps/plugins-workspace#readme) | 2.5.3 | MIT OR Apache-2.0 |  |
-| [@tauri-apps/plugin-os](https://github.com/tauri-apps/plugins-workspace#readme) | 2.3.2 | MIT OR Apache-2.0 |  |
 | [@tauri-apps/plugin-process](https://github.com/tauri-apps/plugins-workspace#readme) | 2.3.1 | MIT OR Apache-2.0 |  |
 | [@tauri-apps/plugin-shell](https://github.com/tauri-apps/plugins-workspace#readme) | 2.3.4 | MIT OR Apache-2.0 |  |
 | [@tauri-apps/plugin-store](https://github.com/tauri-apps/plugins-workspace#readme) | 2.4.2 | MIT OR Apache-2.0 |  |
@@ -2965,7 +2964,7 @@ Production dependencies of the web app (dashboard-app), 259 packages, as reporte
 <!-- cargo:start -->
 ## Rust crates
 
-Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as reported by `cargo metadata`. A crate listed with several licenses may be used under any one of them.
+Dependencies of the Tauri shell (dashboard-app/src-tauri), 662 crates, as reported by `cargo metadata`. A crate listed with several licenses may be used under any one of them.
 
 | Crate | Version | License | Copyright |
 | --- | --- | --- | --- |
@@ -2977,7 +2976,7 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [android_log-sys](https://github.com/rust-mobile/android_log-sys-rs) | 0.3.2 | MIT OR Apache-2.0 | Copyright 2016 The android_log_sys Developers |
 | [android_logger](https://github.com/rust-mobile/android_logger-rs) | 0.15.1 | MIT OR Apache-2.0 | Copyright 2016 The android_logger Developers |
 | [android_system_properties](https://github.com/nical/android_system_properties) | 0.1.5 | MIT/Apache-2.0 | Copyright 2016 Nicolas Silva |
-| [anyhow](https://github.com/dtolnay/anyhow) | 1.0.100 | MIT OR Apache-2.0 | Authors: David Tolnay |
+| [anyhow](https://github.com/dtolnay/anyhow) | 1.0.103 | MIT OR Apache-2.0 | Authors: David Tolnay |
 | [arbitrary](https://github.com/rust-fuzz/arbitrary/) | 1.4.2 | MIT OR Apache-2.0 | Copyright (c) 2019 Manish Goregaokar |
 | [arrayvec](https://github.com/bluss/arrayvec) | 0.7.6 | MIT OR Apache-2.0 | Copyright (c) Ulrik Sverdrup "bluss" 2015-2023 |
 | [async-broadcast](https://github.com/smol-rs/async-broadcast) | 0.7.2 | MIT OR Apache-2.0 | Copyright 2020 Yoshua Wuyts |
@@ -3012,13 +3011,14 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [borsh-derive](https://github.com/near/borsh-rs) | 1.6.0 | Apache-2.0 | Copyright 2019 Near |
 | [brotli](https://github.com/dropbox/rust-brotli) | 9.1.3 | BSD-3-Clause AND MIT | Copyright (c) 2016 Dropbox, Inc. |
 | [brotli-decompressor](https://github.com/dropbox/rust-brotli-decompressor) | 6.3.2 | BSD-3-Clause/MIT | Copyright (c) 2016 Dropbox, Inc. |
+| [bs58](https://github.com/Nullus157/bs58-rs) | 0.5.1 | MIT/Apache-2.0 | Copyright (c) 2016 The roaring-rs developers. |
 | [bumpalo](https://github.com/fitzgen/bumpalo) | 3.19.1 | MIT OR Apache-2.0 | Copyright (c) 2019 Nick Fitzgerald |
 | [byte-unit](https://github.com/magiclen/byte-unit) | 5.2.0 | MIT | Copyright (c) 2023 magiclen.org (Ron Li) |
 | [bytecheck](https://github.com/djkoloski/bytecheck) | 0.6.12 | MIT | Copyright 2020 David Koloski |
 | [bytecheck_derive](https://github.com/djkoloski/bytecheck) | 0.6.12 | MIT | Copyright 2020 David Koloski |
 | [bytemuck](https://github.com/Lokathor/bytemuck) | 1.24.0 | Zlib OR Apache-2.0 OR MIT | Copyright (c) 2019 Daniel "Lokathor" Gee. |
 | [byteorder](https://github.com/BurntSushi/byteorder) | 1.5.0 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant |
-| [bytes](https://github.com/tokio-rs/bytes) | 1.11.0 | MIT | Copyright (c) 2018 Carl Lerche |
+| [bytes](https://github.com/tokio-rs/bytes) | 1.11.1 | MIT | Copyright (c) 2018 Carl Lerche |
 | [cairo-rs](https://github.com/gtk-rs/gtk-rs-core) | 0.18.5 | MIT | Authors: The gtk-rs Project Developers |
 | [cairo-sys-rs](https://github.com/gtk-rs/gtk-rs-core) | 0.18.2 | MIT | Authors: The gtk-rs Project Developers |
 | [camino](https://github.com/camino-rs/camino) | 1.2.2 | MIT OR Apache-2.0 | Authors: Without Boats, Ashley Williams, Steve Klabnik, Rain |
@@ -3032,12 +3032,13 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [cfg_aliases](https://github.com/katharostech/cfg_aliases) | 0.2.1 | MIT | Copyright (c) 2020 Katharos Technology |
 | [cfg-expr](https://github.com/EmbarkStudios/cfg-expr) | 0.15.8 | MIT OR Apache-2.0 | Copyright (c) 2019 Embark Studios |
 | [cfg-if](https://github.com/rust-lang/cfg-if) | 1.0.4 | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton |
+| [chacha20](https://github.com/RustCrypto/stream-ciphers) | 0.10.2 | MIT OR Apache-2.0 | Copyright (c) 2019-2026 The RustCrypto Project Developers |
 | [chrono](https://github.com/chronotope/chrono) | 0.4.43 | MIT OR Apache-2.0 | Copyright (c) 2014, Kang Seonghoon. |
 | [combine](https://github.com/Marwes/combine) | 4.6.7 | MIT | Copyright (c) 2015 Markus Westerlind |
 | [concurrent-queue](https://github.com/smol-rs/concurrent-queue) | 2.5.0 | Apache-2.0 OR MIT | Authors: Stjepan Glavina, Taiki Endo, John Nunley |
 | [const-oid](https://github.com/RustCrypto/formats) | 0.10.3 | Apache-2.0 OR MIT | Copyright (c) 2020-2026 The RustCrypto Project Developers |
 | [convert_case](https://github.com/rutrum/convert-case) | 0.4.0 | MIT | Authors: David Purdum |
-| [cookie](https://github.com/SergioBenitez/cookie-rs) | 0.18.1 | MIT OR Apache-2.0 | Copyright 2017 Sergio Benitez |
+| [cookie](https://github.com/SergioBenitez/cookie-rs) | 0.18.4 | MIT OR Apache-2.0 | Copyright 2017 Sergio Benitez |
 | [cookie_store](https://github.com/pfernie/cookie_store) | 0.21.1 | MIT OR Apache-2.0 | Copyright (c) 2017 |
 | [cookie_store](https://github.com/pfernie/cookie_store) | 0.22.0 | MIT OR Apache-2.0 | Copyright (c) 2017 |
 | [core-foundation](https://github.com/servo/core-foundation-rs) | 0.10.1 | MIT OR Apache-2.0 | Copyright (c) 2012-2013 Mozilla Foundation |
@@ -3058,12 +3059,12 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [cssparser-macros](https://github.com/servo/rust-cssparser) | 0.6.1 | MPL-2.0 | Authors: Simon Sapin |
 | [cssparser-macros](https://github.com/servo/rust-cssparser) | 0.7.1 | MPL-2.0 | Authors: Simon Sapin |
 | [ctor](https://github.com/mmastrac/linktime) | 1.0.14 | Apache-2.0 OR MIT | Authors: Matt Mastracci |
-| [darling](https://github.com/TedDriggs/darling) | 0.21.3 | MIT | Copyright (c) 2017 Ted Driggs |
-| [darling_core](https://github.com/TedDriggs/darling) | 0.21.3 | MIT | Copyright (c) 2017 Ted Driggs |
-| [darling_macro](https://github.com/TedDriggs/darling) | 0.21.3 | MIT | Copyright (c) 2017 Ted Driggs |
+| [darling](https://github.com/TedDriggs/darling) | 0.24.1 | MIT | Copyright (c) 2017 Ted Driggs |
+| [darling_core](https://github.com/TedDriggs/darling) | 0.24.1 | MIT | Copyright (c) 2017 Ted Driggs |
+| [darling_macro](https://github.com/TedDriggs/darling) | 0.24.1 | MIT | Copyright (c) 2017 Ted Driggs |
 | [data-url](https://github.com/servo/rust-url) | 0.3.2 | MIT OR Apache-2.0 | Copyright (c) 2013-2025 The rust-url developers |
 | [dbus](https://github.com/diwic/dbus-rs) | 0.9.12 | Apache-2.0/MIT | Copyright 2014-2018 David Henningsson <diwic@ubuntu.com> and other contributors |
-| [deranged](https://github.com/jhpratt/deranged) | 0.5.5 | MIT OR Apache-2.0 | Copyright 2024 Jacob Pratt et al. |
+| [deranged](https://github.com/jhpratt/deranged) | 0.5.9 | MIT OR Apache-2.0 | Copyright 2024 Jacob Pratt et al. |
 | [derive_arbitrary](https://github.com/rust-fuzz/arbitrary) | 1.4.2 | MIT OR Apache-2.0 | Copyright (c) 2019 Manish Goregaokar |
 | [derive_more](https://github.com/JelteF/derive_more) | 0.99.20 | MIT | Copyright (c) 2016 Jelte Fennema |
 | [derive_more](https://github.com/JelteF/derive_more) | 2.1.1 | MIT | Copyright (c) 2016 Jelte Fennema |
@@ -3109,7 +3110,7 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [foreign-types](https://github.com/sfackler/foreign-types) | 0.5.0 | MIT/Apache-2.0 | Copyright (c) 2017 The foreign-types Developers |
 | [foreign-types-macros](https://github.com/sfackler/foreign-types) | 0.2.3 | MIT/Apache-2.0 | Copyright (c) 2017 The foreign-types Developers |
 | [foreign-types-shared](https://github.com/sfackler/foreign-types) | 0.3.1 | MIT/Apache-2.0 | Copyright (c) 2017 The foreign-types Developers |
-| [form_urlencoded](https://github.com/servo/rust-url) | 1.2.2 | MIT OR Apache-2.0 | Copyright (c) 2013-2016 The rust-url developers |
+| [form_urlencoded](https://github.com/servo/rust-url) | 1.2.3 | MIT OR Apache-2.0 | Copyright (c) 2013-2016 The rust-url developers |
 | [funty](https://github.com/myrrlyn/funty) | 2.0.0 | MIT | Copyright (c) 2020 myrrlyn (Alexander Payne) |
 | [futf](https://github.com/servo/futf) | 0.1.5 | MIT / Apache-2.0 | Copyright (c) 2015 Keegan McAllister |
 | [futures-channel](https://github.com/rust-lang/futures-rs) | 0.3.31 | MIT OR Apache-2.0 | Copyright (c) 2016 Alex Crichton |
@@ -3133,6 +3134,7 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [getrandom](https://github.com/rust-random/getrandom) | 0.1.16 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project |
 | [getrandom](https://github.com/rust-random/getrandom) | 0.2.17 | MIT OR Apache-2.0 | Copyright (c) 2018-2024 The rust-random Project Developers |
 | [getrandom](https://github.com/rust-random/getrandom) | 0.3.4 | MIT OR Apache-2.0 | Copyright (c) 2018-2025 The rust-random Project Developers |
+| [getrandom](https://github.com/rust-random/getrandom) | 0.4.4 | MIT OR Apache-2.0 | Copyright (c) 2018-2026 The rust-random Project Developers |
 | [gio](https://github.com/gtk-rs/gtk-rs-core) | 0.18.4 | MIT | Authors: The gtk-rs Project Developers |
 | [gio-sys](https://github.com/gtk-rs/gtk-rs-core) | 0.18.1 | MIT | Authors: The gtk-rs Project Developers |
 | [glib](https://github.com/gtk-rs/gtk-rs-core) | 0.18.5 | MIT | Authors: The gtk-rs Project Developers |
@@ -3143,9 +3145,9 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [gtk](https://github.com/gtk-rs/gtk3-rs) | 0.18.2 | MIT | Authors: The gtk-rs Project Developers |
 | [gtk-sys](https://github.com/gtk-rs/gtk3-rs) | 0.18.2 | MIT | Authors: The gtk-rs Project Developers |
 | [gtk3-macros](https://github.com/gtk-rs/gtk3-rs) | 0.18.2 | MIT | Authors: The gtk-rs Project Developers |
-| [h2](https://github.com/hyperium/h2) | 0.4.13 | MIT | Copyright (c) 2017 h2 authors |
+| [h2](https://github.com/hyperium/h2) | 0.4.16 | MIT | Copyright (c) 2017 h2 authors |
 | [hashbrown](https://github.com/rust-lang/hashbrown) | 0.12.3 | MIT OR Apache-2.0 | Copyright (c) 2016 Amanieu d'Antras |
-| [hashbrown](https://github.com/rust-lang/hashbrown) | 0.16.1 | MIT OR Apache-2.0 | Copyright (c) 2016 Amanieu d'Antras |
+| [hashbrown](https://github.com/rust-lang/hashbrown) | 0.17.2 | MIT OR Apache-2.0 | Copyright (c) 2016 Amanieu d'Antras |
 | [heck](https://github.com/withoutboats/heck) | 0.4.1 | MIT OR Apache-2.0 | Copyright (c) 2015 The Rust Project Developers |
 | [heck](https://github.com/withoutboats/heck) | 0.5.0 | MIT OR Apache-2.0 | Copyright (c) 2015 The Rust Project Developers |
 | [hermit-abi](https://github.com/hermit-os/hermit-rs) | 0.5.2 | MIT OR Apache-2.0 | Authors: Stefan Lankes |
@@ -3175,7 +3177,7 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [idna](https://github.com/servo/rust-url/) | 1.1.0 | MIT OR Apache-2.0 | Copyright (c) 2013-2025 The rust-url developers |
 | [idna_adapter](https://github.com/hsivonen/idna_adapter) | 1.2.1 | Apache-2.0 OR MIT | Copyright (c) The rust-url developers |
 | [indexmap](https://github.com/bluss/indexmap) | 1.9.3 | Apache-2.0 OR MIT | Copyright (c) 2016--2017 |
-| [indexmap](https://github.com/indexmap-rs/indexmap) | 2.13.0 | Apache-2.0 OR MIT | Copyright (c) 2016--2017 |
+| [indexmap](https://github.com/indexmap-rs/indexmap) | 2.15.0 | Apache-2.0 OR MIT | Copyright (c) 2016--2017 |
 | [infer](https://github.com/bojand/infer) | 0.19.0 | MIT | Copyright (c) 2019 Bojan |
 | [infer](https://github.com/bojand/infer) | 0.22.0 | MIT | Copyright (c) 2019 Bojan |
 | [ipnet](https://github.com/krisprice/ipnet) | 2.11.0 | MIT OR Apache-2.0 | Copyright 2017 Juniper Networks, Inc. |
@@ -3185,6 +3187,16 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [itoa](https://github.com/dtolnay/itoa) | 1.0.17 | MIT OR Apache-2.0 | Authors: David Tolnay |
 | [javascriptcore-rs](https://github.com/tauri-apps/javascriptcore-rs) | 1.1.2 | MIT | Copyright (c) 2013-2021, The Gtk-rs Project Developers. |
 | [javascriptcore-rs-sys](https://github.com/tauri-apps/javascriptcore-rs) | 1.1.1 | MIT | Copyright (c) 2013-2017, The Gtk-rs Project Developers. |
+| [jiff](https://github.com/BurntSushi/jiff) | 0.2.46 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant |
+| [jiff](https://github.com/BurntSushi/jiff) | 1.1.1 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant |
+| [jiff-core](https://github.com/BurntSushi/jiff) | 0.1.8 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant |
+| [jiff-core](https://github.com/BurntSushi/jiff) | 1.1.1 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant |
+| [jiff-static](https://github.com/BurntSushi/jiff) | 0.2.46 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant |
+| [jiff-static](https://github.com/BurntSushi/jiff) | 1.1.1 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant |
+| [jiff-tzdb](https://github.com/BurntSushi/jiff) | 0.1.10 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant |
+| [jiff-tzdb](https://github.com/BurntSushi/jiff) | 1.0.0 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant |
+| [jiff-tzdb-platform](https://github.com/BurntSushi/jiff) | 0.1.3 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant |
+| [jiff-tzdb-platform](https://github.com/BurntSushi/jiff) | 1.0.0 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant |
 | [jni](https://github.com/jni-rs/jni-rs) | 0.21.1 | MIT/Apache-2.0 | Copyright (c) 2016 Prevoty, Inc. and jni-rs contributors |
 | [jni-sys](https://github.com/sfackler/rust-jni-sys) | 0.3.0 | MIT/Apache-2.0 | Copyright (c) 2015 The rust-jni-sys Developers |
 | [js-sys](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys) | 0.3.85 | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton |
@@ -3195,14 +3207,14 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [kuchikiki](https://github.com/brave/kuchikiki) | 0.8.8-speedreader | MIT | Authors: Brave Authors, Ralph Giles, Simon Sapin |
 | libappindicator | 0.9.0 | Apache-2.0 OR MIT | Copyright (c) 2017-2021 qDot |
 | libappindicator-sys | 0.9.0 | Apache-2.0 OR MIT |  |
-| [libc](https://github.com/rust-lang/libc) | 0.2.180 | MIT OR Apache-2.0 | Copyright (c) 2014-2020 The Rust Project Developers |
+| [libc](https://github.com/rust-lang/libc) | 0.2.191 | MIT OR Apache-2.0 | Copyright (c) The Rust Project Developers |
 | [libdbus-sys](https://github.com/diwic/dbus-rs) | 0.2.7 | Apache-2.0/MIT | Copyright 2014-2018 David Henningsson <diwic@ubuntu.com> and other contributors |
 | [libloading](https://github.com/nagisa/rust_libloading/) | 0.7.4 | ISC | Copyright © 2015, Simonas Kazlauskas |
 | [libredox](https://gitlab.redox-os.org/redox-os/libredox.git) | 0.1.12 | MIT | Copyright (c) 2023 4lDO2 |
 | [libxdo](https://github.com/crumblingstatue/rust-libxdo) | 0.6.0 | MIT | Copyright (c) 2015 Mika Attila |
 | [libxdo-sys](https://github.com/crumblingstatue/rust-libxdo-sys) | 0.11.0 | MIT | Copyright (c) 2015 Mika Attila |
 | [link-section](https://github.com/mmastrac/linktime) | 0.19.4 | Apache-2.0 OR MIT | Authors: Matt Mastracci |
-| [linux-raw-sys](https://github.com/sunfishcode/linux-raw-sys) | 0.11.0 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Authors: Dan Gohman |
+| [linux-raw-sys](https://github.com/sunfishcode/linux-raw-sys) | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Authors: Dan Gohman |
 | [litemap](https://github.com/unicode-org/icu4x) | 0.8.1 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |
 | [litrs](https://github.com/LukasKalbertodt/litrs) | 1.0.0 | MIT OR Apache-2.0 | Copyright (c) 2020 Project Developers |
 | [lock_api](https://github.com/Amanieu/parking_lot) | 0.4.14 | MIT OR Apache-2.0 | Copyright (c) 2016 The Rust Project Developers |
@@ -3220,7 +3232,7 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [mime](https://github.com/hyperium/mime) | 0.3.17 | MIT OR Apache-2.0 | Copyright (c) 2014 Sean McArthur |
 | [minisign-verify](https://github.com/jedisct1/rust-minisign-verify) | 0.2.5 | MIT | Copyright (c) 2019-2025 Frank Denis |
 | [miniz_oxide](https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide) | 0.8.9 | MIT OR Zlib OR Apache-2.0 | Copyright 2013-2014 RAD Game Tools and Valve Software |
-| [mio](https://github.com/tokio-rs/mio) | 1.1.1 | MIT | Copyright (c) 2014 Carl Lerche and other MIO contributors |
+| [mio](https://github.com/tokio-rs/mio) | 1.2.6 | MIT | Copyright (c) 2014 Carl Lerche and other MIO contributors |
 | [muda](https://github.com/amrbashir/muda) | 0.16.1 | Apache-2.0 OR MIT | Copyright (c) 2022-2022 Tauri Programme within The Commons Conservancy |
 | [muda](https://github.com/tauri-apps/muda) | 0.20.0 | Apache-2.0 OR MIT | Copyright (c) 2022-2022 Tauri Programme within The Commons Conservancy |
 | [ndk](https://github.com/rust-mobile/ndk) | 0.9.0 | MIT OR Apache-2.0 | Authors: The Rust Mobile contributors |
@@ -3231,7 +3243,7 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [num_enum](https://github.com/illicitonion/num_enum) | 0.7.5 | BSD-3-Clause OR MIT OR Apache-2.0 | Copyright (c) 2018, Daniel Wagner-Hall |
 | [num_enum_derive](https://github.com/illicitonion/num_enum) | 0.7.5 | BSD-3-Clause OR MIT OR Apache-2.0 | Copyright (c) 2018, Daniel Wagner-Hall |
 | [num_threads](https://github.com/jhpratt/num_threads) | 0.1.7 | MIT OR Apache-2.0 | Copyright 2021 Jacob Pratt |
-| [num-conv](https://github.com/jhpratt/num-conv) | 0.1.0 | MIT OR Apache-2.0 | Copyright 2023 Jacob Pratt |
+| [num-conv](https://github.com/jhpratt/num-conv) | 0.2.2 | MIT OR Apache-2.0 | Copyright (c) Jacob Pratt |
 | [num-traits](https://github.com/rust-num/num-traits) | 0.2.19 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers |
 | [objc2](https://github.com/madsmtm/objc2) | 0.6.5 | MIT | Authors: Mads Marquart |
 | [objc2-app-kit](https://github.com/madsmtm/objc2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT |  |
@@ -3291,10 +3303,12 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [pin-utils](https://github.com/rust-lang-nursery/pin-utils) | 0.1.0 | MIT OR Apache-2.0 | Copyright 2018 The pin-utils authors |
 | [piper](https://github.com/smol-rs/piper) | 0.2.4 | MIT OR Apache-2.0 | Authors: Stjepan Glavina, John Nunley |
 | [pkg-config](https://github.com/rust-lang/pkg-config-rs) | 0.3.32 | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton |
-| [plist](https://github.com/ebarnard/rust-plist/) | 1.8.0 | MIT | Copyright (c) 2015 Edward Barnard |
+| [plist](https://github.com/ebarnard/rust-plist/) | 1.10.5 | MIT | Copyright (c) 2015 Edward Barnard |
 | [png](https://github.com/image-rs/image-png) | 0.17.16 | MIT OR Apache-2.0 | Copyright (c) 2015 nwin |
 | [png](https://github.com/image-rs/image-png) | 0.18.1 | MIT OR Apache-2.0 | Copyright (c) 2015 nwin |
 | [polling](https://github.com/smol-rs/polling) | 3.11.0 | Apache-2.0 OR MIT | Authors: Stjepan Glavina, John Nunley |
+| [portable-atomic](https://github.com/taiki-e/portable-atomic) | 1.15.0 | Apache-2.0 OR MIT |  |
+| [portable-atomic-util](https://github.com/taiki-e/portable-atomic-util) | 0.2.8 | Apache-2.0 OR MIT |  |
 | [potential_utf](https://github.com/unicode-org/icu4x) | 0.1.4 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |
 | [powerfmt](https://github.com/jhpratt/powerfmt) | 0.2.0 | MIT OR Apache-2.0 | Copyright 2023 Jacob Pratt et al. |
 | [ppv-lite86](https://github.com/cryptocorrosion/cryptocorrosion) | 0.2.21 | MIT OR Apache-2.0 | Copyright 2019 The CryptoCorrosion Contributors |
@@ -3310,23 +3324,24 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [ptr_meta](https://github.com/djkoloski/ptr_meta) | 0.1.4 | MIT | Copyright 2021 David Koloski |
 | [ptr_meta_derive](https://github.com/djkoloski/ptr_meta) | 0.1.4 | MIT | Copyright 2021 David Koloski |
 | [publicsuffix](https://github.com/rushmorem/publicsuffix) | 2.3.0 | MIT/Apache-2.0 | Copyright (c) 2016 Rushmore Mushambi |
-| [quick-xml](https://github.com/tafia/quick-xml) | 0.38.4 | MIT | Copyright (c) 2016 Johann Tuffe |
+| [quick-xml](https://github.com/tafia/quick-xml) | 0.42.0 | MIT | Copyright (c) 2016 Johann Tuffe |
 | [quinn](https://github.com/quinn-rs/quinn) | 0.11.9 | MIT OR Apache-2.0 | Copyright (c) 2018 The quinn Developers |
-| [quinn-proto](https://github.com/quinn-rs/quinn) | 0.11.13 | MIT OR Apache-2.0 | Copyright (c) 2018 The quinn Developers |
-| [quinn-udp](https://github.com/quinn-rs/quinn) | 0.5.14 | MIT OR Apache-2.0 | Copyright (c) 2018 The quinn Developers |
+| [quinn-proto](https://github.com/quinn-rs/quinn) | 0.11.19 | MIT OR Apache-2.0 | Copyright (c) 2018 The quinn Developers |
+| [quinn-udp](https://github.com/quinn-rs/quinn) | 0.5.16 | MIT OR Apache-2.0 | Copyright (c) 2018 The quinn Developers |
 | [quote](https://github.com/dtolnay/quote) | 1.0.43 | MIT OR Apache-2.0 | Authors: David Tolnay |
 | [r-efi](https://github.com/r-efi/r-efi) | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |  |
+| [r-efi](https://github.com/r-efi/r-efi) | 7.2.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |  |
 | [radium](https://github.com/bitvecto-rs/radium) | 0.7.0 | MIT | Copyright (c) 2019 kneecaw (Nika Layzell) |
+| [rand](https://github.com/rust-random/rand) | 0.10.5 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project |
 | [rand](https://github.com/rust-random/rand) | 0.7.3 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project |
 | [rand](https://github.com/rust-random/rand) | 0.8.5 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project |
-| [rand](https://github.com/rust-random/rand) | 0.9.2 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project |
 | [rand_chacha](https://github.com/rust-random/rand) | 0.2.2 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project |
 | [rand_chacha](https://github.com/rust-random/rand) | 0.3.1 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project |
-| [rand_chacha](https://github.com/rust-random/rand) | 0.9.0 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project |
+| [rand_core](https://github.com/rust-random/rand_core) | 0.10.1 | MIT OR Apache-2.0 | Copyright (c) 2018-2026 The Rand Project Developers |
 | [rand_core](https://github.com/rust-random/rand) | 0.5.1 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project |
 | [rand_core](https://github.com/rust-random/rand) | 0.6.4 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project |
-| [rand_core](https://github.com/rust-random/rand) | 0.9.5 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project |
 | [rand_hc](https://github.com/rust-random/rand) | 0.2.0 | MIT/Apache-2.0 | Copyright 2018 Developers of the Rand project |
+| [rand_pcg](https://github.com/rust-random/rngs) | 0.10.3 | MIT OR Apache-2.0 | Copyright (c) 2014-2017 Melissa O'Neill and PCG Project contributors |
 | [rand_pcg](https://github.com/rust-random/rand) | 0.2.1 | MIT OR Apache-2.0 | Copyright (c) 2014-2017 Melissa O'Neill and PCG Project contributors |
 | [raw-window-handle](https://github.com/rust-windowing/raw-window-handle) | 0.6.2 | MIT OR Apache-2.0 OR Zlib | Copyright (c) 2019 Osspial |
 | [redox_syscall](https://gitlab.redox-os.org/redox-os/syscall) | 0.5.18 | MIT | Copyright (c) 2017 Redox OS Developers |
@@ -3346,11 +3361,11 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [rust_decimal](https://github.com/paupino/rust-decimal) | 1.40.0 | MIT | Copyright (c) 2016 Paul Mason |
 | [rustc_version](https://github.com/djc/rustc-version-rs) | 0.4.1 | MIT OR Apache-2.0 | Copyright (c) 2016 The Rust Project Developers |
 | [rustc-hash](https://github.com/rust-lang/rustc-hash) | 2.1.1 | Apache-2.0 OR MIT | Authors: The Rust Project Developers |
-| [rustix](https://github.com/bytecodealliance/rustix) | 1.1.3 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Authors: Dan Gohman, Jakub Konka |
-| [rustls](https://github.com/rustls/rustls) | 0.23.36 | Apache-2.0 OR ISC OR MIT | Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com> |
+| [rustix](https://github.com/bytecodealliance/rustix) | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Authors: Dan Gohman, Jakub Konka |
+| [rustls](https://github.com/rustls/rustls) | 0.23.46 | Apache-2.0 OR ISC OR MIT | Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com> |
 | [rustls-native-certs](https://github.com/rustls/rustls-native-certs) | 0.8.5 | Apache-2.0 OR ISC OR MIT | Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com> |
 | [rustls-pki-types](https://github.com/rustls/pki-types) | 1.14.0 | MIT OR Apache-2.0 | Copyright 2023 Dirkjan Ochtman |
-| [rustls-webpki](https://github.com/rustls/webpki) | 0.103.9 | ISC | Copyright 2015 Brian Smith. |
+| [rustls-webpki](https://github.com/rustls/webpki) | 0.103.16 | ISC | Copyright 2015 Brian Smith. |
 | [rustversion](https://github.com/dtolnay/rustversion) | 1.0.22 | MIT OR Apache-2.0 | Authors: David Tolnay |
 | [ryu](https://github.com/dtolnay/ryu) | 1.0.22 | Apache-2.0 OR BSL-1.0 | Authors: David Tolnay |
 | [same-file](https://github.com/BurntSushi/same-file) | 1.0.6 | Unlicense/MIT | Copyright (c) 2017 Andrew Gallant |
@@ -3371,13 +3386,13 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [serde_core](https://github.com/serde-rs/serde) | 1.0.228 | MIT OR Apache-2.0 | Authors: Erick Tryzelaar, David Tolnay |
 | [serde_derive](https://github.com/serde-rs/serde) | 1.0.228 | MIT OR Apache-2.0 | Authors: Erick Tryzelaar, David Tolnay |
 | [serde_derive_internals](https://github.com/serde-rs/serde) | 0.29.1 | MIT OR Apache-2.0 | Authors: Erick Tryzelaar, David Tolnay |
-| [serde_json](https://github.com/serde-rs/json) | 1.0.149 | MIT OR Apache-2.0 | Authors: Erick Tryzelaar, David Tolnay |
+| [serde_json](https://github.com/serde-rs/json) | 1.0.157 | MIT OR Apache-2.0 |  |
 | [serde_repr](https://github.com/dtolnay/serde-repr) | 0.1.20 | MIT OR Apache-2.0 | Authors: David Tolnay |
 | [serde_spanned](https://github.com/toml-rs/toml) | 0.6.9 | MIT OR Apache-2.0 | Copyright (c) Individual contributors |
 | [serde_spanned](https://github.com/toml-rs/toml) | 1.1.3 | MIT OR Apache-2.0 | Copyright (c) Individual contributors |
 | [serde_urlencoded](https://github.com/nox/serde_urlencoded) | 0.7.1 | MIT/Apache-2.0 | Copyright (c) 2016 Anthony Ramine |
-| [serde_with](https://github.com/jonasbb/serde_with/) | 3.16.1 | MIT OR Apache-2.0 | Copyright (c) 2015 |
-| [serde_with_macros](https://github.com/jonasbb/serde_with/) | 3.16.1 | MIT OR Apache-2.0 | Copyright (c) 2015 |
+| [serde_with](https://github.com/jonasbb/serde_with/) | 3.25.0 | MIT OR Apache-2.0 | Copyright (c) 2015 |
+| [serde_with_macros](https://github.com/jonasbb/serde_with/) | 3.25.0 | MIT OR Apache-2.0 | Copyright (c) 2015 |
 | [serde-untagged](https://github.com/dtolnay/serde-untagged) | 0.1.9 | MIT OR Apache-2.0 | Authors: David Tolnay |
 | [serialize-to-javascript](https://github.com/chippers/serialize-to-javascript) | 0.1.2 | MIT OR Apache-2.0 | Copyright (c) 2021 Chip Reed |
 | [serialize-to-javascript-impl](https://github.com/chippers/serialize-to-javascript) | 0.1.2 | MIT OR Apache-2.0 | Copyright (c) 2021 Chip Reed |
@@ -3397,7 +3412,7 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [siphasher](https://github.com/jedisct1/rust-siphash) | 1.0.1 | MIT/Apache-2.0 | Copyright 2012-2016 The Rust Project Developers. |
 | [slab](https://github.com/tokio-rs/slab) | 0.4.11 | MIT | Copyright (c) 2019 Carl Lerche |
 | [smallvec](https://github.com/servo/rust-smallvec) | 1.15.1 | MIT OR Apache-2.0 | Copyright (c) 2018 The Servo Project Developers |
-| [socket2](https://github.com/rust-lang/socket2) | 0.6.1 | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton |
+| [socket2](https://github.com/rust-lang/socket2) | 0.6.6 | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton |
 | [softbuffer](https://github.com/rust-windowing/softbuffer) | 0.4.8 | MIT OR Apache-2.0 | Copyright 2022 Kirill Chibisov |
 | [soup3](https://gitlab.gnome.org/World/Rust/soup3-rs) | 0.5.0 | MIT | Copyright (c) 2013-2017, The Gtk-rs Project Developers. |
 | [soup3-sys](https://gitlab.gnome.org/World/Rust/soup3-rs) | 0.5.0 | MIT | Copyright (c) 2013-2017, The Gtk-rs Project Developers. |
@@ -3414,6 +3429,7 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [swift-rs](https://github.com/Brendonovich/swift-rs) | 1.0.9 | MIT OR Apache-2.0 | Copyright 2023 The swift-rs developers |
 | [syn](https://github.com/dtolnay/syn) | 1.0.109 | MIT OR Apache-2.0 | Authors: David Tolnay |
 | [syn](https://github.com/dtolnay/syn) | 2.0.114 | MIT OR Apache-2.0 | Authors: David Tolnay |
+| [syn](https://github.com/dtolnay/syn) | 3.0.10 | MIT OR Apache-2.0 | Authors: David Tolnay |
 | [sync_wrapper](https://github.com/Actyx/sync_wrapper) | 1.0.2 | Apache-2.0 | Authors: Actyx AG |
 | [synstructure](https://github.com/mystor/synstructure) | 0.13.2 | MIT | Copyright 2016 Nika Layzell |
 | [system-configuration](https://github.com/mullvad/system-configuration-rs) | 0.6.1 | MIT OR Apache-2.0 | Copyright (c) 2024 Mullvad VPN AB |
@@ -3451,14 +3467,14 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [thiserror](https://github.com/dtolnay/thiserror) | 2.0.18 | MIT OR Apache-2.0 | Authors: David Tolnay |
 | [thiserror-impl](https://github.com/dtolnay/thiserror) | 1.0.69 | MIT OR Apache-2.0 | Authors: David Tolnay |
 | [thiserror-impl](https://github.com/dtolnay/thiserror) | 2.0.18 | MIT OR Apache-2.0 | Authors: David Tolnay |
-| [time](https://github.com/time-rs/time) | 0.3.45 | MIT OR Apache-2.0 | Copyright (c) Jacob Pratt et al. |
-| [time-core](https://github.com/time-rs/time) | 0.1.7 | MIT OR Apache-2.0 | Copyright (c) Jacob Pratt et al. |
-| [time-macros](https://github.com/time-rs/time) | 0.2.25 | MIT OR Apache-2.0 | Copyright (c) Jacob Pratt et al. |
+| [time](https://github.com/time-rs/time) | 0.3.55 | MIT OR Apache-2.0 | Copyright (c) Jacob Pratt et al. |
+| [time-core](https://github.com/time-rs/time) | 0.1.9 | MIT OR Apache-2.0 | Copyright (c) Jacob Pratt et al. |
+| [time-macros](https://github.com/time-rs/time) | 0.2.32 | MIT OR Apache-2.0 | Copyright (c) Jacob Pratt et al. |
 | [tinystr](https://github.com/unicode-org/icu4x) | 0.8.2 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |
 | [tinyvec](https://github.com/Lokathor/tinyvec) | 1.10.0 | Zlib OR Apache-2.0 OR MIT | Copyright (c) 2019 Daniel "Lokathor" Gee. |
 | [tinyvec_macros](https://github.com/Soveu/tinyvec_macros) | 0.1.1 | MIT OR Apache-2.0 OR Zlib | Copyright 2020 Tomasz "Soveu" Marx |
-| [tokio](https://github.com/tokio-rs/tokio) | 1.49.0 | MIT | Copyright (c) Tokio Contributors |
-| [tokio-macros](https://github.com/tokio-rs/tokio) | 2.6.0 | MIT | Copyright (c) 2019 Yoshua Wuyts |
+| [tokio](https://github.com/tokio-rs/tokio) | 1.51.6 | MIT | Copyright (c) Tokio Contributors |
+| [tokio-macros](https://github.com/tokio-rs/tokio) | 2.7.2 | MIT | Copyright (c) 2019 Yoshua Wuyts |
 | [tokio-rustls](https://github.com/rustls/tokio-rustls) | 0.26.4 | MIT OR Apache-2.0 | Copyright 2017 quininer kel |
 | [tokio-util](https://github.com/tokio-rs/tokio) | 0.7.18 | MIT | Copyright (c) Tokio Contributors |
 | [toml](https://github.com/toml-rs/toml) | 0.8.2 | MIT OR Apache-2.0 | Copyright (c) Individual contributors |
@@ -3492,7 +3508,7 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [unicode-ident](https://github.com/dtolnay/unicode-ident) | 1.0.22 | (MIT OR Apache-2.0) AND Unicode-3.0 | Copyright © 1991-2023 Unicode, Inc. |
 | [unicode-segmentation](https://github.com/unicode-rs/unicode-segmentation) | 1.12.0 | MIT OR Apache-2.0 | Copyright (c) 2015 The Rust Project Developers |
 | [untrusted](https://github.com/briansmith/untrusted) | 0.9.0 | ISC | Authors: Brian Smith |
-| [url](https://github.com/servo/rust-url) | 2.5.8 | MIT OR Apache-2.0 | Copyright (c) 2013-2025 The rust-url developers |
+| [url](https://github.com/servo/rust-url) | 2.5.9 | MIT OR Apache-2.0 | Copyright (c) 2013-2025 The rust-url developers |
 | [urlpattern](https://github.com/denoland/rust-urlpattern) | 0.3.0 | MIT | Copyright (c) 2021 the Deno authors |
 | [urlpattern](https://github.com/denoland/rust-urlpattern) | 0.6.0 | MIT | Copyright (c) 2021 the Deno authors |
 | [utf-8](https://github.com/SimonSapin/rust-utf8) | 0.7.6 | MIT OR Apache-2.0 | Authors: Simon Sapin |
@@ -3522,7 +3538,7 @@ Dependencies of the Tauri shell (dashboard-app/src-tauri), 645 crates, as report
 | [web-time](https://github.com/daxpedda/web-time) | 1.1.0 | MIT OR Apache-2.0 | Copyright 2023 dAxpeDDa |
 | [webkit2gtk](https://github.com/tauri-apps/webkit2gtk-rs) | 2.0.2 | MIT | Copyright (c) 2016 Boucher, Antoni <bouanto@zoho.com> |
 | [webkit2gtk-sys](https://github.com/tauri-apps/webkit2gtk-rs) | 2.0.2 | MIT | Copyright (c) 2016 Boucher, Antoni <bouanto@zoho.com> |
-| [webpki-roots](https://github.com/rustls/webpki-roots) | 1.0.5 | CDLA-Permissive-2.0 |  |
+| [webpki-roots](https://github.com/rustls/webpki-roots) | 1.0.10 | CDLA-Permissive-2.0 |  |
 | [webview2-com](https://github.com/wravery/webview2-rs) | 0.39.1 | MIT |  |
 | [webview2-com-macros](https://github.com/wravery/webview2-rs) | 0.8.1 | MIT |  |
 | [webview2-com-sys](https://github.com/wravery/webview2-rs) | 0.39.1 | MIT |  |

@@ -1,11 +1,15 @@
-# Version updates on a schedule (weekly; the mobile app monthly), grouped so that one
-# ecosystem gives one pull request for minor and patch versions; a major version comes
-# alone. Security updates are a separate repository setting (currently off); when on, they
-# are not held by the schedule or the cooldown.
+# Version updates on a schedule (weekly; the mobile app monthly), grouped so that minor and
+# patch versions come as one pull request per group (the dashboard has two per ecosystem:
+# Tauri and the rest); a major version comes alone. Security updates are a separate
+# repository setting (on); they are not held by the schedule or the cooldown.
 #
 # cooldown: a version is proposed only after it has been public for a few days. A hijacked
 # release is usually found and pulled within hours, and pnpm-workspace.yaml already refuses
 # anything younger than a day (minimumReleaseAge).
+#
+# open-pull-requests-limit caps version-update PRs per entry (6 in total), so the queue stays
+# within what gets reviewed in a week; a group PR counts as one. Security-update PRs have
+# their own fixed limit of 10 that this key does not change.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -15,13 +19,23 @@ updates:
       day: monday
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     groups:
-      dashboard-npm:
+      # Tauri npm packages and their Rust crates must share major.minor, or tauri build
+      # fails on the release. So Tauri gets its own group here and in cargo below, and the
+      # two pull requests are merged together, after a local tauri build of both. The two
+      # groups can still land on different versions; pr_checks fails while a pair differs
+      # (scripts/tauri-pairs.mjs), so a half cannot be merged green.
+      tauri-npm:
+        # tauri-plugin-cache-api is the npm half of the tauri-plugin-cache crate.
+        patterns: ["@tauri-apps/*", "tauri-plugin-*"]
         update-types: [minor, patch]
         # The updater changes as a pair (this package and the tauri-plugin-updater crate),
-        # in one pull request, after a live update check.
+        # in one pull request by hand, after a live update check.
         exclude-patterns: ["@tauri-apps/plugin-updater"]
+      dashboard-npm:
+        update-types: [minor, patch]
+        exclude-patterns: ["@tauri-apps/*", "tauri-plugin-*"]
 
   - package-ecosystem: cargo
     directory: /dashboard-app/src-tauri
@@ -34,15 +48,20 @@ updates:
       - dependency-type: all
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     groups:
-      dashboard-cargo:
+      # The pair of tauri-npm above; merged together with it.
+      tauri-cargo:
+        patterns: ["tauri", "tauri-*"]
         update-types: [minor, patch]
         # The updater comes in its own pull request: a new version is merged only after a
         # live update from the previous release has been checked. The crate and the npm
         # package (@tauri-apps/plugin-updater) move together by hand: Dependabot makes two
         # separate pull requests, and either one alone breaks tauri build on a version mismatch.
         exclude-patterns: ["tauri-plugin-updater"]
+      dashboard-cargo:
+        update-types: [minor, patch]
+        exclude-patterns: ["tauri", "tauri-*"]
 
   - package-ecosystem: npm
     directory: /mobile-app
@@ -50,7 +69,7 @@ updates:
       interval: monthly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 1
     groups:
       mobile-npm:
         update-types: [minor, patch]
@@ -63,7 +82,7 @@ updates:
       day: monday
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 1
     groups:
       actions:
         update-types: [minor, patch]

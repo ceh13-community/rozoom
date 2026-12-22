@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global console, URL */
+/* global console */
 /**
  * UI surface inventory (audit wave W0b).
  *
@@ -29,11 +29,13 @@ import { createRequire } from "node:module";
 import { readFileSync, readdirSync, statSync, existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
+import { isRunDirectly } from "./run-directly.mjs";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "src");
 const REGISTRY = path.join(SRC, "lib/shared/plugins/registry.ts");
 const ROUTE_REGISTRY = path.join(SRC, "lib/widgets/workload/model/workload-route-registry.ts");
@@ -384,6 +386,6 @@ function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
+if (isRunDirectly(import.meta.url)) {
   main();
 }
