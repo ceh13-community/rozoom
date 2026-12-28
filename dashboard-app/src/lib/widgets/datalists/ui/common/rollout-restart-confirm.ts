@@ -62,3 +62,31 @@ export function rolloutRestartTargets(
     return name ? [{ name, namespace: item.metadata?.namespace ?? "default" }] : [];
   });
 }
+
+/**
+ * Asks before `kubectl rollout undo`: it replaces the pods of the deployment with those of the
+ * revision before this one, and a second undo goes back again.
+ */
+export function confirmRolloutUndo(
+  clusterId: string | null | undefined,
+  targets: RolloutRestartTarget[],
+) {
+  if (targets.length === 0) return Promise.resolve(false);
+  const head =
+    targets.length === 1
+      ? `Return deployment ${targets[0].namespace}/${targets[0].name} to its previous revision? Its pods are replaced.`
+      : `Return ${targets.length} deployments to their previous revisions? Their pods are replaced.`;
+  const commands = targets
+    .slice(0, LISTED_COMMANDS)
+    .map(
+      ({ name, namespace }) => `kubectl rollout undo deployment/${name} --namespace ${namespace}`,
+    );
+  const rest = targets.length - commands.length;
+  if (rest > 0) commands.push(`and ${rest} more`);
+  return confirmClusterWrite(
+    clusterId,
+    "rollback-workload",
+    `${head}\n\n${commands.join("\n")}`,
+    "Undo revision",
+  );
+}

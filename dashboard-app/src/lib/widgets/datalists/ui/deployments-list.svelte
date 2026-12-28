@@ -144,7 +144,11 @@
     isSameClosedTab,
     undoForClosedTab,
   } from "./common/workbench-confirm";
-  import { confirmRolloutRestart, rolloutRestartTargets } from "./common/rollout-restart-confirm";
+  import {
+    confirmRolloutRestart,
+    confirmRolloutUndo,
+    rolloutRestartTargets,
+  } from "./common/rollout-restart-confirm";
 
   interface DeploymentsListProps {
     data: PageData & {
@@ -1656,6 +1660,13 @@
     if (
       action === "restart" &&
       !(await confirmRolloutRestart(data?.slug, "deployment", rolloutRestartTargets(items)))
+    ) {
+      return;
+    }
+    // An undo changes what runs in the cluster as much as a restart does.
+    if (
+      action === "undo" &&
+      !(await confirmRolloutUndo(data?.slug, rolloutRestartTargets(items)))
     ) {
       return;
     }
