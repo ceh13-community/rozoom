@@ -19,9 +19,6 @@ The release build fails if the section for the released version is missing.
 - Run debug describe opens a window with Rerun and copy actions only. It used to show a command box that ran on your computer.
 - Copy kubectl describe and Copy kubectl debug in the pod menu copy a whole command, with `kubectl` in front.
 - Shell: a failed command is shown in the output only. The red line under the command box moved the box and stayed after the next command.
-
-### Fixed
-
 - Deployments: Up-to-date counts the pods of the new version, as kubectl does, not all pods of the deployment.
 - Pods with a native sidecar (Istio, log agents) show Running, not "Init: 2/2", and a pod whose init containers finished no longer shows "Completed" while it runs. The sidecar counts in Ready and Restarts and is listed in the pod details.
 - Gateways and Global Triage list Gateway API gateways only: an Istio Gateway is no longer reported as "0 listeners".
