@@ -12,8 +12,15 @@
 # rkyv 0.7.46 is an optional dependency of rust_decimal (via tauri-plugin-log > byte-unit)
 # and is not compiled into the release binaries. rust_decimal requires ^0.7.46; the fix
 # exists only in rkyv 0.8.
+#
+# zbus 5.14.0 comes with tauri-plugin-opener, only on Linux. The app uses it for one short
+# call on the user's session bus: show a saved file in the file manager. The advisory is a
+# denial of service (no data read or changed): a program of the same user can make that one
+# call fail. The 5.x fix is 5.19.1 (published 2026-12-28); the advisory still lists only
+# >= 6.9.0. Remove this line with the update to 5.19.1 or later.
 [advisories]
 ignore = [
+    "RUSTSEC-2026-0724", # zbus 5.14.0: a message with an unknown header field stops the connection (Linux, show file in folder)
     "RUSTSEC-2026-0235", # rkyv 0.7.46: Insufficient archive validation (not compiled in)
     "RUSTSEC-2026-0367", # zip 4.6.1: Insecure Preservation of SUID/SGID Bits (Windows, signed updates only)
     "RUSTSEC-2026-0368", # zip 4.6.1: ZipArchive::extract creates symbolic links (Windows, signed updates only)
