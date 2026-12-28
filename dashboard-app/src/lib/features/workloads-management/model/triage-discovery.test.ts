@@ -28,4 +28,20 @@ describe("triage discovery", () => {
     expect(result.supported.some((entry) => entry.key === "networkpolicies")).toBe(true);
     expect(result.unsupported.some((entry) => entry.key === "deployments")).toBe(true);
   });
+
+  it("does not take Istio's gateways for the Gateway API", async () => {
+    const answer = (output: string) => ({ output, errors: "", code: 0 });
+    const gatewaysSupported = async (clusterId: string) =>
+      (await discoverTriageResourceSupport(clusterId, getGlobalTriageManifest())).supported.some(
+        (entry) => entry.key === "gateways",
+      );
+
+    mockKubectlRawArgsFront.mockResolvedValue(answer("pods\ngateways.networking.istio.io\n"));
+    expect(await gatewaysSupported("istio-only")).toBe(false);
+
+    mockKubectlRawArgsFront.mockResolvedValue(
+      answer("pods\ngateways.networking.istio.io\ngateways.gateway.networking.k8s.io\n"),
+    );
+    expect(await gatewaysSupported("both")).toBe(true);
+  });
 });

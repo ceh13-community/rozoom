@@ -31,4 +31,17 @@ describe("mapDeploymentRows", () => {
     expect(rows[0]?.ready).toBe("1/2");
     expect(rows[0]?.node).toBe("node-a");
   });
+
+  it("counts only pods of the new version as up to date during a rollout", () => {
+    // kubectl get deploy in the middle of a rollout: READY 3/3, UP-TO-DATE 1, AVAILABLE 3.
+    const [row] = mapDeploymentRows([
+      {
+        metadata: { name: "demo", namespace: "default" },
+        spec: { replicas: 3 },
+        status: { replicas: 4, updatedReplicas: 1, readyReplicas: 3, availableReplicas: 3 },
+      },
+    ]);
+
+    expect(row?.upToDate).toBe(1);
+  });
 });

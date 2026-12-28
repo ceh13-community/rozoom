@@ -9,14 +9,28 @@ function getPodRuntimeStatus(pod: PodItem) {
   return (pod as Partial<PodItem>).status;
 }
 
+/** Names of the native sidecars: init containers with restartPolicy Always (Istio, log agents). */
+export function getSidecarNames(pod: Partial<PodItem>): Set<string> {
+  const spec = pod.spec as Partial<PodItem["spec"]> | undefined;
+  return new Set(
+    (spec?.initContainers ?? [])
+      .filter((container) => container.restartPolicy === "Always")
+      .map((container) => container.name),
+  );
+}
+
 export function hasInitContainersNotCompleted(pod: PodItem): boolean {
   const initContainerStatuses = getPodRuntimeStatus(pod)?.initContainerStatuses;
+  const sidecars = getSidecarNames(pod);
 
   if (!initContainerStatuses || initContainerStatuses.length === 0) {
     return false;
   }
 
   return initContainerStatuses.some((status: ContainerStatus) => {
+    // A started sidecar has done its part of the initialization and stays up, as kubectl reads it.
+    if (sidecars.has(status.name) && status.started) return false;
+
     const terminated = getContainerState(status)?.terminated;
 
     if (!terminated) {
@@ -226,9 +240,11 @@ export const getStringPodStatus = (pod: PodItem) => {
     return getAllContainerWaitingReasons(pod)[0]?.reason || getPodStatus(pod);
   }
 
-  if (anyContainerTerminatedReason(pod)) {
-    return getAllContainerTerminatedReasons(pod)[0]?.reason || getPodStatus(pod);
-  }
+  // Init containers are past at this point: a "Completed" one says nothing about the pod now.
+  const terminated = getAllContainerTerminatedReasons(pod).find(
+    (entry) => entry.containerType === "regular",
+  );
+  if (terminated) return terminated.reason || getPodStatus(pod);
 
   return getPodStatus(pod);
 };

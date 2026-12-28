@@ -63,4 +63,25 @@ describe("pod row adapter", () => {
       totalContainers: 1,
     });
   });
+
+  it("counts a native sidecar in READY and RESTARTS, and leaves other init containers out", () => {
+    const row = buildPodListRow({
+      metadata: { name: "details", namespace: "bookinfo" },
+      spec: {
+        initContainers: [{ name: "istio-init" }, { name: "istio-proxy", restartPolicy: "Always" }],
+      },
+      status: {
+        phase: "Running",
+        initContainerStatuses: [
+          { name: "istio-init", ready: true, restartCount: 4, state: { terminated: {} } },
+          { name: "istio-proxy", ready: true, started: true, restartCount: 2, state: {} },
+        ],
+        containerStatuses: [{ name: "details", ready: true, restartCount: 1, state: {} }],
+      },
+    } as unknown as Partial<PodItem>);
+
+    expect(row.readyContainers).toBe(2);
+    expect(row.totalContainers).toBe(2);
+    expect(row.restarts).toBe(3);
+  });
 });

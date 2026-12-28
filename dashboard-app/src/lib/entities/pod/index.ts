@@ -10,5 +10,5 @@ export type {
   PVCVolume,
   SecretVolume,
 } from "./model/pod";
-export { getStringPodStatus } from "./model/pod-status";
+export { getSidecarNames, getStringPodStatus } from "./model/pod-status";
 export { getPodStatus } from "./ui/formatters";

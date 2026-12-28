@@ -2698,7 +2698,7 @@ Components inside the bundled distributions:
 
 ## JavaScript packages
 
-Production dependencies of the web app (dashboard-app), 258 packages, as reported by `pnpm licenses list --prod`. Development-only packages are not part of the released app and are not listed.
+Production dependencies of the web app (dashboard-app), 257 packages, as reported by `pnpm licenses list --prod`. Development-only packages are not part of the released app and are not listed.
 
 | Package | Version | License | Copyright |
 | --- | --- | --- | --- |
@@ -2718,16 +2718,17 @@ Production dependencies of the web app (dashboard-app), 258 packages, as reporte
 | [@babel/template](https://babel.dev/docs/en/next/babel-template) | 7.29.17 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
 | [@babel/traverse](https://babel.dev/docs/en/next/babel-traverse) | 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
 | [@babel/types](https://babel.dev/docs/en/next/babel-types) | 7.28.6, 7.29.20 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
-| [@codemirror/autocomplete](https://github.com/codemirror/autocomplete#readme) | 6.20.1 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
-| [@codemirror/commands](https://github.com/codemirror/commands#readme) | 6.10.3 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
-| [@codemirror/lang-yaml](https://github.com/codemirror/lang-yaml#readme) | 6.1.2 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
-| [@codemirror/language](https://github.com/codemirror/language#readme) | 6.12.2 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
-| [@codemirror/lint](https://github.com/codemirror/lint#readme) | 6.9.5 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
-| [@codemirror/merge](https://github.com/codemirror/merge#readme) | 6.12.1 | MIT | Copyright (C) 2018-2022 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
-| [@codemirror/search](https://github.com/codemirror/search#readme) | 6.6.0 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
-| [@codemirror/state](https://github.com/codemirror/state#readme) | 6.6.0 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| @codemirror/autocomplete | 6.20.4 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| @codemirror/commands | 6.11.2 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| @codemirror/lang-yaml | 6.1.4 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| @codemirror/language | 6.13.1 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| @codemirror/lint | 6.9.8 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| @codemirror/merge | 6.13.0 | MIT | Copyright (C) 2018-2022 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| @codemirror/search | 6.7.3 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| @codemirror/state | 6.7.6 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| @codemirror/streamparser | 6.0.0 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/theme-one-dark](https://github.com/codemirror/theme-one-dark#readme) | 6.1.3 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
-| [@codemirror/view](https://github.com/codemirror/view#readme) | 6.40.0 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| @codemirror/view | 6.44.5 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@esbuild/linux-x64](https://github.com/evanw/esbuild#readme) | 0.25.12 | MIT |  |
 | [@jridgewell/gen-mapping](https://github.com/jridgewell/sourcemaps/tree/main/packages/gen-mapping) | 0.3.13 | MIT | Copyright 2024 Justin Ridgewell <justin@ridgewell.name> |
 | [@jridgewell/remapping](https://github.com/jridgewell/sourcemaps/tree/main/packages/remapping) | 2.3.5 | MIT | Copyright 2024 Justin Ridgewell <justin@ridgewell.name> |
@@ -2735,9 +2736,9 @@ Production dependencies of the web app (dashboard-app), 258 packages, as reporte
 | [@jridgewell/sourcemap-codec](https://github.com/jridgewell/sourcemaps/tree/main/packages/sourcemap-codec) | 1.5.5, 1.6.0 | MIT | Copyright 2024 Justin Ridgewell <justin@ridgewell.name> |
 | [@jridgewell/trace-mapping](https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping) | 0.3.31 | MIT | Copyright 2024 Justin Ridgewell <justin@ridgewell.name> |
 | [@lezer/common](https://github.com/lezer-parser/common#readme) | 1.5.1 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
-| [@lezer/highlight](https://github.com/lezer-parser/highlight#readme) | 1.2.3 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| @lezer/highlight | 1.2.5 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@lezer/lr](https://github.com/lezer-parser/lr#readme) | 1.4.8 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
-| [@lezer/yaml](https://github.com/lezer-parser/yaml#readme) | 1.0.4 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijnh@gmail.com> and others |
+| @lezer/yaml | 1.1.0 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijnh@gmail.com> and others |
 | [@marijn/find-cluster-break](https://github.com/marijnh/find-cluster-break#readme) | 1.0.2 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin> |
 | [@opentelemetry/api](https://github.com/open-telemetry/opentelemetry-js/tree/main/api) | 1.9.0 | Apache-2.0 | Author: OpenTelemetry Authors |
 | [@opentelemetry/api-logs](https://github.com/open-telemetry/opentelemetry-js/tree/main/experimental/packages/api-logs) | 0.57.2 | Apache-2.0 | Author: OpenTelemetry Authors |
@@ -2772,9 +2773,9 @@ Production dependencies of the web app (dashboard-app), 258 packages, as reporte
 | [@opentelemetry/semantic-conventions](https://github.com/open-telemetry/opentelemetry-js/tree/main/semantic-conventions) | 1.28.0, 1.39.0 | Apache-2.0 | Author: OpenTelemetry Authors |
 | [@opentelemetry/sql-common](https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/packages/sql-common#readme) | 0.40.1 | Apache-2.0 | Author: OpenTelemetry Authors |
 | [@polka/url](https://github.com/lukeed/polka#readme) | 1.0.0-next.29 | MIT | Author: Luke Edwards |
-| [@posthog/browser-common](https://github.com/PostHog/posthog-js#readme) | 0.15.2 | MIT |  |
-| [@posthog/core](https://github.com/PostHog/posthog-js#readme) | 1.70.0 | MIT | Copyright 2020 Posthog / Hiberly, Inc. |
-| [@posthog/types](https://github.com/PostHog/posthog-js#readme) | 1.428.1 | MIT | Copyright 2020 Posthog / Hiberly, Inc. |
+| [@posthog/browser-common](https://github.com/PostHog/posthog-js#readme) | 0.16.19 | MIT | Copyright 2020 Posthog / Hiberly, Inc. |
+| [@posthog/core](https://github.com/PostHog/posthog-js#readme) | 1.74.5 | MIT | Copyright 2020 Posthog / Hiberly, Inc. |
+| [@posthog/types](https://github.com/PostHog/posthog-js#readme) | 1.430.2 | MIT | Copyright 2020 Posthog / Hiberly, Inc. |
 | [@prisma/instrumentation](https://www.prisma.io) | 6.11.1 | Apache-2.0 |  |
 | [@rollup/rollup-linux-x64-gnu](https://rollupjs.org/) | 4.69.1 | MIT | Copyright (c) 2017 [these people](https://github.com/rollup/rollup/graphs/contributors) |
 | [@sentry-internal/browser-utils](https://github.com/getsentry/sentry-javascript/tree/master/packages/browser-utils) | 9.47.1 | MIT | Copyright (c) 2020 Functional Software, Inc. dba Sentry |
@@ -2840,7 +2841,6 @@ Production dependencies of the web app (dashboard-app), 258 packages, as reporte
 | [caniuse-lite](https://github.com/browserslist/caniuse-lite#readme) | 1.0.30001829 | CC-BY-4.0 | Author: Ben Briggs |
 | [chokidar](https://github.com/paulmillr/chokidar) | 3.6.0 | MIT | Copyright (c) 2012-2019 Paul Miller (https://paulmillr.com), Elan Shanker |
 | [cjs-module-lexer](https://github.com/nodejs/cjs-module-lexer#readme) | 1.4.3 | MIT | Copyright (C) 2018-2020 Guy Bedford |
-| [clsx](https://github.com/lukeed/clsx#readme) | 2.1.1 | MIT | Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com) |
 | [codemirror](https://github.com/codemirror/basic-setup#readme) | 6.0.2 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [convert-source-map](https://github.com/thlorenz/convert-source-map) | 2.0.0 | MIT | Copyright 2013 Thorsten Lorenz. |
 | [cookie](https://github.com/jshttp/cookie#readme) | 0.6.0 | MIT | Copyright (c) 2012-2014 Roman Shtylman <shtylman@gmail.com> |
@@ -2909,16 +2909,15 @@ Production dependencies of the web app (dashboard-app), 258 packages, as reporte
 | [pg-types](https://github.com/brianc/node-pg-types) | 2.2.0 | MIT | Author: Brian M. Carlson |
 | [picocolors](https://github.com/alexeyraspopov/picocolors#readme) | 1.1.1 | ISC | Copyright (c) 2021-2024 Oleksii Raspopov, Kostiantyn Denysov, Anton Verinov |
 | [picomatch](https://github.com/micromatch/picomatch) | 2.3.2, 4.0.7 | MIT | Copyright (c) 2017-present, Jon Schlinkert. |
-| [postcss](https://postcss.org/) | 8.5.34 | MIT | Copyright 2013 Andrey Sitnik <andrey@sitnik.es> |
+| [postcss](https://postcss.org/) | 8.5.35 | MIT | Copyright 2013 Andrey Sitnik <andrey@sitnik.es> |
 | [postgres-array](https://github.com/bendrucker/postgres-array#readme) | 2.0.0 | MIT | Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me) |
 | [postgres-bytea](https://github.com/bendrucker/postgres-bytea#readme) | 1.0.1 | MIT | Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me) |
 | [postgres-date](https://github.com/bendrucker/postgres-date#readme) | 1.0.7 | MIT | Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me) |
 | [postgres-interval](https://github.com/bendrucker/postgres-interval#readme) | 1.2.0 | MIT | Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me) |
-| [posthog-js](https://posthog.com/docs/libraries/js) | 1.457.2 | (Apache-2.0 AND MIT) | Copyright 2020 Posthog / Hiberly, Inc. |
+| [posthog-js](https://posthog.com/docs/libraries/js) | 1.467.13 | (Apache-2.0 AND MIT) | Copyright 2020 Posthog / Hiberly, Inc. |
 | [preact](https://preactjs.com) | 10.29.8 | MIT | Copyright (c) 2015-present Jason Miller |
 | [progress](https://github.com/visionmedia/node-progress#readme) | 2.0.3 | MIT | Copyright (c) 2017 TJ Holowaychuk <tj@vision-media.ca> |
 | [proxy-from-env](https://github.com/Rob--W/proxy-from-env#readme) | 1.1.0 | MIT | Copyright (C) 2016-2018 Rob Wu <rob@robwu.nl> |
-| [query-selector-shadow-dom](https://github.com/webdriverio/query-selector-shadow-dom#readme) | 1.0.1 | MIT | Copyright (c) 2020 George Griffiths |
 | [readdirp](https://github.com/paulmillr/readdirp) | 3.6.0 | MIT | Copyright (c) 2012-2019 Thorsten Lorenz, Paul Miller (https://paulmillr.com) |
 | [recast](http://github.com/benjamn/recast) | 0.23.11 | MIT | Copyright (c) 2012 Ben Newman <bn@cs.stanford.edu> |
 | [require-in-the-middle](https://github.com/nodejs/require-in-the-middle#readme) | 7.5.2 | MIT | Copyright (c) 2016-2019, Thomas Watson Steen |
@@ -2933,7 +2932,7 @@ Production dependencies of the web app (dashboard-app), 258 packages, as reporte
 | [source-map-js](https://github.com/7rulnik/source-map-js) | 1.3.0 | BSD-3-Clause | Copyright (c) 2009-2011, Mozilla Foundation and contributors |
 | [style-mod](https://github.com/marijnh/style-mod#readme) | 4.1.3 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [supports-preserve-symlinks-flag](https://github.com/inspect-js/node-supports-preserve-symlinks-flag#readme) | 1.0.0 | MIT | Copyright (c) 2022 Inspect JS |
-| [svelte](https://svelte.dev) | 5.59.2 | MIT | Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors) |
+| [svelte](https://svelte.dev) | 5.63.0 | MIT | Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors) |
 | [tauri-plugin-cache-api](https://github.com/Taiizor/tauri-plugin-cache#readme) | 0.1.6 | MIT | Copyright (c) 2025 Taiizor |
 | [tiny-glob](https://github.com/terkelg/tiny-glob#readme) | 0.2.9 | MIT | Copyright (c) 2018 Terkel |
 | [tiny-invariant](https://github.com/alexreardon/tiny-invariant#readme) | 1.3.3 | MIT | Copyright (c) 2019 Alexander Reardon |
@@ -2957,7 +2956,7 @@ Production dependencies of the web app (dashboard-app), 258 packages, as reporte
 | [which](https://github.com/isaacs/node-which#readme) | 2.0.2 | ISC | Copyright (c) Isaac Z. Schlueter and Contributors |
 | [xtend](https://github.com/Raynos/xtend) | 4.0.2 | MIT | Copyright (c) 2012-2014 Raynos. |
 | [yallist](https://github.com/isaacs/yallist#readme) | 3.1.1 | ISC | Copyright (c) Isaac Z. Schlueter and Contributors |
-| [yaml](https://eemeli.org/yaml/) | 2.8.3 | ISC | Author: Eemeli Aro |
+| [yaml](https://eemeli.org/yaml/) | 2.9.1 | ISC | Author: Eemeli Aro |
 | [yocto-queue](https://github.com/sindresorhus/yocto-queue#readme) | 0.1.0 | MIT | Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com) |
 | [zimmerframe](https://github.com/sveltejs/zimmerframe#readme) | 1.1.4 | MIT | Copyright (c) 2023 [these people](https://github.com/Rich-Harris/zimmerframe/graphs/contributors) |
 

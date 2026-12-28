@@ -8,6 +8,7 @@
     type ApiServerRedEntry,
     type ApiServerRedReport,
     type PrometheusEndpoint,
+    isLongRunningVerb,
   } from "$features/performance-obs";
   import type {
     CpuThrottlingEntry,
@@ -314,10 +315,14 @@
                     <span class="font-mono text-foreground">{entry.totalRate}/s</span>
                     · err
                     <span class="font-mono text-foreground">{entry.errorPercent}%</span>
-                    · p95
-                    <span class="font-mono text-foreground">{entry.p95LatencyMs}ms</span>
-                    · p99
-                    <span class="font-mono text-foreground">{entry.p99LatencyMs}ms</span>
+                    {#if isLongRunningVerb(entry.verb)}
+                      · long-running, no latency
+                    {:else}
+                      · p95
+                      <span class="font-mono text-foreground">{entry.p95LatencyMs}ms</span>
+                      · p99
+                      <span class="font-mono text-foreground">{entry.p99LatencyMs}ms</span>
+                    {/if}
                   </span>
                 </div>
               {/each}

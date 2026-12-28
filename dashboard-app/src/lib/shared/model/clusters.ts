@@ -170,6 +170,8 @@ export interface PodSpec {
   hostNetwork?: boolean;
   hostPID?: boolean;
   hostIPC?: boolean;
+  /** An init container with restartPolicy Always is a sidecar: it keeps running next to the main ones. */
+  initContainers?: { name: string; image?: string; restartPolicy?: string }[];
   nodeName: string;
   volumes?: {
     name: string;
@@ -209,6 +211,8 @@ export interface ContainerStatus {
   name: string;
   ready: boolean;
   restartCount: number;
+  /** False until the startup probe passes; for a sidecar, kubectl counts it as initialized once true. */
+  started?: boolean;
   state: ContainerStatusState;
 }
 
