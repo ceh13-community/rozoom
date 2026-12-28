@@ -1,4 +1,4 @@
-import { getSidecarNames, getStringPodStatus } from "$entities/pod";
+import { getSidecarNames, getStringPodStatus, hasInitContainersNotCompleted } from "$entities/pod";
 import { getTimeDifference } from "$shared/lib/timeFormatters";
 import type { PodItem } from "$shared/model/clusters";
 
@@ -41,7 +41,7 @@ export function getPodMetricsKey(pod: Partial<PodItem>) {
   return `${pod.metadata?.namespace || "default"}/${pod.metadata?.name || ""}`;
 }
 
-/** The containers kubectl counts in READY and RESTARTS: the main ones and the native sidecars. */
+/** The containers kubectl counts in READY, and in RESTARTS once the pod is initialized. */
 function getLongRunningStatuses(pod: Partial<PodItem>) {
   const sidecars = getSidecarNames(pod);
   return [
@@ -50,11 +50,23 @@ function getLongRunningStatuses(pod: Partial<PodItem>) {
   ];
 }
 
-export function getPodRestarts(pod: Partial<PodItem>) {
-  return getLongRunningStatuses(pod).reduce(
-    (total, container) => total + (container.restartCount || 0),
-    0,
+/** A pod that still runs its init containers; a sidecar that crashes later is not that. */
+function isInitializing(pod: Partial<PodItem>) {
+  const initialized = pod.status?.conditions?.some(
+    (condition) => condition.type === "Initialized" && condition.status === "True",
   );
+  return !initialized && hasInitContainersNotCompleted(pod as PodItem);
+}
+
+/**
+ * RESTARTS as kubectl counts them: during initialization those of every init container, so a
+ * pod in Init:CrashLoopBackOff does not read 0; after it only the containers that keep running.
+ */
+export function getPodRestarts(pod: Partial<PodItem>) {
+  const counted = isInitializing(pod)
+    ? [...(pod.status?.initContainerStatuses ?? []), ...(pod.status?.containerStatuses ?? [])]
+    : getLongRunningStatuses(pod);
+  return counted.reduce((total, container) => total + (container.restartCount || 0), 0);
 }
 
 export function getPodAgeSeconds(startTime: string | Date | undefined) {

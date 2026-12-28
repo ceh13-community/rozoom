@@ -73,7 +73,12 @@ describe("pod row adapter", () => {
       status: {
         phase: "Running",
         initContainerStatuses: [
-          { name: "istio-init", ready: true, restartCount: 4, state: { terminated: {} } },
+          {
+            name: "istio-init",
+            ready: true,
+            restartCount: 4,
+            state: { terminated: { exitCode: 0 } },
+          },
           { name: "istio-proxy", ready: true, started: true, restartCount: 2, state: {} },
         ],
         containerStatuses: [{ name: "details", ready: true, restartCount: 1, state: {} }],
@@ -83,5 +88,53 @@ describe("pod row adapter", () => {
     expect(row.readyContainers).toBe(2);
     expect(row.totalContainers).toBe(2);
     expect(row.restarts).toBe(3);
+  });
+
+  describe("restarts of a pod with a crashing init container", () => {
+    const podWith = (conditions: object[], initStatuses: object[]) =>
+      ({
+        metadata: { name: "migrate", namespace: "shop" },
+        spec: {
+          initContainers: [{ name: "migrate" }, { name: "proxy", restartPolicy: "Always" }],
+        },
+        status: {
+          phase: "Pending",
+          conditions,
+          initContainerStatuses: initStatuses,
+          containerStatuses: [{ name: "app", ready: false, restartCount: 1, state: {} }],
+        },
+      }) as unknown as Partial<PodItem>;
+    const crashed = { state: { waiting: { reason: "CrashLoopBackOff" } }, ready: false };
+
+    it("counts the init container while the pod initializes", () => {
+      const row = buildPodListRow(
+        podWith(
+          [{ type: "Initialized", status: "False" }],
+          [
+            { name: "migrate", restartCount: 6, ...crashed },
+            { name: "proxy", restartCount: 0, ready: false, state: {} },
+          ],
+        ),
+      );
+      expect(row.restarts).toBe(7);
+    });
+
+    it("leaves a finished init container out when a sidecar crashes later", () => {
+      const row = buildPodListRow(
+        podWith(
+          [{ type: "Initialized", status: "True" }],
+          [
+            {
+              name: "migrate",
+              restartCount: 6,
+              ready: true,
+              state: { terminated: { exitCode: 0 } },
+            },
+            { name: "proxy", restartCount: 3, started: false, ...crashed },
+          ],
+        ),
+      );
+      expect(row.restarts).toBe(4);
+    });
   });
 });

@@ -19,6 +19,7 @@ export function getSidecarNames(pod: Partial<PodItem>): Set<string> {
   );
 }
 
+/** True until every init container has finished and every sidecar has started, as in kubectl. */
 export function hasInitContainersNotCompleted(pod: PodItem): boolean {
   const initContainerStatuses = getPodRuntimeStatus(pod)?.initContainerStatuses;
   const sidecars = getSidecarNames(pod);
