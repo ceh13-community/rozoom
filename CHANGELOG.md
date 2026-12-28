@@ -10,6 +10,16 @@ The release build fails if the section for the released version is missing.
 
 ## [Unreleased]
 
+### Changed
+
+- Deployments: Undo revision asks before it runs and names the kubectl command, like Rollout restart.
+
+### Fixed
+
+- Run debug describe opens a window with Rerun and copy actions only. It used to show a command box that ran on your computer.
+- Copy kubectl describe and Copy kubectl debug in the pod menu copy a whole command, with `kubectl` in front.
+- Shell: a failed command is shown in the output only. The red line under the command box moved the box and stayed after the next command.
+
 ### Fixed
 
 - Deployments: Up-to-date counts the pods of the new version, as kubectl does, not all pods of the deployment.
