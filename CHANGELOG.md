@@ -10,6 +10,13 @@ The release build fails if the section for the released version is missing.
 
 ## [Unreleased]
 
+### Fixed
+
+- Deployments: Up-to-date counts the pods of the new version, as kubectl does, not all pods of the deployment.
+- Pods with a native sidecar (Istio, log agents) show Running, not "Init: 2/2", and a pod whose init containers finished no longer shows "Completed" while it runs. The sidecar counts in Ready and Restarts and is listed in the pod details.
+- Gateways and Global Triage list Gateway API gateways only: an Istio Gateway is no longer reported as "0 listeners".
+- Performance: open WATCH and CONNECT requests are no longer graded as slow, so a healthy API server is not critical.
+
 ## [0.27.0] - 2026-12-17
 
 Global Triage opens the object behind a problem, and Pods, custom resources
