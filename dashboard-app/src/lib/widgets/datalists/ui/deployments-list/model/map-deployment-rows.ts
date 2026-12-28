@@ -19,6 +19,7 @@ type DeploymentInput = {
   };
   status?: {
     readyReplicas?: number;
+    updatedReplicas?: number;
     replicas?: number;
     availableReplicas?: number;
   };
@@ -54,7 +55,7 @@ export function mapDeploymentRows(source: DeploymentInput[]): DeploymentRowLike[
     const namespace = deployment.metadata?.namespace ?? "default";
     const replicas = deployment.spec?.replicas ?? 0;
     const ready = deployment.status?.readyReplicas ?? 0;
-    const upToDate = deployment.status?.replicas ?? 0;
+    const upToDate = deployment.status?.updatedReplicas ?? 0;
     const available = deployment.status?.availableReplicas ?? 0;
     const templateSpec = deployment.spec?.template?.spec;
     const nodeFromSelector = Object.entries(templateSpec?.nodeSelector ?? {})

@@ -47,6 +47,16 @@ function gradeEntry(errorPercent: number, p95LatencyMs: number): ApiServerRedEnt
   return "healthy";
 }
 
+/**
+ * WATCH and CONNECT (exec, logs -f, port-forward) stay open for minutes by design: their
+ * duration is not latency, and with them a healthy API server reads as critical.
+ */
+const LONG_RUNNING_VERBS = ["WATCH", "WATCHLIST", "CONNECT"];
+
+export function isLongRunningVerb(verb: string): boolean {
+  return LONG_RUNNING_VERBS.includes(verb.toUpperCase());
+}
+
 function keyFor(tags: Record<string, string>): string {
   return `${tags.verb || "-"}|${tags.resource || "-"}|${tags.scope || "-"}`;
 }
@@ -61,10 +71,11 @@ export async function fetchApiServerRed(
   endpoint: PrometheusEndpoint,
   window: string = "5m",
 ): Promise<ApiServerRedReport | null> {
+  const latency = `apiserver_request_duration_seconds_bucket{verb!~"${LONG_RUNNING_VERBS.join("|")}"}[${window}]`;
   const rateQuery = `sum by (verb, resource, scope) (rate(apiserver_request_total[${window}]))`;
   const errorQuery = `sum by (verb, resource, scope) (rate(apiserver_request_total{code=~"5.."}[${window}]))`;
-  const p95Query = `histogram_quantile(0.95, sum by (verb, resource, scope, le) (rate(apiserver_request_duration_seconds_bucket[${window}])))`;
-  const p99Query = `histogram_quantile(0.99, sum by (verb, resource, scope, le) (rate(apiserver_request_duration_seconds_bucket[${window}])))`;
+  const p95Query = `histogram_quantile(0.95, sum by (verb, resource, scope, le) (rate(${latency})))`;
+  const p99Query = `histogram_quantile(0.99, sum by (verb, resource, scope, le) (rate(${latency})))`;
 
   const [rateResp, errResp, p95Resp, p99Resp] = await Promise.all([
     instantQuery(clusterId, endpoint, rateQuery),
@@ -128,10 +139,10 @@ export async function fetchApiServerRed(
           (withTraffic.reduce((s, e) => s + e.errorPercent, 0) / withTraffic.length) * 100,
         ) / 100
       : 0;
+  // Long-running requests have no latency here, and zeros would pull the average down.
+  const timed = withTraffic.filter((e) => !isLongRunningVerb(e.verb));
   const avgP95 =
-    withTraffic.length > 0
-      ? Math.round(withTraffic.reduce((s, e) => s + e.p95LatencyMs, 0) / withTraffic.length)
-      : 0;
+    timed.length > 0 ? Math.round(timed.reduce((s, e) => s + e.p95LatencyMs, 0) / timed.length) : 0;
 
   return {
     entries,

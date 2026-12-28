@@ -77,6 +77,59 @@ describe("PodDetailsSheet", () => {
     unsubscribe();
     expect(openValue).toBe(false);
   });
+
+  it("lists a native sidecar with its state, and no other init container", async () => {
+    const data = writable<Partial<PodItem> | null>({
+      metadata: { name: "details", namespace: "bookinfo", uid: "uid-9" },
+      spec: {
+        initContainers: [
+          { name: "istio-init", image: "istio/proxyv2:init" },
+          { name: "istio-proxy", image: "istio/proxyv2:1.32.2", restartPolicy: "Always" },
+        ],
+        containers: [{ name: "details", image: "bookinfo/details:1" }],
+      },
+      status: {
+        phase: "Running",
+        initContainerStatuses: [
+          { name: "istio-proxy", ready: true, started: true, restartCount: 7, state: {} },
+        ],
+        containerStatuses: [{ name: "details", ready: false, restartCount: 0, state: {} }],
+      },
+    } as unknown as Partial<PodItem>);
+    const actions = Object.fromEntries(
+      [
+        "onShell",
+        "onAttach",
+        "onLogs",
+        "onEditYaml",
+        "onInvestigate",
+        "onCopyDescribe",
+        "onRunDebugDescribe",
+        "onCopyDebug",
+        "onPreviousLogs",
+        "onEvict",
+        "onDelete",
+      ].map((name) => [name, vi.fn()]),
+    );
+
+    const { getByText, queryByText } = render(PodDetailsSheet, {
+      props: {
+        data,
+        isOpen: writable(true),
+        clusterId: "cluster-a",
+        metricsByKey: new Map(),
+        metricsError: null,
+        ...actions,
+      } as never,
+    });
+
+    const row = getByText("istio-proxy (sidecar)").closest("div.grid");
+    expect(row?.textContent).toContain("istio/proxyv2:1.32.2");
+    expect(row?.textContent).toContain("7");
+    expect(row?.textContent).not.toContain("Not ready");
+    expect(queryByText("istio/proxyv2:init")).toBeNull();
+  });
+
   it("offers Port-forward and runs it after the sheet closes", async () => {
     const data = writable<Partial<PodItem> | null>({
       metadata: { name: "api-0", namespace: "prod", uid: "uid-1" },

@@ -1,4 +1,4 @@
-import { getStringPodStatus } from "$entities/pod";
+import { getSidecarNames, getStringPodStatus } from "$entities/pod";
 import { getTimeDifference } from "$shared/lib/timeFormatters";
 import type { PodItem } from "$shared/model/clusters";
 
@@ -41,12 +41,19 @@ export function getPodMetricsKey(pod: Partial<PodItem>) {
   return `${pod.metadata?.namespace || "default"}/${pod.metadata?.name || ""}`;
 }
 
+/** The containers kubectl counts in READY and RESTARTS: the main ones and the native sidecars. */
+function getLongRunningStatuses(pod: Partial<PodItem>) {
+  const sidecars = getSidecarNames(pod);
+  return [
+    ...(pod.status?.initContainerStatuses ?? []).filter((status) => sidecars.has(status.name)),
+    ...(pod.status?.containerStatuses ?? []),
+  ];
+}
+
 export function getPodRestarts(pod: Partial<PodItem>) {
-  return (
-    pod.status?.containerStatuses?.reduce(
-      (total, container) => total + container.restartCount,
-      0,
-    ) || 0
+  return getLongRunningStatuses(pod).reduce(
+    (total, container) => total + (container.restartCount || 0),
+    0,
   );
 }
 
@@ -58,7 +65,7 @@ export function getPodAgeSeconds(startTime: string | Date | undefined) {
 }
 
 export function getPodReadySummary(pod: Partial<PodItem>) {
-  const containers = pod.status?.containerStatuses ?? [];
+  const containers = getLongRunningStatuses(pod);
   return {
     readyContainers: containers.filter((container) => container.ready).length,
     totalContainers: containers.length,
@@ -80,7 +87,7 @@ export function getPodProblemScore(
   const phase = (pod.status?.phase ?? "Unknown").toLowerCase();
   const settled = phase === "running" || phase === "succeeded";
   // Pods from the cache or a partial watch event may lack a container's state.
-  const waiting = (pod.status?.containerStatuses ?? []).some((container) => {
+  const waiting = getLongRunningStatuses(pod).some((container) => {
     const state = container.state as { waiting?: unknown } | undefined;
     return Boolean(state?.waiting);
   });

@@ -19,7 +19,7 @@
   import { tick, untrack } from "svelte";
   import { loadPodEvents, type PodEvent } from "$features/pod-details";
   import type { PodItem } from "$shared/model/clusters";
-  import { getStringPodStatus } from "$entities/pod";
+  import { getSidecarNames, getStringPodStatus } from "$entities/pod";
   import { getTimeDifference } from "$shared/lib/timeFormatters";
   import { buildKubectlDescribeCommand } from "../common/kubectl-command-builder";
   import DetailsSheetHeader from "../common/details-sheet-header.svelte";
@@ -152,14 +152,20 @@
   }
 
   function getContainerRows() {
-    const specContainers = $data?.spec?.containers ?? [];
-    const statusByName = new Map(
-      ($data?.status?.containerStatuses ?? []).map((status) => [status.name, status] as const),
+    const sidecarNames = getSidecarNames($data ?? {});
+    const sidecars = ($data?.spec?.initContainers ?? []).filter((container) =>
+      sidecarNames.has(container.name),
     );
-    return specContainers.map((container) => {
+    const statusByName = new Map(
+      [
+        ...($data?.status?.initContainerStatuses ?? []),
+        ...($data?.status?.containerStatuses ?? []),
+      ].map((status) => [status.name, status] as const),
+    );
+    return [...($data?.spec?.containers ?? []), ...sidecars].map((container) => {
       const status = statusByName.get(container.name);
       return {
-        name: container.name,
+        name: sidecarNames.has(container.name) ? `${container.name} (sidecar)` : container.name,
         image: container.image ?? "-",
         ready: status?.ready ? "Ready" : "Not ready",
         restarts: status?.restartCount ?? 0,

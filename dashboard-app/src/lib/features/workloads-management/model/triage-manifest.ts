@@ -128,7 +128,8 @@ export function getGlobalTriageManifest(): TriageManifestEntry[] {
           key: schema.key,
           title: schema.title,
           domain: schema.domain,
-          resourceName: schema.resourceName,
+          // As in the command: with Istio's "gateways" alone the Gateway API is not there.
+          resourceName: schema.key === "gateways" ? command.split(" ")[1] : schema.resourceName,
           command,
           scorerId,
           triageMode: "problem_scored",

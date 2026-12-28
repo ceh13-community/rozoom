@@ -28,4 +28,11 @@ describe("triage manifest", () => {
     expect(gateways?.optionalFeature).toBe("gateway_api");
     expect(volumeAttributesClasses?.optionalFeature).toBe("volume_attributes_class");
   });
+
+  it("asks for Gateway API gateways by their full name, not Istio's", () => {
+    const gateways = getGlobalTriageManifest().find((entry) => entry.key === "gateways");
+
+    expect(gateways?.command).toContain("get gateways.gateway.networking.k8s.io ");
+    expect(gateways?.resourceName).toBe("gateways.gateway.networking.k8s.io");
+  });
 });
