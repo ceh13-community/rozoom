@@ -219,6 +219,7 @@ export interface ContainerStatus {
 export interface PodStatus {
   initContainerStatuses?: ContainerStatus[];
   phase: string;
+  conditions?: { type?: string; status?: string; reason?: string; message?: string }[];
   startTime?: Date;
   qosClass?: string;
   containerStatuses?: ContainerStatus[];

@@ -58,4 +58,20 @@ describe("fetchApiServerRed", () => {
     expect(report?.entries.map((entry) => entry.verb).sort()).toEqual(["LIST", "WATCH"]);
     expect(report?.summary.totalRate).toBe(5);
   });
+
+  it("does not count an open log stream as a slow GET of pods", async () => {
+    // Prometheus sums the series the selector lets through: pods/log (a stream open for a
+    // minute) and plain pods both arrive as GET pods.
+    vi.mocked(instantQuery).mockImplementation(async (_cluster, _endpoint, query) => {
+      if (query.includes('code=~"5.."')) return vector([]);
+      if (query.includes("apiserver_request_total")) return vector([["GET", "4"]]);
+      const excluded = /subresource!~"([^"]*)"/.exec(query)?.[1].split("|") ?? [];
+      return vector([["GET", excluded.includes("log") ? "0.02" : "60"]]);
+    });
+
+    const report = await fetchApiServerRed("cluster-1", endpoint);
+
+    expect(report?.entries).toHaveLength(1);
+    expect(report?.entries[0]).toMatchObject({ verb: "GET", p95LatencyMs: 20, status: "healthy" });
+  });
 });
