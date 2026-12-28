@@ -47,4 +47,14 @@ describe("rollout restart asks before it runs", () => {
     expect(guard).toMatch(/!\(await confirmRolloutRestart\(/);
     expect(body.slice(question, kubectl)).toMatch(/return;/);
   });
+
+  it("Undo revision asks before kubectl, and a No runs nothing", () => {
+    const source = read("deployments-list.svelte");
+    const body = source.slice(source.indexOf("async function rolloutAction("));
+    const kubectl = body.indexOf("kubectlRawArgsFront(");
+
+    expect(body.slice(0, kubectl)).toMatch(
+      /action === "undo" &&\s*!\(await confirmRolloutUndo\([^;]*\)\)\s*\)\s*\{\s*return;/,
+    );
+  });
 });
