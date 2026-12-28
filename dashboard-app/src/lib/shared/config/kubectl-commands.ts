@@ -50,7 +50,8 @@ export const KUBECTL_COMMANDS: Record<WorkloadType, string> = {
   ingresses: "get ingresses ${ns}",
   ingressclasses: "get ingressclasses",
   gatewayclasses: "get gatewayclasses",
-  gateways: "get gateways ${ns}",
+  // The full name: Istio has its own "gateways", and the short one can list those instead.
+  gateways: "get gateways.gateway.networking.k8s.io ${ns}",
   httproutes: "get httproutes ${ns}",
   referencegrants: "get referencegrants ${ns}",
   portforwarding: "",

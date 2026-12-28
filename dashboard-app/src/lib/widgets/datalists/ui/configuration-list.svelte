@@ -509,7 +509,7 @@
     ingresses: "ingresses",
     ingressclasses: "ingressclasses",
     gatewayclasses: "gatewayclasses",
-    gateways: "gateways",
+    gateways: "gateways.gateway.networking.k8s.io",
     httproutes: "httproutes",
     referencegrants: "referencegrants",
     networkpolicies: "networkpolicies",
