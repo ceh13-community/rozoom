@@ -37,7 +37,7 @@ describe("shell window focus", () => {
     expect(document.activeElement).toBe(opener);
     opener.remove();
   });
-  it("focuses a debug describe window while its command runs, then the box; Esc stays in the terminal", async () => {
+  it("focuses a debug describe window, which has no command box; Esc stays in the window", async () => {
     const opener = document.createElement("button");
     document.body.append(opener);
     opener.focus();
@@ -65,21 +65,23 @@ describe("shell window focus", () => {
       expect(document.activeElement?.closest("[role=dialog]")).not.toBeNull();
     });
     await waitFor(() => {
-      expect(document.activeElement?.tagName).toBe("TEXTAREA");
+      expect(view.getByRole("button", { name: "Rerun" })).toBeEnabled();
     });
+    expect(document.activeElement?.closest("[role=dialog]")).not.toBeNull();
+    expect(view.queryByRole("textbox")).toBeNull();
 
-    // Escape belongs to the terminal: the window stays open, focus stays inside it.
+    // Escape belongs to the window: it stays open, focus stays inside it.
     // It does not reach the page either: the logs, the workbench tab or the details panel
     // under the window listen for Escape there and used to close.
     const pageEscape = vi.fn();
     document.addEventListener("keydown", pageEscape);
-    const terminalInput = document.activeElement as Element;
+    const focused = document.activeElement as Element;
     const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
-    terminalInput.dispatchEvent(escape);
+    focused.dispatchEvent(escape);
     document.removeEventListener("keydown", pageEscape);
     expect(pageEscape).not.toHaveBeenCalled();
     expect(escape.defaultPrevented).toBe(false);
-    expect(document.activeElement).toBe(terminalInput);
+    expect(document.activeElement).toBe(focused);
     expect(document.querySelector("[role=dialog]")).not.toBeNull();
 
     view.unmount();

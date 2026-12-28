@@ -141,8 +141,8 @@
   $: if (shellReady && !focusedOnReady && shellPanel) {
     focusedOnReady = true;
     void tick().then(() => {
-      // A preset command (Run debug describe) keeps the command box disabled while it runs,
-      // and a disabled box cannot take focus: the window takes it until the box is free.
+      // Run debug describe has no command box, and a disabled box cannot take focus: then
+      // the window takes it.
       (commandInput && !commandInput.disabled ? commandInput : shellPanel)?.focus({
         preventScroll: true,
       });
@@ -531,9 +531,9 @@
     );
   }
 
-  function isDebugDescribeSession() {
-    return shellMode === "debug" && shellSessionKind === "debug-describe";
-  }
+  // A statement, not a function: a call in the template is evaluated once, before the session
+  // starts, and the describe window then showed a command box for the user's own computer.
+  $: debugDescribeSession = shellMode === "debug" && shellSessionKind === "debug-describe";
 
   function formatSessionTime(value: number | null) {
     if (!value) return "-";
@@ -716,7 +716,21 @@
       return;
     }
 
-    throw new Error(normalizeShellError(result.errors || `Command failed: ${command}`));
+    // kubectl's own last line, "command terminated with exit code 3", is cut from the text;
+    // when nothing else was printed the code is all there is to say.
+    throw new Error(
+      normalizeShellError(result.errors ?? "") || `Command exited with code ${result.code}`,
+    );
+  }
+
+  /**
+   * A failed command is part of the output, like in any terminal. A banner under the command
+   * box moved the box up under the pointer and stayed after the next command succeeded.
+   */
+  function reportCommandFailure(error: unknown) {
+    appendShellOutput(
+      `❌ ${error instanceof Error ? error.message : "Failed to execute command."}`,
+    );
   }
 
   async function executeShellCommand() {
@@ -732,8 +746,7 @@
     try {
       await runDebugCommand(command);
     } catch (error) {
-      shellError = error instanceof Error ? error.message : "Failed to execute command.";
-      appendShellOutput(`❌ ${shellError}`);
+      reportCommandFailure(error);
     } finally {
       shellCommandBusy = false;
     }
@@ -748,8 +761,7 @@
     try {
       reportCommandResult(await execCliForCluster(preset.tool, preset.args, sessionClusterId));
     } catch (error) {
-      shellError = error instanceof Error ? error.message : "Failed to execute command.";
-      appendShellOutput(`❌ ${shellError}`);
+      reportCommandFailure(error);
     } finally {
       shellCommandBusy = false;
     }
@@ -1092,7 +1104,7 @@
   </header>
 
   {#if !collapsed}
-    {#if isDebugDescribeSession()}
+    {#if debugDescribeSession}
       <div class="border-b border-slate-800 bg-slate-900/70 px-4 py-3 text-xs text-slate-300">
         <div class="grid gap-1 sm:grid-cols-2">
           <div>
@@ -1132,7 +1144,7 @@
       {/if}
     </div>
     <div class="border-t border-slate-800 px-4 py-3">
-      {#if isDebugDescribeSession()}
+      {#if debugDescribeSession}
         <div class="flex flex-wrap gap-2">
           <Button
             variant="outline"

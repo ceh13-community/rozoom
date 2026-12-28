@@ -32,12 +32,12 @@ describe("buildPodDescribeCommand", () => {
   });
 
   it("uses default namespace when not provided", () => {
-    expect(buildPodDescribeCommand({ name: "api" })).toBe("describe pod api -n default");
+    expect(buildPodDescribeCommand({ name: "api" })).toBe("kubectl describe pod api -n default");
   });
 
   it("uses provided namespace", () => {
     expect(buildPodDescribeCommand({ name: "api", namespace: "prod" })).toBe(
-      "describe pod api -n prod",
+      "kubectl describe pod api -n prod",
     );
   });
 });
@@ -49,13 +49,13 @@ describe("buildPodDebugCommand", () => {
 
   it("builds debug command without target container by default", () => {
     expect(buildPodDebugCommand({ name: "api", namespace: "prod" })).toBe(
-      "debug -it pod/api -n prod --image=busybox:1.36 -- /bin/sh",
+      "kubectl debug -it pod/api -n prod --image=busybox:1.36 -- /bin/sh",
     );
   });
 
   it("adds --target when container is provided", () => {
     expect(buildPodDebugCommand({ name: "api", namespace: "prod", container: "main" })).toBe(
-      "debug -it pod/api -n prod --target=main --image=busybox:1.36 -- /bin/sh",
+      "kubectl debug -it pod/api -n prod --target=main --image=busybox:1.36 -- /bin/sh",
     );
   });
 });

@@ -9,6 +9,7 @@ import {
 } from "$shared/lib/readonly-guard";
 import {
   confirmRolloutRestart,
+  confirmRolloutUndo,
   describeRolloutRestart,
   rolloutRestartCommand,
   rolloutRestartTargets,
@@ -99,5 +100,17 @@ describe("rollout restart confirm", () => {
       { name: "web", namespace: "shop" },
       { name: "api", namespace: "default" },
     ]);
+  });
+
+  it("asks before an undo, names the command, and says pods are replaced", async () => {
+    registerClusterSafetyInfo([{ uuid: "c-undo", name: "dev", readOnly: false }] as never);
+    confirmAction.mockResolvedValueOnce(false);
+
+    expect(await confirmRolloutUndo("c-undo", [{ name: "web", namespace: "shop" }])).toBe(false);
+    expect(confirmAction).toHaveBeenCalledWith(
+      "Return deployment shop/web to its previous revision? Its pods are replaced.\n\n" +
+        "kubectl rollout undo deployment/web --namespace shop",
+      "Undo revision",
+    );
   });
 });

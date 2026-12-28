@@ -109,4 +109,14 @@ describe("shell window command execution", () => {
     });
     expect(cli.execCliForCluster).not.toHaveBeenCalled();
   });
+
+  it("reports a failed command in the output only, so the command box stays in place", async () => {
+    cli.execShellCommand.mockResolvedValueOnce({ code: 127, stdout: "", stderr: "not found" });
+    const { container } = renderDebugTerminal();
+
+    await typeAndRun("nosuchcmd");
+
+    expect(await screen.findByText("❌ not found")).toBeInTheDocument();
+    expect(container.querySelector(".text-destructive")).toBeNull();
+  });
 });
