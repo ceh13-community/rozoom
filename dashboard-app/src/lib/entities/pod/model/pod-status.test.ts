@@ -424,4 +424,47 @@ describe("getStringPodStatus", () => {
 
     expect(result).toBe("Error");
   });
+
+  describe("init containers and native sidecars, as kubectl get pods reads them", () => {
+    const running = { running: { startedAt: "2026-12-24T10:00:00Z" } };
+    const completed = { terminated: { reason: "Completed", exitCode: 0 } };
+    const meshPod = (proxy: object) =>
+      ({
+        metadata: { name: "details", namespace: "bookinfo" },
+        spec: {
+          initContainers: [
+            { name: "istio-init" },
+            { name: "istio-proxy", restartPolicy: "Always" },
+          ],
+          containers: [{ name: "details" }],
+        },
+        status: {
+          phase: "Running",
+          initContainerStatuses: [
+            { name: "istio-init", ready: true, restartCount: 0, started: false, state: completed },
+            { name: "istio-proxy", restartCount: 0, ...proxy },
+          ],
+          containerStatuses: [{ name: "details", ready: true, restartCount: 0, state: running }],
+        },
+      }) as unknown as PodItem;
+
+    it("a pod with a started sidecar is Running", () => {
+      expect(getStringPodStatus(meshPod({ ready: true, started: true, state: running }))).toBe(
+        "🏃Running",
+      );
+    });
+
+    it("a sidecar that has not started yet keeps the pod in Init", () => {
+      expect(getStringPodStatus(meshPod({ ready: false, started: false, state: running }))).toBe(
+        "🌱 Init: 1/2",
+      );
+    });
+
+    it("a crashing sidecar is named", () => {
+      const state = { waiting: { reason: "CrashLoopBackOff" } };
+      expect(getStringPodStatus(meshPod({ ready: false, started: false, state }))).toBe(
+        "🌱 Init: CrashLoopBackOff",
+      );
+    });
+  });
 });
