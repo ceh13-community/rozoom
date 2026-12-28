@@ -48,10 +48,16 @@ function gradeEntry(errorPercent: number, p95LatencyMs: number): ApiServerRedEnt
 }
 
 /**
- * WATCH and CONNECT (exec, logs -f, port-forward) stay open for minutes by design: their
+ * WATCH and CONNECT (exec, attach, port-forward) stay open for minutes by design: their
  * duration is not latency, and with them a healthy API server reads as critical.
  */
 const LONG_RUNNING_VERBS = ["WATCH", "WATCHLIST", "CONNECT"];
+
+/**
+ * The same by subresource. `logs -f` is a GET on pods/log: by verb alone it would count as a
+ * slow GET of pods.
+ */
+const LONG_RUNNING_SUBRESOURCES = ["log", "exec", "attach", "portforward", "proxy"];
 
 export function isLongRunningVerb(verb: string): boolean {
   return LONG_RUNNING_VERBS.includes(verb.toUpperCase());
@@ -71,7 +77,9 @@ export async function fetchApiServerRed(
   endpoint: PrometheusEndpoint,
   window: string = "5m",
 ): Promise<ApiServerRedReport | null> {
-  const latency = `apiserver_request_duration_seconds_bucket{verb!~"${LONG_RUNNING_VERBS.join("|")}"}[${window}]`;
+  const latency =
+    `apiserver_request_duration_seconds_bucket{verb!~"${LONG_RUNNING_VERBS.join("|")}",` +
+    `subresource!~"${LONG_RUNNING_SUBRESOURCES.join("|")}"}[${window}]`;
   const rateQuery = `sum by (verb, resource, scope) (rate(apiserver_request_total[${window}]))`;
   const errorQuery = `sum by (verb, resource, scope) (rate(apiserver_request_total{code=~"5.."}[${window}]))`;
   const p95Query = `histogram_quantile(0.95, sum by (verb, resource, scope, le) (rate(${latency})))`;
