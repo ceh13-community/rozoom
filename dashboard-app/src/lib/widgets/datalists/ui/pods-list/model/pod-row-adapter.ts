@@ -59,12 +59,12 @@ function isInitializing(pod: Partial<PodItem>) {
 }
 
 /**
- * RESTARTS as kubectl counts them: during initialization those of every init container, so a
- * pod in Init:CrashLoopBackOff does not read 0; after it only the containers that keep running.
+ * RESTARTS as kubectl counts them: during initialization only those of the init containers,
+ * so a pod in Init:CrashLoopBackOff does not read 0; after it only the containers that keep running.
  */
 export function getPodRestarts(pod: Partial<PodItem>) {
   const counted = isInitializing(pod)
-    ? [...(pod.status?.initContainerStatuses ?? []), ...(pod.status?.containerStatuses ?? [])]
+    ? (pod.status?.initContainerStatuses ?? [])
     : getLongRunningStatuses(pod);
   return counted.reduce((total, container) => total + (container.restartCount || 0), 0);
 }

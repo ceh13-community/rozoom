@@ -116,7 +116,7 @@ describe("pod row adapter", () => {
           ],
         ),
       );
-      expect(row.restarts).toBe(7);
+      expect(row.restarts).toBe(6);
     });
 
     it("leaves a finished init container out when a sidecar crashes later", () => {
