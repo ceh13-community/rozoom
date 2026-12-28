@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const CLUSTER_ID = "dev";
 const WORKLOADS = [
   "deployments",
-  "configmaps",
+  "services",
   "jobs",
   "cronjobs",
   "daemonsets",

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const CLUSTER_ID = "dev";
-const WORKLOADS = ["deployments", "configmaps", "jobs", "cronjobs"] as const;
+const WORKLOADS = ["deployments", "services", "jobs", "cronjobs"] as const;
 
 function buildSnapshot(workload: string) {
   if (workload === "deployments") {

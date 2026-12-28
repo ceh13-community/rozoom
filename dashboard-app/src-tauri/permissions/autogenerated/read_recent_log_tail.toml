@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-recent-log-tail"
+description = "Enables the read_recent_log_tail command without any pre-configured scope."
+commands.allow = ["read_recent_log_tail"]
+
+[[permission]]
+identifier = "deny-read-recent-log-tail"
+description = "Denies the read_recent_log_tail command without any pre-configured scope."
+commands.deny = ["read_recent_log_tail"]

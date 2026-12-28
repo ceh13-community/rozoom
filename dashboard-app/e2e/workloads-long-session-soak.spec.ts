@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const CLUSTER_ID = "dev";
-const WORKLOADS = ["pods", "deployments", "configmaps"] as const;
+const WORKLOADS = ["pods", "deployments", "services"] as const;
 
 function cacheKeys(workload: string) {
   return [
@@ -54,19 +54,19 @@ const snapshots: Record<string, string> = {
       },
     ],
   }),
-  configmaps: JSON.stringify({
+  services: JSON.stringify({
     schemaVersion: 1,
     cachedAt: Date.now(),
     data: [
       {
         metadata: {
-          uid: "cm-1",
-          name: "soak-config",
+          uid: "svc-1",
+          name: "soak-service",
           namespace: "default",
           creationTimestamp: new Date().toISOString(),
           resourceVersion: "100",
         },
-        data: { "app.yaml": "replicas: 1" },
+        spec: { type: "ClusterIP", clusterIP: "10.96.0.10", ports: [{ port: 80 }] },
       },
     ],
   }),

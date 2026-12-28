@@ -1,71 +1,87 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Browser } from "@playwright/test";
 
 const CLUSTER_ID = "dev";
-const WORKLOAD = "configmaps";
-const CACHE_KEYS = [
-  `dashboard.workloads.cache.v1:${encodeURIComponent(`${CLUSTER_ID}::${WORKLOAD}::all::none`)}`,
-  `dashboard.workloads.cache.v1:${encodeURIComponent(`${CLUSTER_ID}::${WORKLOAD}::all::name`)}`,
-];
 
-const configmapsPayload = [
-  {
-    metadata: {
-      uid: "cm-cached-1",
-      name: "cached-config",
-      namespace: "default",
-      creationTimestamp: new Date().toISOString(),
-      resourceVersion: "100",
-    },
-    data: {
-      "app.yaml": "replicas: 1",
-    },
-  },
-];
+function cacheKeys(workload: string) {
+  return ["none", "name"].map(
+    (sort) =>
+      `dashboard.workloads.cache.v1:${encodeURIComponent(`${CLUSTER_ID}::${workload}::all::${sort}`)}`,
+  );
+}
 
-const workloadSnapshot = JSON.stringify({
-  schemaVersion: 1,
-  cachedAt: Date.now(),
-  data: configmapsPayload,
+const metadata = (name: string) => ({
+  uid: `${name}-1`,
+  name,
+  namespace: "default",
+  creationTimestamp: new Date().toISOString(),
+  resourceVersion: "100",
 });
 
-test.describe("workloads configmaps cache restart", () => {
-  test("renders cached configuration workload instantly after restart", async ({ browser }) => {
-    const context = await browser.newContext();
-    await context.addInitScript(
-      ([keys, value]) => {
-        const internals = (window as typeof window & { __TAURI_INTERNALS__?: { invoke?: unknown } })
-          .__TAURI_INTERNALS__;
-        if (!internals || typeof internals.invoke !== "function") {
-          (
-            window as typeof window & {
-              __TAURI_INTERNALS__?: { invoke: (cmd: string) => Promise<never> };
-            }
-          ).__TAURI_INTERNALS__ = {
-            invoke: async (_cmd: string) =>
-              await new Promise<never>(() => {
-                // keep background refresh pending
-              }),
-          };
+/** A window whose storage holds a list an earlier session wrote; kubectl never answers. */
+async function contextWithStoredList(browser: Browser, workload: string, rows: unknown[]) {
+  const context = await browser.newContext();
+  await context.addInitScript(
+    ([keys, value]) => {
+      (
+        window as typeof window & {
+          __TAURI_INTERNALS__?: { invoke: (cmd: string) => Promise<never> };
         }
-        for (const key of keys) {
-          window.localStorage.setItem(key, value);
-        }
+      ).__TAURI_INTERNALS__ = {
+        // Keep background refresh pending.
+        invoke: async () => await new Promise<never>(() => {}),
+      };
+      // Once per session: what the app deletes must stay deleted on the next page.
+      if (window.localStorage.getItem("e2e-seeded")) return;
+      window.localStorage.setItem("e2e-seeded", "1");
+      for (const key of keys) window.localStorage.setItem(key, value);
+    },
+    [
+      cacheKeys(workload),
+      JSON.stringify({ schemaVersion: 1, cachedAt: Date.now(), data: rows }),
+    ] as const,
+  );
+  return context;
+}
+
+test.describe("workloads cache restart", () => {
+  test("renders a cached list instantly after restart", async ({ browser }) => {
+    const context = await contextWithStoredList(browser, "services", [
+      {
+        metadata: metadata("cached-service"),
+        spec: { type: "ClusterIP", clusterIP: "10.96.0.10", ports: [{ port: 80 }] },
       },
-      [CACHE_KEYS, workloadSnapshot],
-    );
+    ]);
+
+    for (let start = 0; start < 2; start += 1) {
+      const page = await context.newPage();
+      await page.goto(`/dashboard/clusters/${CLUSTER_ID}?workload=services`);
+      // The browser harness never connects a watch: a cached list must not claim Live.
+      await expect(page.getByTestId("list-freshness")).toBeVisible();
+      await expect(page.getByTestId("list-freshness")).not.toContainText("Live");
+      await expect(page.getByText(/cached-service/i)).toBeVisible();
+      await page.close();
+    }
+  });
+
+  test("deletes ConfigMaps an older version stored, and does not show them", async ({
+    browser,
+  }) => {
+    const context = await contextWithStoredList(browser, "configmaps", [
+      { metadata: metadata("cached-config"), data: { "app.yaml": "password: old" } },
+    ]);
 
     const page = await context.newPage();
-    await page.goto(`/dashboard/clusters/${CLUSTER_ID}?workload=${WORKLOAD}`);
-    // The browser harness never connects a watch: a cached list must not claim Live.
-    await expect(page.getByTestId("list-freshness")).toBeVisible();
-    await expect(page.getByTestId("list-freshness")).not.toContainText("Live");
-    await expect(page.getByText(/cached-config/i)).toBeVisible();
-    await page.close();
-
-    const reopened = await context.newPage();
-    await reopened.goto(`/dashboard/clusters/${CLUSTER_ID}?workload=${WORKLOAD}`);
-    await expect(reopened.getByTestId("list-freshness")).toBeVisible();
-    await expect(reopened.getByTestId("list-freshness")).not.toContainText("Live");
-    await expect(reopened.getByText(/cached-config/i)).toBeVisible();
+    await page.goto(`/dashboard/clusters/${CLUSTER_ID}?workload=configmaps`);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (keys) => keys.map((key) => window.localStorage.getItem(key)),
+          cacheKeys("configmaps"),
+        ),
+      )
+      .toEqual([null, null]);
+    await expect(page.getByText(/cached-config/i)).toHaveCount(0);
+    const stored = await page.evaluate(() => JSON.stringify({ ...window.localStorage }));
+    expect(stored).not.toContain("password: old");
   });
 });

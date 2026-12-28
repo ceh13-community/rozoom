@@ -5,7 +5,7 @@
 //! so `harden_private_files` runs once per launch and fixes them in place:
 //! `<app data>/configs` (flattened kubeconfigs, pasted kubeconfig, Velero profiles)
 //! and `<app data>/temp-connect-test` (connection-test copies). One level deep, no
-//! symlink following. Not applicable on Windows, where the report is all zeros.
+//! symlink following. Windows has no such modes; only old pod manifests are deleted there.
 //!
 //! The log directory is handled apart, by `harden_log_dir`: the log plugin creates it
 //! and every new log file with the umask, and on macOS it is not under the app data
@@ -90,7 +90,7 @@ pub fn harden_log_dir<R: Runtime>(app: &AppHandle<R>) {
 }
 
 /// 0700 on the cache directory, 0600 on the files in it. The cluster check results
-/// (`tauri_cache.json`: names of clusters, nodes and pods) are written there with the
+/// (`tauri_cache.json`: names and findings, no values) are written there with the
 /// umask, and `~/.cache` itself is open to other users on many systems.
 ///
 /// Called from `setup`: the cache plugin has created the directory by then. A file created
@@ -117,8 +117,9 @@ pub fn harden_cache_dir<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// Deletes the `.yaml` files directly in `dir`, then `dir` when that left it empty. Symlinks,
-/// nested directories and any other file stay. A symlinked `dir` is not entered.
+/// Deletes the `pod-*.yaml` files directly in `dir` (the only names the app wrote there), then
+/// `dir` when that left it empty. Symlinks, nested directories and any other file stay. A
+/// symlinked `dir` is not entered.
 pub fn remove_applied_pod_manifests(dir: &Path, report: &mut HardenReport) {
     use std::fs;
 
@@ -136,7 +137,11 @@ pub fn remove_applied_pod_manifests(dir: &Path, report: &mut HardenReport) {
     for entry in entries.flatten() {
         let path = entry.path();
         let is_file = fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_file());
-        if !is_file || path.extension().is_none_or(|ext| ext != "yaml") {
+        let name = entry.file_name();
+        let ours = name
+            .to_str()
+            .is_some_and(|name| name.starts_with("pod-") && name.ends_with(".yaml"));
+        if !is_file || !ours {
             continue;
         }
         if let Err(e) = fs::remove_file(&path) {
@@ -294,6 +299,7 @@ mod tests {
         fs::create_dir_all(dir.join("nested")).unwrap();
         fs::write(dir.join("pod-default-api.yaml"), "kind: Pod").unwrap();
         fs::write(dir.join("notes.txt"), "mine").unwrap();
+        fs::write(dir.join("my-app.yaml"), "mine").unwrap();
         let outside = root.join("outside.yaml");
         fs::write(&outside, "kind: Pod").unwrap();
         std::os::unix::fs::symlink(&outside, dir.join("link.yaml")).unwrap();
@@ -303,6 +309,7 @@ mod tests {
 
         assert!(!dir.join("pod-default-api.yaml").exists());
         assert!(dir.join("notes.txt").exists());
+        assert!(dir.join("my-app.yaml").exists());
         assert!(dir.join("nested").exists());
         assert!(fs::symlink_metadata(dir.join("link.yaml")).is_ok());
         assert!(outside.exists());
@@ -311,18 +318,18 @@ mod tests {
         // Only manifests inside: the directory goes too.
         let only = root.join("only");
         fs::create_dir_all(&only).unwrap();
-        fs::write(only.join("a.yaml"), "kind: Pod").unwrap();
+        fs::write(only.join("pod-default-a.yaml"), "kind: Pod").unwrap();
         super::remove_applied_pod_manifests(&only, &mut report);
         assert!(!only.exists());
 
         // A symlinked directory is left alone.
         let real = root.join("real");
         fs::create_dir_all(&real).unwrap();
-        fs::write(real.join("a.yaml"), "kind: Pod").unwrap();
+        fs::write(real.join("pod-default-a.yaml"), "kind: Pod").unwrap();
         let linked = root.join("linked");
         std::os::unix::fs::symlink(&real, &linked).unwrap();
         super::remove_applied_pod_manifests(&linked, &mut report);
-        assert!(real.join("a.yaml").exists());
+        assert!(real.join("pod-default-a.yaml").exists());
 
         fs::remove_dir_all(&root).unwrap();
     }

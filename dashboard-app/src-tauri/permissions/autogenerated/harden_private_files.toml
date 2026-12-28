@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-harden-private-files"
+description = "Enables the harden_private_files command without any pre-configured scope."
+commands.allow = ["harden_private_files"]
+
+[[permission]]
+identifier = "deny-harden-private-files"
+description = "Denies the harden_private_files command without any pre-configured scope."
+commands.deny = ["harden_private_files"]
