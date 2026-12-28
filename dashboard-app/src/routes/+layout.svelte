@@ -19,7 +19,7 @@
   import { sweepTestKubeconfigs } from "$features/cluster-manager/api/test-connection";
   import { sweepSchemaCheckBuffers } from "$shared/ui/yaml-schema-check";
   import { loadPluginState } from "$shared/plugins";
-  import { removePersistedSecrets } from "$features/workloads-management";
+  import { removePersistedSensitiveLists } from "$features/workloads-management";
   import { initAnalytics, isReloadOfOpenWindow, trackAppOpened } from "$shared/analytics/wau-c";
   import { safeAppLog } from "$shared/lib/tauri-runtime";
   import SplashScreen from "$shared/ui/splash-screen.svelte";
@@ -67,8 +67,8 @@
   // Interface scale: restore the saved Text size and listen for Ctrl/Cmd + = / - / 0.
   onMount(() => installUiZoom());
 
-  // Secrets list values from older versions leave localStorage before anything else runs.
-  onMount(() => removePersistedSecrets());
+  // Secrets and ConfigMaps list values from older versions leave localStorage before anything else runs.
+  onMount(() => removePersistedSensitiveLists());
 
   onMount(() => {
     // WAU-C telemetry, strictly opt-in. No-ops without a PUBLIC_POSTHOG_KEY or

@@ -9,7 +9,8 @@
 //!
 //! The log directory is handled apart, by `harden_log_dir`: the log plugin creates it
 //! and every new log file with the umask, and on macOS it is not under the app data
-//! directory at all (`~/Library/Logs/<identifier>`).
+//! directory at all (`~/Library/Logs/<identifier>`). The cache directory is outside the app
+//! data directory too: `harden_cache_dir`.
 
 use std::path::Path;
 
@@ -17,6 +18,10 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime};
 
 pub const PRIVATE_DIRS: [&str; 4] = ["configs", "temp-connect-test", "tmp", "yaml-lint"];
+
+/// Releases up to 0.27.0 wrote the YAML of every pod applied from the workbench here and
+/// never deleted it. Nothing reads these files: kubectl got them once.
+const LEGACY_POD_MANIFESTS_DIR: &str = "pods-workbench";
 
 #[derive(Debug, Default, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -40,6 +45,7 @@ pub fn harden_private_files<R: Runtime>(app: AppHandle<R>) -> Result<HardenRepor
     for name in PRIVATE_DIRS {
         harden_dir(&data_dir.join(name), &mut report);
     }
+    remove_applied_pod_manifests(&data_dir.join(LEGACY_POD_MANIFESTS_DIR), &mut report);
     if report.dirs_fixed > 0 || report.files_fixed > 0 || !report.errors.is_empty() {
         log::info!(
             "private files hardened: {} dirs, {} files, {} errors",
@@ -81,6 +87,64 @@ pub fn harden_log_dir<R: Runtime>(app: &AppHandle<R>) {
     for error in &report.errors {
         log::warn!("log file permissions not changed: {error}");
     }
+}
+
+/// 0700 on the cache directory, 0600 on the files in it. The cluster check results
+/// (`tauri_cache.json`: names of clusters, nodes and pods) are written there with the
+/// umask, and `~/.cache` itself is open to other users on many systems.
+///
+/// Called from `setup`: the cache plugin has created the directory by then. A file created
+/// later keeps the umask until the next launch; the 0700 directory keeps other users out.
+pub fn harden_cache_dir<R: Runtime>(app: &AppHandle<R>) {
+    let dir = match app.path().app_cache_dir() {
+        Ok(dir) => dir,
+        Err(e) => {
+            log::warn!("cache directory unavailable, its permissions were not checked: {e}");
+            return;
+        }
+    };
+    let mut report = HardenReport::default();
+    harden_dir(&dir, &mut report);
+    if report.dirs_fixed > 0 || report.files_fixed > 0 {
+        log::info!(
+            "cache files hardened: {} dirs, {} files",
+            report.dirs_fixed,
+            report.files_fixed
+        );
+    }
+    for error in &report.errors {
+        log::warn!("cache file permissions not changed: {error}");
+    }
+}
+
+/// Deletes the `.yaml` files directly in `dir`, then `dir` when that left it empty. Symlinks,
+/// nested directories and any other file stay. A symlinked `dir` is not entered.
+pub fn remove_applied_pod_manifests(dir: &Path, report: &mut HardenReport) {
+    use std::fs;
+
+    match fs::symlink_metadata(dir) {
+        Ok(meta) if meta.is_dir() => {}
+        _ => return,
+    }
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) => {
+            report.errors.push(format!("{}: {e}", dir.display()));
+            return;
+        }
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let is_file = fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_file());
+        if !is_file || path.extension().is_none_or(|ext| ext != "yaml") {
+            continue;
+        }
+        if let Err(e) = fs::remove_file(&path) {
+            report.errors.push(format!("{}: {e}", path.display()));
+        }
+    }
+    // Fails when something else is left inside, which is then not ours to delete.
+    let _ = fs::remove_dir(dir);
 }
 
 /// 0700 on the directory itself, nothing inside it.
@@ -220,6 +284,46 @@ mod tests {
                 errors: vec![]
             }
         );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn applied_pod_manifests_are_deleted_and_nothing_else() {
+        let root = std::env::temp_dir().join(format!("rozoom-pod-yaml-{}", std::process::id()));
+        let dir = root.join("pods-workbench");
+        fs::create_dir_all(dir.join("nested")).unwrap();
+        fs::write(dir.join("pod-default-api.yaml"), "kind: Pod").unwrap();
+        fs::write(dir.join("notes.txt"), "mine").unwrap();
+        let outside = root.join("outside.yaml");
+        fs::write(&outside, "kind: Pod").unwrap();
+        std::os::unix::fs::symlink(&outside, dir.join("link.yaml")).unwrap();
+
+        let mut report = HardenReport::default();
+        super::remove_applied_pod_manifests(&dir, &mut report);
+
+        assert!(!dir.join("pod-default-api.yaml").exists());
+        assert!(dir.join("notes.txt").exists());
+        assert!(dir.join("nested").exists());
+        assert!(fs::symlink_metadata(dir.join("link.yaml")).is_ok());
+        assert!(outside.exists());
+        assert_eq!(report, HardenReport::default());
+
+        // Only manifests inside: the directory goes too.
+        let only = root.join("only");
+        fs::create_dir_all(&only).unwrap();
+        fs::write(only.join("a.yaml"), "kind: Pod").unwrap();
+        super::remove_applied_pod_manifests(&only, &mut report);
+        assert!(!only.exists());
+
+        // A symlinked directory is left alone.
+        let real = root.join("real");
+        fs::create_dir_all(&real).unwrap();
+        fs::write(real.join("a.yaml"), "kind: Pod").unwrap();
+        let linked = root.join("linked");
+        std::os::unix::fs::symlink(&real, &linked).unwrap();
+        super::remove_applied_pod_manifests(&linked, &mut report);
+        assert!(real.join("a.yaml").exists());
+
         fs::remove_dir_all(&root).unwrap();
     }
 

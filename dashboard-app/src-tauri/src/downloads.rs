@@ -81,6 +81,17 @@ fn numbered_name(filename: &str, attempt: u32) -> String {
     }
 }
 
+/// Opens a new file only its owner can read (0600 on Unix, the folder's ACL on Windows): an
+/// exported manifest or support bundle can hold credentials, and Downloads is often open
+/// to other local users.
+fn new_owner_only_file(path: &Path) -> std::io::Result<fs::File> {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)
+}
+
 /// Creates the file new in `folder`. create_new is O_CREAT|O_EXCL: it fails on any existing
 /// entry, a symlink included, without following it (POSIX open(2), and CREATE_NEW on Windows),
 /// so a planted link cannot redirect the write; the next numbered name is tried instead.
@@ -96,7 +107,7 @@ fn write_into(folder: &Path, filename: &str, contents: &str) -> Result<PathBuf, 
                 folder.display()
             ));
         }
-        match OpenOptions::new().write(true).create_new(true).open(&path) {
+        match new_owner_only_file(&path) {
             Ok(mut file) => {
                 file.write_all(contents.as_bytes())
                     .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
@@ -179,6 +190,18 @@ mod tests {
             assert!(checked_filename(bad).is_err(), "{bad:?} must be rejected");
         }
         assert!(checked_filename(&"a".repeat(MAX_FILENAME_LEN + 1)).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_exported_file_is_readable_by_its_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = temp_root("mode");
+        let path = write_into(&root, "secret-db.yaml", "kind: Secret").unwrap();
+        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

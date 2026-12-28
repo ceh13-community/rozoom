@@ -218,6 +218,8 @@ fn main() {
         .setup(move |app| {
             // The log plugin has created the log directory and file by now, with the umask.
             private_files::harden_log_dir(app.handle());
+            // Same for the cache plugin and the cache directory.
+            private_files::harden_cache_dir(app.handle());
             // Native menu survives a dead renderer: the only path to the logs
             // after a hard crash.
             if let Err(e) = support_logs::install_help_menu(app.handle()) {

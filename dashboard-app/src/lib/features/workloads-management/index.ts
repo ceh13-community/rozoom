@@ -2,7 +2,7 @@ export { createWorkloadsStore } from "./model/workloads-store.svelte";
 export { prefetchWorkloadSnapshot } from "./model/workloads-fetcher.svelte";
 export { prefetchWorkloadSnapshots } from "./model/workloads-fetcher.svelte";
 export { invalidateWorkloadsCache } from "./model/workloads-fetcher.svelte";
-export { removePersistedSecrets } from "./model/workloads-fetcher.svelte";
+export { removePersistedSensitiveLists } from "./model/workloads-fetcher.svelte";
 export {
   buildKubectlDescribeCommand,
   buildKubectlGetYamlCommand,

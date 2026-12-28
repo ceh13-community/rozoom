@@ -10,6 +10,13 @@ The release build fails if the section for the released version is missing.
 
 ## [Unreleased]
 
+### Security
+
+- The values of ConfigMaps are no longer kept on disk between launches: like Secrets, that list stays in memory, and what older versions stored is deleted at launch.
+- YAML applied to a pod from the workbench is written to an owner-only temporary file and deleted after the apply. Files older versions left behind are deleted at launch.
+- Files saved with Download and Export are readable only by your user (Linux and macOS).
+- The cache directory with cluster check results is readable only by your user (Linux and macOS).
+
 ## [0.27.0] - 2026-12-17
 
 Global Triage opens the object behind a problem, and Pods, custom resources
