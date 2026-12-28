@@ -19,27 +19,20 @@ export function getSidecarNames(pod: Partial<PodItem>): Set<string> {
   );
 }
 
+function isInitContainerPending(status: ContainerStatus, sidecars: Set<string>): boolean {
+  // A started sidecar has done its part of the initialization and stays up, as kubectl reads it.
+  if (sidecars.has(status.name) && status.started) return false;
+
+  const terminated = getContainerState(status)?.terminated;
+  return !terminated || terminated.exitCode !== 0;
+}
+
 /** True until every init container has finished and every sidecar has started, as in kubectl. */
 export function hasInitContainersNotCompleted(pod: PodItem): boolean {
-  const initContainerStatuses = getPodRuntimeStatus(pod)?.initContainerStatuses;
   const sidecars = getSidecarNames(pod);
-
-  if (!initContainerStatuses || initContainerStatuses.length === 0) {
-    return false;
-  }
-
-  return initContainerStatuses.some((status: ContainerStatus) => {
-    // A started sidecar has done its part of the initialization and stays up, as kubectl reads it.
-    if (sidecars.has(status.name) && status.started) return false;
-
-    const terminated = getContainerState(status)?.terminated;
-
-    if (!terminated) {
-      return true;
-    }
-
-    return terminated.exitCode !== 0;
-  });
+  return (getPodRuntimeStatus(pod)?.initContainerStatuses ?? []).some((status) =>
+    isInitContainerPending(status, sidecars),
+  );
 }
 
 export function initHasWaitingReason(pod: PodItem, targetReason?: string): boolean {
@@ -221,21 +214,29 @@ export function getAllContainerTerminatedReasons(pod: PodItem): Array<{
   return [...initReasons, ...regularReasons];
 }
 
+/**
+ * The first init container that still holds the pod back, worded as `kubectl get pods` does:
+ * the reason it failed or waits for, or how many init containers are behind it.
+ */
+function getInitStatus(pod: PodItem): string {
+  const statuses = getPodRuntimeStatus(pod)?.initContainerStatuses ?? [];
+  const sidecars = getSidecarNames(pod);
+  const index = statuses.findIndex((status) => isInitContainerPending(status, sidecars));
+  const state = getContainerState(statuses[index]);
+
+  if (state?.terminated) return state.terminated.reason || `ExitCode:${state.terminated.exitCode}`;
+
+  // "PodInitializing" only says that an earlier step is not done yet: the count tells which one.
+  const waiting = state?.waiting?.reason;
+  if (waiting && waiting !== "PodInitializing") return waiting;
+
+  return `${index}/${statuses.length}`;
+}
+
 export const getStringPodStatus = (pod: PodItem) => {
   if (pod.metadata.deletionTimestamp) return "⚰️ Terminating";
 
-  if (hasInitContainersNotCompleted(pod)) {
-    const initContainerStatuses = getPodRuntimeStatus(pod)?.initContainerStatuses ?? [];
-    const total = initContainerStatuses.length;
-    const ready = initContainerStatuses.filter((status) => status.ready).length;
-
-    if (initHasWaitingReason(pod)) {
-      const reason = getInitWaitingReasons(pod)[0]?.reason;
-      return reason ? `🌱 Init: ${reason}` : `🌱 Init: ${ready}/${total}`;
-    }
-
-    return `🌱 Init: ${ready}/${total}`;
-  }
+  if (hasInitContainersNotCompleted(pod)) return `🌱 Init: ${getInitStatus(pod)}`;
 
   if (anyContainerWaitingReason(pod)) {
     return getAllContainerWaitingReasons(pod)[0]?.reason || getPodStatus(pod);
