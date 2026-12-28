@@ -265,7 +265,7 @@ describe("getStringPodStatus", () => {
 
     const result = getStringPodStatus(pod);
 
-    expect(result).toBe("🌱 Init: PodInitializing");
+    expect(result).toBe("🌱 Init: 0/1");
   });
 
   it("should prioritize waiting over terminated for main containers", () => {
@@ -465,6 +465,39 @@ describe("getStringPodStatus", () => {
       expect(getStringPodStatus(meshPod({ ready: false, started: false, state }))).toBe(
         "🌱 Init: CrashLoopBackOff",
       );
+    });
+
+    describe("a failing init container next to a started sidecar", () => {
+      const failing = (state: object) => {
+        const pod = meshPod({ ready: true, started: true, state: running });
+        pod.spec.initContainers?.push({ name: "migrate" } as never);
+        pod.status.initContainerStatuses?.push({
+          name: "migrate",
+          ready: false,
+          started: false,
+          restartCount: 2,
+          state,
+        } as never);
+        return getStringPodStatus(pod);
+      };
+
+      it("shows the error between two restarts, not a count", () => {
+        expect(failing({ terminated: { reason: "Error", exitCode: 1 } })).toBe("🌱 Init: Error");
+      });
+
+      it("shows the exit code when there is no reason", () => {
+        expect(failing({ terminated: { exitCode: 137 } })).toBe("🌱 Init: ExitCode:137");
+      });
+
+      it("shows the back-off while it waits for the next restart", () => {
+        expect(failing({ waiting: { reason: "CrashLoopBackOff" } })).toBe(
+          "🌱 Init: CrashLoopBackOff",
+        );
+      });
+
+      it("counts the finished ones while it has not started", () => {
+        expect(failing({ waiting: { reason: "PodInitializing" } })).toBe("🌱 Init: 2/3");
+      });
     });
   });
 });
