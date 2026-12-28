@@ -17,14 +17,14 @@ export function buildPodDeleteCommand(pod: PodIdentifier): string | null {
 export function buildPodDescribeCommand(pod: PodIdentifier): string | null {
   if (!pod.name) return null;
   const namespace = pod.namespace?.trim() || "default";
-  return `describe pod ${pod.name} -n ${namespace}`;
+  return `kubectl describe pod ${pod.name} -n ${namespace}`;
 }
 
 export function buildPodDebugCommand(pod: PodIdentifier): string | null {
   if (!pod.name) return null;
   const namespace = pod.namespace?.trim() || "default";
   const targetArg = pod.container?.trim() ? ` --target=${pod.container.trim()}` : "";
-  return `debug -it pod/${pod.name} -n ${namespace}${targetArg} --image=busybox:1.36 -- /bin/sh`;
+  return `kubectl debug -it pod/${pod.name} -n ${namespace}${targetArg} --image=busybox:1.36 -- /bin/sh`;
 }
 
 export function buildPodEvictArgs(pod: PodIdentifier): string[] | null {
