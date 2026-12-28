@@ -14,7 +14,7 @@ import {
   invalidateWorkloadsCache,
   prefetchWorkloadSnapshot,
   prefetchWorkloadSnapshots,
-  removePersistedSecrets,
+  removePersistedSensitiveLists,
   useWorkloadsFetcher,
 } from "./workloads-fetcher.svelte";
 import type { WorkloadOverview } from "$shared/model/workloads";
@@ -594,6 +594,31 @@ describe("workloads-fetcher keeps secrets out of localStorage", () => {
     expect(stored).not.toContain("c2VjcmV0");
   });
 
+  it("keeps ConfigMap values out of localStorage and deletes the entries of older versions", async () => {
+    const configMapsKey = (cluster: string) =>
+      `dashboard.workloads.cache.v1:${encodeURIComponent(`${cluster}::configmaps::all::name`)}`;
+    window.localStorage.setItem(configMapsKey("cluster-old"), oldListEntry());
+    vi.mocked(kubectlJson).mockResolvedValue({
+      items: [
+        {
+          metadata: { namespace: "default", name: "app" },
+          data: { "application.yml": "password: hunter2" },
+        },
+      ],
+    });
+
+    const fetcher = useWorkloadsFetcher();
+    await fetcher.fetchWorkloads("configmaps", "all", "cluster-s", "name");
+
+    expect(fetcher.data).toHaveLength(1);
+    expect(window.localStorage.getItem(configMapsKey("cluster-s"))).toBe(null);
+    expect(window.localStorage.getItem(configMapsKey("cluster-old"))).toBe(null);
+    const stored = Array.from({ length: window.localStorage.length }, (_, index) =>
+      window.localStorage.getItem(window.localStorage.key(index) ?? ""),
+    ).join("");
+    expect(stored).not.toContain("hunter2");
+  });
+
   it("removes a secrets entry an older version wrote, without showing it", async () => {
     window.localStorage.setItem(secretsKey("cluster-old"), oldListEntry());
     vi.mocked(kubectlJson).mockImplementation(() => new Promise(() => {}));
@@ -612,7 +637,7 @@ describe("workloads-fetcher keeps secrets out of localStorage", () => {
     window.localStorage.setItem(otherKey, "{}");
     window.localStorage.setItem("rozoom:ui-zoom", "1");
 
-    removePersistedSecrets();
+    removePersistedSensitiveLists();
 
     expect(window.localStorage.getItem(secretsKey("cluster-a"))).toBe(null);
     expect(window.localStorage.getItem(secretsKey("cluster-b"))).toBe(null);

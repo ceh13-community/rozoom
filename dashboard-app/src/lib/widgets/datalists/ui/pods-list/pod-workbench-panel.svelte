@@ -7,7 +7,8 @@
   import GitCompareArrows from "@lucide/svelte/icons/git-compare-arrows";
   import Target from "@lucide/svelte/icons/target";
   import { path } from "@tauri-apps/api";
-  import { BaseDirectory, mkdir, writeTextFile } from "@tauri-apps/plugin-fs";
+  import { BaseDirectory, remove } from "@tauri-apps/plugin-fs";
+  import { mkdirPrivate, writePrivateTextFile } from "$shared/lib/private-files";
   import MultiPaneWorkbench from "$shared/ui/multi-pane-workbench.svelte";
   import ResourceMetricsBadge from "../common/resource-metrics-badge.svelte";
   import type { PodItem } from "$shared/model/clusters";
@@ -899,11 +900,14 @@
       yamlSaving: true,
       yamlError: null,
     });
+    // The manifest can hold passwords (env values): owner-only while kubectl reads it, then deleted.
+    const relativePath = `tmp/${crypto.randomUUID()}-${buildYamlFilename("pod", parsed.namespace, parsed.name)}`;
+    let written = false;
     try {
       parseYaml(tab.yamlText);
-      await mkdir("pods-workbench", { baseDir: BaseDirectory.AppData, recursive: true });
-      const relativePath = `pods-workbench/${buildYamlFilename("pod", parsed.namespace, parsed.name)}`;
-      await writeTextFile(relativePath, tab.yamlText, { baseDir: BaseDirectory.AppData });
+      await mkdirPrivate("tmp", BaseDirectory.AppData);
+      written = true;
+      await writePrivateTextFile(relativePath, tab.yamlText, BaseDirectory.AppData);
       const filePath = await path.join(await path.appDataDir(), relativePath);
       const response = await kubectlRawArgsFront(["apply", "-f", filePath], { clusterId });
       if (response.errors) {
@@ -926,6 +930,10 @@
         yamlError: message,
       });
       onError(message);
+    } finally {
+      if (written) {
+        await remove(relativePath, { baseDir: BaseDirectory.AppData }).catch(() => {});
+      }
     }
   }
 

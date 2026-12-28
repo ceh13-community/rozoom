@@ -1,30 +1,28 @@
 import { expect, test } from "@playwright/test";
 
 const CLUSTER_ID = "dev";
-const WORKLOAD = "configmaps";
+const WORKLOAD = "services";
 const CACHE_KEYS = [
   `dashboard.workloads.cache.v1:${encodeURIComponent(`${CLUSTER_ID}::${WORKLOAD}::all::none`)}`,
   `dashboard.workloads.cache.v1:${encodeURIComponent(`${CLUSTER_ID}::${WORKLOAD}::all::name`)}`,
 ];
 
-function buildConfigMaps(count: number) {
+function buildServices(count: number) {
   return Array.from({ length: count }, (_, idx) => ({
     metadata: {
-      uid: `cm-${idx}`,
-      name: `cm-${idx}`,
+      uid: `svc-${idx}`,
+      name: `svc-${idx}`,
       namespace: `ns-${idx % 25}`,
       creationTimestamp: new Date(Date.now() - idx * 500).toISOString(),
       resourceVersion: String(idx + 100),
     },
-    data: {
-      "app.yaml": `replicas: ${idx % 5}`,
-    },
+    spec: { type: "ClusterIP", clusterIP: `10.96.${idx >> 8}.${idx & 255}`, ports: [{ port: 80 }] },
   }));
 }
 
 test.describe("workloads multi-namespace spike", () => {
-  test("renders large configmaps snapshot with bounded table rows", async ({ browser }) => {
-    const payload = buildConfigMaps(3000);
+  test("renders large services snapshot with bounded table rows", async ({ browser }) => {
+    const payload = buildServices(3000);
     const workloadSnapshot = JSON.stringify({
       schemaVersion: 1,
       cachedAt: Date.now(),

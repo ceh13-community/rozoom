@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const CLUSTER_ID = "dev";
-const WORKLOAD = "configmaps";
+const WORKLOAD = "services";
 const CACHE_KEYS = [
   `dashboard.workloads.cache.v1:${encodeURIComponent(`${CLUSTER_ID}::${WORKLOAD}::all::none`)}`,
   `dashboard.workloads.cache.v1:${encodeURIComponent(`${CLUSTER_ID}::${WORKLOAD}::all::name`)}`,
@@ -10,20 +10,18 @@ const CACHE_KEYS = [
 const payload = [
   {
     metadata: {
-      uid: "cm-fallback-1",
-      name: "cached-fallback-config",
+      uid: "svc-fallback-1",
+      name: "cached-fallback-service",
       namespace: "default",
       creationTimestamp: new Date().toISOString(),
       resourceVersion: "100",
     },
-    data: {
-      "app.yaml": "replicas: 2",
-    },
+    spec: { type: "ClusterIP", clusterIP: "10.96.0.10", ports: [{ port: 80 }] },
   },
 ];
 
 test.describe("workloads chaos cache fallback", () => {
-  test("keeps cached configmaps visible when refresh fails", async ({ browser }) => {
+  test("keeps cached services visible when refresh fails", async ({ browser }) => {
     const workloadSnapshot = JSON.stringify({
       schemaVersion: 1,
       cachedAt: Date.now(),
@@ -55,6 +53,6 @@ test.describe("workloads chaos cache fallback", () => {
     // so the list says Reconnecting with the time of the cached data, never Live.
     await expect(freshness).toContainText("Reconnecting");
     await expect(freshness).not.toContainText("Live");
-    await expect(page.getByText(/cached-fallback-config/i)).toBeVisible();
+    await expect(page.getByText(/cached-fallback-service/i)).toBeVisible();
   });
 });

@@ -25,6 +25,19 @@ vi.mock("$shared/api/kubectl-proxy", () => ({
   })),
 }));
 
+const fsCalls = vi.hoisted(() => ({
+  mkdir: vi.fn(async (..._args: unknown[]) => undefined),
+  writeTextFile: vi.fn(async (..._args: unknown[]) => undefined),
+  remove: vi.fn(async (..._args: unknown[]) => undefined),
+}));
+vi.mock("@tauri-apps/plugin-fs", () => ({ BaseDirectory: { AppData: 14 }, ...fsCalls }));
+vi.mock("@tauri-apps/api", () => ({
+  path: {
+    appDataDir: async () => "/data",
+    join: async (...parts: string[]) => parts.join("/"),
+  },
+}));
+
 vi.mock("$shared/ui/yaml-editor.svelte", async () => ({
   default: (await import("../../../../../test/mocks/yaml-editor-stub.svelte")).default,
 }));
@@ -321,6 +334,55 @@ describe("PodWorkbenchPanel", () => {
     } finally {
       if (defaultRaw) rawMock.mockImplementation(defaultRaw);
     }
+  });
+
+  it.each([
+    ["applied", { output: "pod/api-0 configured", errors: "", code: 0 }],
+    ["refused by the server", { output: "", errors: "Forbidden", code: 1 }],
+  ])("writes the applied YAML owner-only and deletes it when it was %s", async (_name, answer) => {
+    for (const call of Object.values(fsCalls)) call.mockClear();
+    const pod = {
+      metadata: { uid: "uid-1", name: "api-0", namespace: "prod" },
+      spec: { containers: [{ name: "api" }] },
+    } as unknown as import("$shared/model/clusters").PodItem;
+    const view = render(PodWorkbenchPanel, {
+      props: {
+        clusterId: "cluster-1",
+        podsByUid: new Map([["uid-1", pod]]),
+        metricsByKey: new Map(),
+        metricsError: null,
+        request: { token: 1, kind: "yaml" as const, podUid: "uid-1" },
+      },
+    });
+    const editor = () => view.getByLabelText("YAML editor") as HTMLTextAreaElement;
+    await waitFor(() => expect(editor().value).toContain("name: api-0"));
+    const edited = "kind: Pod\nmetadata:\n  name: api-0\n  labels:\n    a: b\n";
+    await fireEvent.input(editor(), { target: { value: edited } });
+
+    const rawMock = vi.mocked(kubectlRawArgsFront);
+    const defaultRaw = rawMock.getMockImplementation();
+    const appliedPaths: string[] = [];
+    let deletedBeforeApply = false;
+    rawMock.mockImplementation(async (args: string[]) => {
+      if (args[0] !== "apply") return { output: edited, errors: "", code: 0 };
+      deletedBeforeApply = fsCalls.remove.mock.calls.length > 0;
+      appliedPaths.push(args[2]);
+      return answer;
+    });
+    try {
+      await fireEvent.keyDown(editor(), { key: "s", ctrlKey: true });
+      await waitFor(() => expect(fsCalls.remove).toHaveBeenCalledTimes(1));
+    } finally {
+      if (defaultRaw) rawMock.mockImplementation(defaultRaw);
+    }
+
+    const [written, text, options] = fsCalls.writeTextFile.mock.calls[0];
+    expect(text).toBe(edited);
+    expect(options).toMatchObject({ mode: 0o600 });
+    expect(fsCalls.mkdir.mock.calls[0][1]).toMatchObject({ mode: 0o700 });
+    expect(appliedPaths).toEqual([`/data/${written}`]);
+    expect(deletedBeforeApply).toBe(false);
+    expect(fsCalls.remove.mock.calls[0][0]).toBe(written);
   });
 
   it("a one-shot read that returns late does not overwrite the running stream", async () => {

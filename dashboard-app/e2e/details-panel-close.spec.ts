@@ -38,6 +38,27 @@ async function openWorkloadWithCachedRows(
   await expect(page.getByText(rowName, { exact: true }).first()).toBeVisible({ timeout: 15_000 });
 }
 
+/** ConfigMaps are never read from storage, so their rows come from a kubectl that answers. */
+async function openConfigMapsFromKubectl(page: Page, rows: unknown[], rowName: string) {
+  await page.addInitScript(
+    ([output]) => {
+      Object.assign(window, {
+        __TAURI_INTERNALS__: {
+          // Only the list itself is answered; everything else stays pending.
+          invoke: async (cmd: string, payload?: { args?: string[] }) =>
+            cmd === "rozoom:kubectl-proxy" && payload?.args?.includes("configmaps")
+              ? { output, errors: "", code: 0 }
+              : await new Promise<never>(() => {}),
+        },
+      });
+    },
+    [JSON.stringify({ apiVersion: "v1", kind: "List", items: rows })] as const,
+  );
+  await page.goto(`/dashboard/clusters/${CLUSTER_ID}?workload=configmaps`);
+  await page.locator(".splash").waitFor({ state: "detached", timeout: 10_000 });
+  await expect(page.getByText(rowName, { exact: true }).first()).toBeVisible({ timeout: 15_000 });
+}
+
 async function openReplicaSetsWithCachedRow(page: Page) {
   await openWorkloadWithCachedRows(
     page,
@@ -187,9 +208,8 @@ test("one Escape closes the details panel and leaves the workbench tab under it"
 test("Escape in the data key search leaves the field and keeps the panel open", async ({
   page,
 }) => {
-  await openWorkloadWithCachedRows(
+  await openConfigMapsFromKubectl(
     page,
-    "configmaps",
     [
       {
         metadata: {
